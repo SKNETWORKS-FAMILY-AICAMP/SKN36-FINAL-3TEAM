@@ -1,0 +1,67 @@
+/* 공통 디자인 값. 화면에서는 색상 코드를 직접 쓰지 않고 이 변수를 씁니다. */
+:root {
+  /* 앱 색상: docs/policies/frontend.md 4장 */
+  --color-primary: #887fa9;
+  --color-button: #756c96;
+  --color-button-hover: #5f5780;
+  --color-secondary: #d9c9e6;
+  --color-accent: #f4c6cc;
+  --color-background: #faf7f4;
+  --color-surface: #ffffff;
+  --color-text: #33354a;
+
+  /* 보조 글자와 선 (화면 시안 기준) */
+  --color-text-muted: #686373;
+  --color-border: #e8e5e7;
+  --color-border-strong: #c9c5d2;
+
+  /* 선택한 메뉴, 검색칸, 안내 상자, 비활성 버튼 배경 (화면 시안 기준) */
+  --color-selected: #e7e5ee;
+  --color-field: #f6f4f3;
+  --color-accent-soft: #fdf2f4;
+  --color-disabled: #dbdde0;
+
+  /* 상태 색상 (임시값). 성공은 그린 대신 블루 */
+  --color-success: #33658a;
+  --color-success-bg: #e6f0f7;
+  --color-warning: #8a5600;
+  --color-warning-bg: #fff3dc;
+  --color-error: #b0344a;
+  --color-error-bg: #fbe9ec;
+
+  /* RingRing 캐릭터 전용. 앱 색상과 따로 바꿉니다. */
+  --ringring-body: #fa99a2;
+  --ringring-handle: #e9d7ba;
+  --ringring-leg: #4a5b0d;
+  --ringring-foot: #fd7766;
+
+  /* 글꼴 (임시값). 중국어는 기기에 있는 글꼴을 씁니다. */
+  --font-family:
+    'Pretendard Variable', Pretendard, 'PingFang SC', 'Microsoft YaHei',
+    'Noto Sans SC', system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.25rem;
+
+  /* 간격 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* 모서리: 입력칸·버튼은 md, 카드·모달은 lg */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.9375rem;
+  --radius-full: 999px;
+
+  --shadow-popover: 0 0.75rem 2rem rgb(51 53 74 / 16%);
+
+  /* 손가락으로 누르는 영역의 최소 크기 */
+  --touch-size: 2.75rem;
+}

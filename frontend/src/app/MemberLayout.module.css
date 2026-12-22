@@ -1,0 +1,195 @@
+/* 599px 이하 하단 탭, 600~1023px 아이콘 레일, 1024px 이상 사이드 메뉴 */
+.layout {
+  --bottom-nav-height: 0px;
+  min-height: 100dvh;
+}
+
+.withMenu {
+  --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom));
+}
+
+.skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 30;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.content {
+  min-width: 0;
+  padding-bottom: var(--bottom-nav-height);
+}
+
+.main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) 6rem;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  height: var(--bottom-nav-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.railBrand,
+.sideBrand {
+  display: none;
+}
+
+.nav ul {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav li {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  height: 100%;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.nav a:focus-visible {
+  outline-offset: -3px;
+}
+
+.navIcon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 1.875rem;
+  border-radius: var(--radius-full);
+}
+
+.nav a[aria-current='page'] {
+  color: var(--color-button-hover);
+}
+
+.nav a[aria-current='page'] .navIcon {
+  background: var(--color-selected);
+}
+
+@media (min-width: 600px) {
+  .withMenu {
+    --bottom-nav-height: 0px;
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .nav {
+    position: sticky;
+    inset: 0 auto auto;
+    height: 100dvh;
+    padding: var(--space-4) var(--space-2);
+    overflow-y: auto;
+    border-top: 0;
+    border-right: 1px solid var(--color-border);
+  }
+
+  .railBrand {
+    display: flex;
+    justify-content: center;
+    margin-bottom: var(--space-5);
+  }
+
+  .nav ul {
+    flex-direction: column;
+    gap: var(--space-3);
+    height: auto;
+  }
+
+  .nav li {
+    flex: none;
+  }
+
+  .nav a {
+    min-height: 4rem;
+    border-radius: var(--radius-md);
+  }
+
+  .nav a[aria-current='page'] {
+    background: var(--color-selected);
+  }
+
+  .nav a[aria-current='page'] .navIcon {
+    background: none;
+  }
+
+  .main {
+    padding-inline: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .withMenu {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .nav {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .railBrand {
+    display: none;
+  }
+
+  .sideBrand {
+    display: block;
+    margin-bottom: var(--space-6);
+    padding-left: var(--space-2);
+  }
+
+  .nav ul {
+    gap: var(--space-1);
+  }
+
+  .nav a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: 3rem;
+    padding: 0 var(--space-3);
+    font-size: var(--text-md);
+  }
+
+  .navIcon {
+    width: auto;
+    height: auto;
+  }
+
+  .nav a:hover {
+    background: var(--color-background);
+  }
+}

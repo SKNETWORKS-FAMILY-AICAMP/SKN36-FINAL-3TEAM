@@ -1,0 +1,14 @@
+.brand {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand small {
+  color: var(--color-button);
+  font-size: 0.7em;
+}
+
+.brand abbr {
+  text-decoration: none;
+}

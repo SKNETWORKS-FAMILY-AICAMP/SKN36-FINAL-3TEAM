@@ -6,7 +6,7 @@
 }
 
 .chatbot-launcher {
-  bottom: 1rem;
+  bottom: calc(1rem + var(--bottom-nav-height, 0px));
   padding: 0.65rem 1rem;
   border: 0;
   border-radius: 999px;
@@ -16,7 +16,9 @@
 }
 
 .chatbot-panel {
-  bottom: 4.5rem;
+  bottom: calc(4.5rem + var(--bottom-nav-height, 0px));
+  max-height: calc(100dvh - 5.5rem - var(--bottom-nav-height, 0px));
+  overflow-y: auto;
   box-sizing: border-box;
   width: min(22rem, calc(100% - 2rem));
   padding: 1rem;

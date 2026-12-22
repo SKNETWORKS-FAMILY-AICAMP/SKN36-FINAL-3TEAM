@@ -1,0 +1,15 @@
+.start {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding-top: 12vh;
+}
+
+.start h1 {
+  font-size: var(--text-2xl);
+}
+
+.start p {
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}

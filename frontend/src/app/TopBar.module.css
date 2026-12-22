@@ -1,0 +1,113 @@
+/* 모바일: 첫 줄에 이름과 프로필, 둘째 줄에 검색 */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.search {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  max-width: 45rem;
+}
+
+.backTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.back,
+.avatar {
+  display: grid;
+  place-items: center;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
+}
+
+.back {
+  margin-left: calc(-1 * var(--space-3));
+}
+
+.account {
+  position: relative;
+  justify-self: end;
+}
+
+.subPage {
+  padding-bottom: var(--space-2);
+}
+
+@media (max-width: 599px) {
+  .subPage .brand,
+  .subPage .search,
+  .subPage .account {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) {
+  .bar {
+    padding: var(--space-3) var(--space-6);
+  }
+
+  .search {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .brand,
+  .bar:not(.noMenu) .backTitle,
+  .backTitle span {
+    display: none;
+  }
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: 13rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-size);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.menu a:hover {
+  background: var(--color-background);
+}
+
+.menu label {
+  padding: 0 var(--space-3);
+}
+
+.menu select {
+  flex: 1;
+}
