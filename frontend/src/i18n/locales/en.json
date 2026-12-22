@@ -1,0 +1,54 @@
+{
+  "language": { "label": "Language" },
+  "nav": {
+    "main": "Main menu",
+    "my": "My page",
+    "content": "Contents",
+    "practice": "Practice",
+    "skip": "Skip to content"
+  },
+  "topbar": {
+    "search": "Search",
+    "searchPlaceholder": "Search movements, videos, cues",
+    "account": "Account menu",
+    "settings": "Settings",
+    "help": "Help & Q&A"
+  },
+  "page": {
+    "start": "United Pilates AI",
+    "login": "Sign in",
+    "terms": "Terms & privacy",
+    "history": "Practice history",
+    "manual": "Movement detail",
+    "video": "Expert demonstration",
+    "record": "Cueing practice",
+    "feedback": "Your feedback",
+    "search": "Search",
+    "settings": "Settings",
+    "deleteAccount": "Delete account",
+    "deletionPending": "Account deletion in progress",
+    "help": "Help & Q&A",
+    "notFound": "Page not found",
+    "error": "Something went wrong"
+  },
+  "start": {
+    "description": "Practise your Pilates cueing in English.",
+    "action": "Get started"
+  },
+  "search": { "resultFor": "Results for “{{query}}”" },
+  "status": {
+    "loading": "Loading…",
+    "preparingTitle": "This page is coming soon",
+    "preparingDescription": "We are still building it.",
+    "notFoundDescription": "Check the address, or go back to the first page.",
+    "errorDescription": "Reload the page to try again."
+  },
+  "action": {
+    "back": "Back",
+    "goToStart": "Go to first page",
+    "reload": "Reload",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "close": "Close"
+  }
+}

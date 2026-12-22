@@ -1,0 +1,33 @@
+.search {
+  position: relative;
+  width: 100%;
+  color: var(--color-button);
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  min-height: var(--touch-size);
+  padding: 0 var(--space-4) 0 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  color: var(--color-text);
+  text-overflow: ellipsis;
+}
+
+.outlined input {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.search input::placeholder {
+  color: var(--color-text-muted);
+}

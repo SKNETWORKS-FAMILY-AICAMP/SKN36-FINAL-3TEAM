@@ -1,0 +1,54 @@
+{
+  "language": { "label": "语言" },
+  "nav": {
+    "main": "主菜单",
+    "my": "我的主页",
+    "content": "课程内容",
+    "practice": "练习",
+    "skip": "跳到正文"
+  },
+  "topbar": {
+    "search": "搜索",
+    "searchPlaceholder": "搜索动作、视频、口令",
+    "account": "账户菜单",
+    "settings": "设置",
+    "help": "帮助与问答"
+  },
+  "page": {
+    "start": "United Pilates AI",
+    "login": "登录",
+    "terms": "条款与隐私同意",
+    "history": "练习记录",
+    "manual": "动作详情",
+    "video": "专家示范",
+    "record": "口令练习",
+    "feedback": "我的反馈",
+    "search": "搜索",
+    "settings": "设置",
+    "deleteAccount": "注销账户",
+    "deletionPending": "账户注销处理中",
+    "help": "帮助与问答",
+    "notFound": "找不到该页面",
+    "error": "出现问题"
+  },
+  "start": {
+    "description": "用英语练习普拉提口令。",
+    "action": "开始使用"
+  },
+  "search": { "resultFor": "“{{query}}”的搜索结果" },
+  "status": {
+    "loading": "加载中…",
+    "preparingTitle": "此页面即将推出",
+    "preparingDescription": "我们正在制作中。",
+    "notFoundDescription": "请检查网址，或返回首页。",
+    "errorDescription": "请重新加载页面。"
+  },
+  "action": {
+    "back": "返回",
+    "goToStart": "返回首页",
+    "reload": "重新加载",
+    "retry": "重试",
+    "cancel": "取消",
+    "close": "关闭"
+  }
+}

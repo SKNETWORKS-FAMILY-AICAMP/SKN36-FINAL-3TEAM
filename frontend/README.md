@@ -1,32 +1,22 @@
-# React + TypeScript + Vite
+# United Pilates AI 회원 웹
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+실행 방법은 [저장소 README](../README.md), 개발 기준은 [frontend.md](../docs/policies/frontend.md)를 봅니다.
 
-Currently, two official plugins are available:
+## 폴더
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| 폴더 | 내용 |
+|---|---|
+| `src/app` | 화면 주소(`router.tsx`), 공통 메뉴 |
+| `src/pages` | 화면 |
+| `src/components` | 공통 컴포넌트 |
+| `src/features` | 챗봇 등 기능별 코드 |
+| `src/i18n` | 영어·한국어·중국어 문구 |
+| `src/styles` | 디자인 토큰(`tokens.css`), 공통 CSS |
 
-## React Compiler
+## 화면을 만들 때
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. `src/pages`에 화면을 만들고 `src/app/router.tsx`에서 `PreparingPage` 대신 넣습니다.
+2. 색상·간격은 `tokens.css`의 변수를 씁니다.
+3. 문구는 `en.json`, `ko.json`, `zh.json`에 같은 이름으로 넣습니다. 하나라도 빠지면 빌드가 실패합니다.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+`npm run dev`로 실행하고 `/dev`를 열면 화면 주소와 공통 컴포넌트를 한곳에서 볼 수 있습니다. 개발할 때만 열립니다.

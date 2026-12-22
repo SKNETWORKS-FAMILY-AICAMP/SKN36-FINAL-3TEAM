@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react'
+
+const paths = {
+  home: <path d="m4 11 8-7 8 7v9h-5.5v-6h-5v6H4z" />,
+  back: <path d="m15 5-7 7 7 7" />,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
+  book: <path d="M12 6c-3-2.5-7-2.5-9-1.5V19c3-1 6.5-1 9 1.5 2.5-2.5 6-2.5 9-1.5V4.5C19 3.5 15 3.5 12 6zm0 0v14.5" />,
+  mic: <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v2" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></>,
+  inbox: <path d="M4 13 6.5 5h11L20 13v6H4zm0 0h5l1 2.5h4l1-2.5h5" />,
+} satisfies Record<string, ReactNode>
+
+export type IconName = keyof typeof paths
+
+export default function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  )
+}
