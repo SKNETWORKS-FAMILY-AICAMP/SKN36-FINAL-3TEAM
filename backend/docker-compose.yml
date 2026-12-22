@@ -1,0 +1,26 @@
+# 로컬 개발용 PostgreSQL
+# 켜기: docker compose -f backend/docker-compose.yml up -d
+# 이름, 비밀번호, 포트는 backend/.env에서 읽는다.
+
+name: pilates
+
+services:
+  postgres:
+    image: postgres:16                # PostgreSQL 16
+    container_name: pilates-db        # 컨테이너 이름
+    restart: unless-stopped           # Docker를 켜면 같이 켜짐
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?}:5432"  # 내 컴퓨터에서만 접속
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data      # 컨테이너를 꺼도 데이터 유지
+
+volumes:
+  pgdata:
+    name: pilates_pgdata
