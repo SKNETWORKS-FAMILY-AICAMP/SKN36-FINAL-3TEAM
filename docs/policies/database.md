@@ -63,7 +63,7 @@ accounts_user                       회원, 관리자
 
 ### `accounts_user`
 
-Django `AbstractUser`에 `member_type`과 `language`만 추가합니다.
+Django `AbstractUser`에 `member_type`과 `language`만 추가합니다. (✅ `backend/accounts/models.py`)
 
 | 칸 | 내용 |
 |---|---|
@@ -71,11 +71,14 @@ Django `AbstractUser`에 `member_type`과 `language`만 추가합니다.
 | `password` | 해시. Google 회원은 "비밀번호 사용 불가" |
 | `email` | 관리자는 필수. UP 수강생은 비어 있을 수 있음 |
 | `first_name` | 화면에 보여 줄 이름 |
-| `member_type` | `student` / `general`. 관리자는 빈칸 |
+| `member_type` | `student` / `general`. 활성 계정은 관리자만 빈칸 가능. 비활성 계정은 빈칸 가능 |
 | `language` | `en` 기본 / `ko` / `zh` |
 | `is_staff` | 관리자면 참 |
 | `is_active` | 계정 사용 가능 여부 |
 | `date_joined` | 가입일 |
+
+- 탈퇴가 아니라 관리자 권한만 해제할 때는 계정을 비활성으로 바꾸거나 `member_type`을 함께 정합니다. 그냥 해제하면 저장이 거절됩니다.
+- 비활성 계정을 다시 활성으로 바꿀 때도 관리자가 아니면 `member_type`이 있어야 합니다.
 
 ### 이메일 중복과 계정 연결
 
@@ -94,8 +97,7 @@ django-allauth 설정:
 | `SOCIALACCOUNT_EMAIL_AUTHENTICATION` | `False` (기본값) | 이메일이 같다고 기존 계정으로 로그인시키지 않음 |
 | `SOCIALACCOUNT_STORE_TOKENS` | `False` (기본값) | Google 토큰을 저장하지 않음 |
 
-- `ACCOUNT_UNIQUE_EMAIL`은 **첫 마이그레이션 전에** 확정합니다. 이 설정에 따라 이메일 고유성 제약이 달라질 수 있으므로, 마이그레이션 이후에는 임의로 바꾸지 않습니다.
-- 적용하기 전에 설치된 allauth 버전과 이미 실행한 마이그레이션이 있는지 확인합니다.
+- `ACCOUNT_UNIQUE_EMAIL`은 `False`로 확정했습니다. (✅) 이 값에 따라 DB 제약이 달라지는데 Django가 알려 주지 않으므로, `.env`로 빼지 않고 `settings.py`에 두며 바꾸지 않습니다.
 - 이 설정에서는 allauth의 이메일 로그인을 쓸 수 없습니다. 관리자 이메일 로그인은 따로 만듭니다.
 - 같은 이메일의 UP 회원이 있을 때 Google 가입과 로그인이 되는지 테스트합니다.
 
@@ -379,7 +381,8 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 너무 많은 재시도 | `retry_count`는 0~3 |
 | 잘못된 실행 번호 | 연습의 `run_no`는 1 이상 |
 | 잘못된 난이도 | `beginner`, `intermediate`, `advanced`만 |
-| 잘못된 회원 유형 | `student`, `general`, 빈칸(관리자)만 |
+| 잘못된 회원 유형 | `student`, `general`, 빈칸만 |
+| 회원 유형 없는 일반 회원 | 활성 계정은 관리자가 아니면 `member_type` 필수. 비활성 계정은 예외 (✅ `user_member_type_required`) |
 | 잘못된 동의 변경 종류 | `wording`, `material`만 |
 | 잘못된 언어 | `en`, `ko`, `zh`만 |
 | 같은 문구 버전 두 번 | `kind` + `version` 중복 금지 |
@@ -392,7 +395,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 ## 9. 만드는 순서
 
-1. `accounts_user`. 다른 모든 마이그레이션보다 먼저 만듭니다. (✅) allauth 설정도 이때 넣습니다.
+1. `accounts_user`. 다른 모든 마이그레이션보다 먼저 만듭니다. (✅) allauth 설정도 이때 넣습니다. 시작하기 전에 이미 실행한 마이그레이션이 있는지 [backend.md](backend.md) 4장의 방법으로 확인합니다.
 2. 동의 2개
 3. 연습 기록 4개
 4. OTP, 관리자 활동 기록
@@ -402,7 +405,6 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 | 항목 | 어디 |
 |---|---|
-| 첫 마이그레이션 전에 확정할 것 (`accounts` 폴더 이름, 회원 모델, `AUTH_USER_MODEL`, 마이그레이션 규칙) | [backend.md](backend.md) 10장 |
 | 콘텐츠·큐잉 연동 전에 확정할 것 (실제 동작 목록과 번호) | [backend.md](backend.md) 4장, 10장 |
 | 전사문 수정, 자동 재시도, 분석 최대 실행 시간과 대기 시간, 분석 실행 도구 | [backend.md](backend.md) 6장 |
 | 원본 보관 기간, 동의 철회, 탈퇴 후 보관 등 기관 승인 항목 | [security.md](security.md) 9장 |

@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path
@@ -32,7 +33,13 @@ def chat(request):
 
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
     path("api/health/", health),
-    path("api/chat/", chat),
 ]
+
+# Django 기본 관리자 페이지와 테스트용 챗봇 API는 개발 환경에서만 연다.
+# 운영(DEBUG=False)에서는 주소를 등록하지 않아 404가 된다.
+if settings.DEBUG:
+    urlpatterns += [
+        path("admin/", admin.site.urls),
+        path("api/chat/", chat),
+    ]
