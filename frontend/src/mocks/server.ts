@@ -1,4 +1,17 @@
-import type { ConsentAgreement, ConsentDocument, MemberConsentKind, SessionInfo } from '../types/session'
+import type {
+  ConsentAgreement,
+  ConsentDocument,
+  ConsentKind,
+  MemberConsentKind,
+  SessionInfo,
+} from '../types/session'
+import {
+  canPlayMockAttempt,
+  createMockAudioUrl,
+  getMockAttempts,
+  getMockDashboard,
+  mockMotions,
+} from './practice'
 import { readMockState, updateMockState, type MockState } from './state'
 
 // api.md 3장과 같은 주소, 필드, 오류를 돌려주는 가짜 서버입니다. 실제 회원 정보는 쓰지 않습니다.
@@ -12,6 +25,7 @@ export const mockAccounts = [
 ]
 
 const memberConsents: MemberConsentKind[] = ['terms', 'privacy']
+const allConsents: ConsentKind[] = [...memberConsents, 'recording_ai']
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status })
@@ -35,7 +49,7 @@ function toSession(state: MockState): SessionInfo {
     },
     deletionPending: false,
     requiredConsents: memberConsents.filter((kind) => state.agreed[kind] !== state.consentVersion),
-    recordingConsentValid: false,
+    recordingConsentValid: state.agreed.recording_ai === state.consentVersion,
   }
 }
 
@@ -50,15 +64,18 @@ function login(body: unknown) {
     account: 'up',
     googlePending: false,
     deletionPending: username === 'leaving',
+    hasPractice: username !== 'newstudent',
     agreed: username === 'newstudent' ? {} : { terms: version, privacy: version },
   })
   return json(200, toSession(readMockState()))
 }
 
 // TODO(TEMP): 가짜 약관 문구. 승인된 문구를 서버가 보내면 필요 없음
-function currentConsents(language: string) {
+function currentConsents(language: string, onlyKind: string | null) {
   const { consentVersion } = readMockState()
-  const items: ConsentDocument[] = memberConsents.map((kind) => ({
+  const items: ConsentDocument[] = allConsents
+    .filter((kind) => !onlyKind || kind === onlyKind)
+    .map((kind) => ({
     kind,
     version: consentVersion,
     language,
@@ -81,9 +98,7 @@ function checkAgreements(consents: ConsentAgreement[], required: MemberConsentKi
 
 function agree(consents: ConsentAgreement[]) {
   const agreed = { ...readMockState().agreed }
-  for (const { kind, version } of consents) {
-    if (kind !== 'recording_ai') agreed[kind] = version
-  }
+  for (const { kind, version } of consents) agreed[kind] = version
   updateMockState({ agreed })
 }
 
@@ -96,7 +111,7 @@ function handle(method: string, path: string, body: unknown): Response {
     case 'POST /auth/login':
       return login(body)
     case 'GET /consents/current':
-      return currentConsents(url.searchParams.get('language') ?? 'en')
+      return currentConsents(url.searchParams.get('language') ?? 'en', url.searchParams.get('kind'))
     case 'GET /auth/google/signup':
       return json(200, state.googlePending
         ? { pending: true, displayName: 'Jamie', email: 'sample@example.com' }
@@ -105,7 +120,7 @@ function handle(method: string, path: string, body: unknown): Response {
       if (!state.googlePending) return fail(409, 'INVALID_STATE')
       const problem = checkAgreements(consents, memberConsents)
       if (problem) return problem
-      updateMockState({ account: 'google', googlePending: false, deletionPending: false })
+      updateMockState({ account: 'google', googlePending: false, deletionPending: false, hasPractice: false })
       agree(consents)
       return json(201, toSession(readMockState()))
     }
@@ -128,6 +143,27 @@ function handle(method: string, path: string, body: unknown): Response {
       agree(consents)
       return json(200, { items: [] })
     }
+  }
+
+  // 여기부터는 탈퇴 중이 아니고 약관에 동의한 회원만 쓸 수 있습니다.
+  const session = toSession(state)
+  if (session.deletionPending) return fail(403, 'ACCOUNT_DELETION_PENDING')
+  if (session.requiredConsents.length > 0) return fail(403, 'CONSENT_REQUIRED')
+  if (method !== 'GET') return fail(404, 'NOT_FOUND')
+
+  if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice))
+  if (url.pathname === '/contents') return json(200, { items: mockMotions })
+  if (url.pathname === '/practice/attempts') {
+    const page = Number(url.searchParams.get('page') ?? 1)
+    const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
+    return json(200, getMockAttempts(state.hasPractice, page, pageSize))
+  }
+  const recordingId = url.pathname.match(/^\/practice\/attempts\/([^/]+)\/recording-url$/)?.[1]
+  if (recordingId) {
+    // 없는 기록, 남의 기록, 재생할 수 없는 기록을 구분해 알려 주지 않습니다. (api.md 4장)
+    if (!canPlayMockAttempt(state.hasPractice, decodeURIComponent(recordingId))) return fail(404, 'NOT_FOUND')
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString()
+    return json(200, { url: createMockAudioUrl(), expiresAt })
   }
   return fail(404, 'NOT_FOUND')
 }

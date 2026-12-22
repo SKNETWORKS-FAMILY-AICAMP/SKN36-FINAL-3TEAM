@@ -25,7 +25,8 @@ export function getErrorCode(error: unknown): string {
   return error instanceof ApiError ? error.code : 'SERVER_ERROR'
 }
 
-type ErrorListener = (code: string) => void
+/** startedAt: 요청을 보낸 시각(performance.now) */
+type ErrorListener = (code: string, startedAt: number) => void
 const errorListeners = new Set<ErrorListener>()
 
 /** 어느 화면에서 나온 오류든 한곳에서 로그인 상태를 처리할 수 있게 알려 줍니다. */
@@ -73,6 +74,7 @@ async function toApiError(response: Response) {
 }
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const startedAt = performance.now()
   try {
     let response = await send(method, path, body, false)
     let error = response.ok ? null : await toApiError(response)
@@ -87,7 +89,7 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
   } catch (cause) {
     // 서버에 연결하지 못했거나 응답을 읽지 못한 경우
     const error = cause instanceof ApiError ? cause : new ApiError('NETWORK_ERROR', 0)
-    errorListeners.forEach((listener) => listener(error.code))
+    errorListeners.forEach((listener) => listener(error.code, startedAt))
     throw error
   }
 }

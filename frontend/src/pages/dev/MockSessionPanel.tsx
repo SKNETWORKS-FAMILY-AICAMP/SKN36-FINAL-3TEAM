@@ -39,6 +39,7 @@ export default function MockSessionPanel() {
       </ul>
       <div className={styles.row}>
         <Button onClick={() => open({ account: 'up', agreed }, '/my')}>로그인됨</Button>
+        <Button variant="secondary" onClick={() => open({ account: 'up', agreed, hasPractice: false }, '/my')}>연습 기록 없음</Button>
         <Button variant="secondary" onClick={() => open({}, '/')}>로그아웃</Button>
         <Button variant="secondary" onClick={() => open({ account: 'up' }, '/my')}>약관 동의 전</Button>
         <Button variant="secondary" onClick={() => open({ googlePending: true }, '/signup/terms')}>Google 가입 중</Button>

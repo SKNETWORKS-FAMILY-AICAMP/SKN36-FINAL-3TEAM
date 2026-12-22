@@ -34,6 +34,11 @@
   padding: var(--space-5) var(--space-4) 6rem;
 }
 
+/* 키보드로 옮겨 갈 때 상단 막대, 하단 탭, 챗봇 버튼에 가려지지 않는 곳까지 스크롤합니다. */
+.main :is(a, button, input) {
+  scroll-margin-block: 8rem calc(var(--bottom-nav-height) + 6rem);
+}
+
 .main:focus {
   outline: none;
 }

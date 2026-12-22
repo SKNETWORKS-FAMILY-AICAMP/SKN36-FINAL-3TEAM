@@ -45,7 +45,7 @@ it('같은 401도 code로 구분하고, 오류를 알려 준다', async () => {
   const stop = onApiError(listener)
   fetchMock.mockResolvedValueOnce(respond(401, { code: 'INVALID_CREDENTIALS' }))
   await expect(request('POST', '/auth/login', {})).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', status: 401 })
-  expect(listener).toHaveBeenCalledWith('INVALID_CREDENTIALS')
+  expect(listener).toHaveBeenCalledWith('INVALID_CREDENTIALS', expect.any(Number))
   stop()
 })
 

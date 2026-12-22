@@ -40,3 +40,16 @@ it('Google 가입은 대기 중일 때만, 지금 버전에 동의해야 된다'
   const done = await send('POST', '/auth/google/signup', { language: 'en', consents: agree('v2') })
   expect(done).toMatchObject({ status: 201, body: { user: { loginMethod: 'google' }, requiredConsents: [] } })
 })
+
+it('녹음 주소는 재생할 수 있는 내 기록에만 준다', async () => {
+  updateMockState({ account: 'up', agreed: { terms: 'v1', privacy: 'v1' } })
+  const { items } = (await send('GET', '/practice/attempts?page=1&pageSize=20')).body
+  const find = (canPlay: boolean) => items.find((item: { canPlay: boolean }) => item.canPlay === canPlay).attemptId
+  const getUrl = (id: string) => send('GET', `/practice/attempts/${id}/recording-url`)
+
+  expect((await getUrl(find(true))).status).toBe(200)
+  expect(await getUrl(find(false))).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } })
+  expect(await getUrl('no-such-attempt')).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } })
+  updateMockState({ account: null })
+  expect((await getUrl(find(true))).body.code).toBe('AUTH_REQUIRED')
+})

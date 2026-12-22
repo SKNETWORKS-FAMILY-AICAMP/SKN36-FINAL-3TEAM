@@ -1,0 +1,135 @@
+@media (min-width: 600px) {
+  .heading {
+    margin-top: var(--space-4);
+  }
+}
+
+.description {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 카드 전체를 누를 수 있게 링크 영역을 넓히고, 재생 버튼은 그 위에 둡니다. */
+.list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.list li:hover {
+  border-color: var(--color-button);
+}
+
+.text {
+  display: grid;
+  align-content: start;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.text a {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.text a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  content: '';
+}
+
+.text a:focus-visible {
+  outline: none;
+}
+
+.text a:focus-visible::after {
+  outline: 3px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.side {
+  display: grid;
+  align-content: space-between;
+  justify-items: end;
+  color: var(--color-button);
+}
+
+.result {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.result[data-done='true'] {
+  color: var(--color-button);
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-size);
+}
+
+.play {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-button);
+  cursor: pointer;
+}
+
+.play span {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--color-selected);
+}
+
+.play:hover span {
+  background: var(--color-secondary);
+}
+
+.play[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.error {
+  grid-column: 1 / -1;
+}
+
+.more {
+  display: flex;
+  min-width: 12rem;
+  margin: var(--space-4) auto 0;
+}
+
+@media (min-width: 900px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
