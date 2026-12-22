@@ -1,6 +1,7 @@
 import type {
   ConsentAgreement,
   ConsentDocument,
+  ConsentKind,
   GoogleSignup,
   SessionInfo,
 } from '../../types/session'
@@ -49,8 +50,9 @@ export function completeGoogleSignup(language: string, consents: ConsentAgreemen
   return request<SessionInfo>('POST', '/auth/google/signup', { language, consents })
 }
 
-export function getCurrentConsents(language: string) {
+export function getCurrentConsents(language: string, kind?: ConsentKind) {
   const query = new URLSearchParams({ language })
+  if (kind) query.set('kind', kind)
   return request<{ items: ConsentDocument[] }>('GET', `/consents/current?${query}`)
 }
 

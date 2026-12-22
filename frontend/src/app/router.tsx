@@ -1,8 +1,12 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import DeletionPendingPage from '../pages/DeletionPendingPage'
 import LoginPage from '../pages/login/LoginPage'
+import HistoryPage from '../pages/my/HistoryPage'
+import MyPage from '../pages/my/MyPage'
 import NotFoundPage from '../pages/NotFoundPage'
+import PracticePage from '../pages/practice/PracticePage'
 import PreparingPage from '../pages/PreparingPage'
+import RecordPage from '../pages/record/RecordPage'
 import RouteErrorPage from '../pages/RouteErrorPage'
 import SearchPage from '../pages/SearchPage'
 import StartPage from '../pages/start/StartPage'
@@ -54,13 +58,13 @@ const routes: RouteObject[] = [
       {
         element: <MemberLayout />,
         children: [
-          page('/my', { titleKey: 'nav.my', section: 'my' }),
-          page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }),
+          page('/my', { titleKey: 'nav.my', section: 'my' }, <MyPage />),
+          page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }, <HistoryPage />),
           page('/content', { titleKey: 'nav.content', section: 'content' }),
           page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }),
           page('/content/:motionId/video', { titleKey: 'page.video', section: 'content', back: '/content/:motionId' }),
-          page('/practice', { titleKey: 'nav.practice', section: 'practice' }),
-          page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }),
+          page('/practice', { titleKey: 'nav.practice', section: 'practice' }, <PracticePage />),
+          page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }, <RecordPage />),
           // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
           page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }),
           page('/search', { titleKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),

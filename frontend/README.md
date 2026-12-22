@@ -11,6 +11,7 @@
 | `src/components` | 공통 컴포넌트 |
 | `src/features` | 챗봇 등 기능별 코드 |
 | `src/services/api` | API 요청과 오류 처리 |
+| `src/services/useLoad.ts` | 화면에 필요한 값 불러오기(로딩, 오류, 다시 시도) |
 | `src/session` | 로그인 상태와 접근 제한 |
 | `src/mocks` | 개발용 가짜 서버 |
 | `src/types` | API 응답 타입 |

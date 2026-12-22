@@ -17,11 +17,18 @@
   /* 입력칸은 시안(#c9c5d2)보다 진하게 해서 칸이 잘 보이게 합니다. */
   --color-border-input: #8f88a3;
 
-  /* 선택한 메뉴, 검색칸, 안내 상자, 비활성 버튼 배경 (화면 시안 기준) */
+  /* 선택한 메뉴, 검색칸, 안내 상자, 비활성 버튼, 이어서 하기 카드 배경 (화면 시안 기준) */
   --color-selected: #e7e5ee;
   --color-field: #f6f4f3;
   --color-accent-soft: #fdf2f4;
   --color-disabled: #dbdde0;
+  --color-accent-card: #f6d3d7;
+
+  /* 연습한 날. 숫자가 클수록 많이 연습한 날이고, 가장 진한 색은 --color-primary (화면 시안 기준) */
+  --color-activity-0: #f3f2f6;
+  --color-activity-1: #dbd9e5;
+  --color-activity-2: #beb9d0;
+  --color-activity-3: #a39cbd;
 
   /* 상태 색상. 성공은 그린 대신 블루 */
   /* TODO(TEMP): 임시 색상. 상태 색상이 확정되면 교체 */
