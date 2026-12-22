@@ -1,0 +1,35 @@
+# 환경변수와 로컬 자격 증명
+.env
+.env.*
+!.env.example
+.aws/
+.ssh/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python 가상환경과 캐시
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# 프론트엔드 설치 파일과 빌드 결과
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# 로그와 운영체제 임시 파일
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
