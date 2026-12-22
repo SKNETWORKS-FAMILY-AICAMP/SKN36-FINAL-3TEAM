@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import './chatbot.css'
 
+type ChatMessage = {
+  text: string
+  answer: string
+  sources: string[]
+}
+
+function readCsrfToken() {
+  return document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1]
+}
+
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
   const [question, setQuestion] = useState('')
-  const [submittedQuestions, setSubmittedQuestions] = useState<
-    { text: string; noSource: boolean }[]
-  >([])
+  const [submittedQuestions, setSubmittedQuestions] = useState<ChatMessage[]>([])
+  const [isSending, setIsSending] = useState(false)
+  const [error, setError] = useState('')
   const isOverLimit = question.length > 100
   const excessCharacters = question.length - 100
   const conversationRef = useRef<HTMLDivElement>(null)
@@ -16,17 +26,62 @@ export default function Chatbot() {
     if (!isOpen || !conversation) return
 
     conversation.scrollTop = conversation.scrollHeight
-  }, [isOpen, submittedQuestions])
+  }, [isOpen, submittedQuestions, error])
 
-  function sendQuestion() {
+  async function sendQuestion() {
     const text = question.trim()
-    if (!text || isOverLimit) return
+    if (!text || isOverLimit || isSending) return
 
-    setSubmittedQuestions((previousQuestions) => [
-      ...previousQuestions,
-      { text, noSource: import.meta.env.DEV && text === '근거 없음 테스트' },
-    ])
-    setQuestion('')
+    setError('')
+    if (import.meta.env.DEV && text === '근거 없음 테스트') {
+      setSubmittedQuestions((previous) => [
+        ...previous,
+        {
+          text,
+          answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
+          sources: [],
+        },
+      ])
+      setQuestion('')
+      return
+    }
+
+    setIsSending(true)
+
+    try {
+      let token = readCsrfToken()
+      if (!token) {
+        const health = await fetch('/api/health/')
+        if (!health.ok) throw new Error('Could not connect to RingRing AI.')
+        token = readCsrfToken()
+      }
+      if (!token) throw new Error('Could not start a secure request.')
+
+      const response = await fetch('/api/chat/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': token,
+        },
+        body: JSON.stringify({ question: text }),
+      })
+      if (!response.ok) throw new Error('Could not send your question.')
+
+      const data: { answer?: unknown; sources?: unknown } = await response.json()
+      if (typeof data.answer !== 'string') throw new Error('Invalid chatbot response.')
+
+      const answer = data.answer
+      const sources = Array.isArray(data.sources)
+        ? data.sources.filter((source): source is string => typeof source === 'string')
+        : []
+
+      setSubmittedQuestions((previous) => [...previous, { text, answer, sources }])
+      setQuestion('')
+    } catch {
+      setError('Could not send your question. Please try again.')
+    } finally {
+      setIsSending(false)
+    }
   }
 
   return (
@@ -47,22 +102,16 @@ export default function Chatbot() {
           Close
         </button>
         <div ref={conversationRef} className="chatbot-conversation" role="log" aria-label="Conversation">
-          {submittedQuestions.map(({ text, noSource }, index) => (
+          {submittedQuestions.map(({ text, answer, sources }, index) => (
             <article key={index}>
               <p><strong>You</strong> {text}</p>
-              {noSource ? (
-                <p>
-                  <strong>RingRing AI</strong> I couldn’t find an answer in the approved
-                  materials. Please check with your instructor.
-                </p>
-              ) : (
-                <>
-                  <p><strong>RingRing AI</strong> The answer will appear here.</p>
-                  <p><strong>Source</strong> Textbook title, edition, and page will appear here.</p>
-                </>
-              )}
+              <p><strong>RingRing AI</strong> {answer}</p>
+              {sources.map((source, sourceIndex) => (
+                <p key={sourceIndex}><strong>Source</strong> {source}</p>
+              ))}
             </article>
           ))}
+          {error && <p role="alert">{error}</p>}
         </div>
         <textarea
           id="chatbot-question"
@@ -72,12 +121,13 @@ export default function Chatbot() {
           rows={2}
           placeholder="Ask a question…"
           value={question}
+          readOnly={isSending}
           onChange={(event) => setQuestion(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
 
             event.preventDefault()
-            sendQuestion()
+            void sendQuestion()
           }}
         />
         <div id="chatbot-question-count">
@@ -89,8 +139,8 @@ export default function Chatbot() {
             </p>
           )}
         </div>
-        <button type="button" disabled={!question.trim() || isOverLimit} onClick={sendQuestion}>
-          Send
+        <button type="button" disabled={!question.trim() || isOverLimit || isSending} onClick={() => void sendQuestion()}>
+          {isSending ? 'Sending…' : 'Send'}
         </button>
 
       </section>
