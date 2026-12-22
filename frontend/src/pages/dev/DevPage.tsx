@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import Button from '../components/Button'
-import Checkbox from '../components/Checkbox'
-import LanguageSelect from '../components/LanguageSelect'
-import Modal from '../components/Modal'
-import { LoadingView, MessageView } from '../components/StatusView'
-import TextField from '../components/TextField'
+import Button from '../../components/Button'
+import Checkbox from '../../components/Checkbox'
+import LanguageSelect from '../../components/LanguageSelect'
+import Modal from '../../components/Modal'
+import { LoadingView, MessageView } from '../../components/StatusView'
+import TextField from '../../components/TextField'
+import MockSessionPanel from './MockSessionPanel'
 import styles from './DevPage.module.css'
 
 const screens = [
@@ -28,6 +29,11 @@ export default function DevPage() {
     <main className={styles.dev}>
       <h1>개발용 확인 화면</h1>
       <LanguageSelect />
+
+      <section>
+        <h2>회원 상태 (Mock)</h2>
+        <MockSessionPanel />
+      </section>
 
       <section>
         <h2>화면 주소</h2>

@@ -9,9 +9,9 @@
 
 .field input {
   width: 100%;
-  min-height: 3rem;
+  min-height: 3.25rem;
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-input);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }

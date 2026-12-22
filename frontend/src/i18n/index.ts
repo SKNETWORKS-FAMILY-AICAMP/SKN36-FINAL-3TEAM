@@ -12,6 +12,7 @@ export const languages = [
 
 export type Language = (typeof languages)[number]['code']
 
+// TODO(PENDING): 한국어·중국어 번역 검수를 받으면 locales의 문구 수정
 // ko.json이나 zh.json에 빠진 문구가 있으면 빌드가 실패합니다.
 const resources: Record<Language, { translation: typeof en }> = {
   en: { translation: en },

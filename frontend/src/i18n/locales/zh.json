@@ -32,8 +32,47 @@
     "error": "出现问题"
   },
   "start": {
-    "description": "用英语练习普拉提口令。",
-    "action": "开始使用"
+    "description": "借助 AI 反馈练习英语口令。",
+    "action": "开始使用",
+    "expired": "您已退出登录，请重新登录。",
+    "learn": "学习",
+    "learnDescription": "教材与专家视频",
+    "practise": "练习",
+    "practiseDescription": "录制自己的英语口令",
+    "improve": "提升",
+    "improveDescription": "查看个性化反馈"
+  },
+  "login": {
+    "id": "ID",
+    "idPlaceholder": "请输入 ID",
+    "password": "密码",
+    "passwordPlaceholder": "请输入密码",
+    "submit": "登录",
+    "forgot": "忘记密码？请联系 United Pilates。",
+    "or": "或",
+    "google": "使用 Google 继续",
+    "googleError": "Google 登录未完成，请重试。"
+  },
+  "terms": {
+    "header": "开始之前",
+    "description": "请先阅读文件再同意。两项必选内容都需要同意。",
+    "terms": "使用条款",
+    "privacy": "隐私声明",
+    "required": "必选",
+    "open": "打开阅读",
+    "openLabel": "打开{{title}}",
+    "note": "录音和外部 AI 处理的同意将在首次录音前单独征求。",
+    "submit": "同意并继续",
+    "agree": "同意",
+    "changed": "文件内容已更新，请重新阅读。"
+  },
+  "deletion": { "description": "您的账户即将删除，因此无法使用其他页面。" },
+  "error": {
+    "required": "请填写此项。",
+    "INVALID_CREDENTIALS": "ID 或密码不正确。",
+    "RATE_LIMITED": "尝试次数过多，请稍后再试。",
+    "NETWORK_ERROR": "无法连接，请检查网络后重试。",
+    "SERVER_ERROR": "出现问题，请稍后重试。"
   },
   "search": { "resultFor": "“{{query}}”的搜索结果" },
   "status": {
@@ -41,7 +80,9 @@
     "preparingTitle": "此页面即将推出",
     "preparingDescription": "我们正在制作中。",
     "notFoundDescription": "请检查网址，或返回首页。",
-    "errorDescription": "请重新加载页面。"
+    "errorDescription": "请重新加载页面。",
+    "connectionTitle": "无法加载账户信息",
+    "connectionDescription": "请检查网络连接后重试。"
   },
   "action": {
     "back": "返回",
@@ -49,6 +90,7 @@
     "reload": "重新加载",
     "retry": "重试",
     "cancel": "取消",
-    "close": "关闭"
+    "close": "关闭",
+    "signOut": "退出登录"
   }
 }

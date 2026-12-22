@@ -9,12 +9,20 @@
   box-shadow: var(--shadow-popover);
 }
 
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .modal::backdrop {
   background: rgb(51 53 74 / 50%);
 }
 
 .body {
+  min-height: 0;
   margin: var(--space-3) 0 var(--space-5);
+  overflow-y: auto;
+  white-space: pre-line;
 }
 
 .actions {

@@ -3,7 +3,7 @@ import { useRouteInfo } from '../app/useRouteInfo'
 import PageTitle from '../components/PageTitle'
 import { MessageView } from '../components/StatusView'
 
-/** 아직 만들지 않은 화면에 임시로 보여 줍니다. */
+// TODO(TEMP): 만들지 않은 화면의 자리 표시. router.tsx에서 쓰는 곳이 없어지면 삭제
 export default function PreparingPage() {
   const { t } = useTranslation()
   const info = useRouteInfo()
