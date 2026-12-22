@@ -7,6 +7,8 @@ from django.urls import path
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
+from .reformer_retrieval import retrieve_sample_answer
+
 
 @ensure_csrf_cookie
 def health(request):
@@ -26,10 +28,8 @@ def chat(request):
     if len(question) > 100:
         return JsonResponse({"error": "Use 100 characters or fewer."}, status=400)
 
-    return JsonResponse({
-        "answer": "This is a test reply from Django.",
-        "sources": [],
-    })
+    answer, sources = retrieve_sample_answer(question)
+    return JsonResponse({"answer": answer, "sources": sources})
 
 
 urlpatterns = [
