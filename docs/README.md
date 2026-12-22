@@ -1,0 +1,10 @@
+# Docs
+
+United Pilates AI 프로젝트의 설계 문서 및 개발 정책을 관리합니다.
+
+## 폴더 구성
+
+| 폴더 | 설명 |
+|---|---|
+| [design](./design/) | UI/UX 디자인, 화면 설계서 및 화면 플로우 |
+| [policies](./policies/) | 기술 스택, 개발 기준 및 운영 정책 |
