@@ -36,3 +36,6 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# 로컬 교재 PDF와 전처리 결과
+/data/
