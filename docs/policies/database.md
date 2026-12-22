@@ -146,7 +146,12 @@ django-allauth 설정:
 
 - 동의하거나 다시 동의하면 새 줄을 추가합니다.
 - 철회하면 그 줄의 `withdrawn_at`만 채웁니다.
-- 지금 적용 중인 버전에 동의했고 `withdrawn_at`이 비어 있으면 유효합니다.
+- `withdrawn_at`이 채워진 동의는 유효하지 않습니다. 그 밖에는 아래 기준으로 확인합니다. (🟡)
+
+| 언제 | 유효한 동의 |
+|---|---|
+| 새 제출, 회원이 누르는 "다시 분석" | 지금 적용 중인 버전에 한 동의 |
+| 이미 제출한 분석을 계속할 때 | 분석에 연결된 동의. 그 뒤에 나온 새 버전이 모두 `wording`이면 그대로 유효하고, `material`이 하나라도 있으면 유효하지 않음 |
 
 ## 5. 연습 기록
 
@@ -162,7 +167,7 @@ django-allauth 설정:
 | `user` | 회원 |
 | `consent_record` | 처음 제출할 때 유효했던 `recording_ai` 동의 기록. 바꾸지 않음 |
 | `processing_consent_record` | 지금 분석에 적용되는 동의 기록. 처음에는 `consent_record`와 같음 |
-| `motion_id` | 동작 ID |
+| `motion_id` | 동작 ID. 동작 이름과 영상 링크는 저장하지 않고 콘텐츠 API로 조회 |
 | `level` | `beginner` / `intermediate` / `advanced` |
 | `save_original` | Save & get feedback은 참, Feedback only는 거짓 |
 | `request_key` | 화면이 보낸 요청 번호. 같은 회원 안에서 중복 금지 |
@@ -170,12 +175,12 @@ django-allauth 설정:
 | `retry_count` | 회원이 "다시 분석"을 누른 횟수. 0~3 |
 | `run_no` | 실행 번호. 1부터 시작, 다시 `queued`가 되면 1 증가 |
 | `rubric_version` | 이번 실행에 쓸 평가 기준 버전. `queued`가 될 때 정하고 분석 중에는 바꾸지 않음 |
-| `failure_reason` | `ai_error` 재시도 가능 / `consent_outdated` 다시 동의하면 재시도 가능 / `consent_withdrawn`, `account_deletion` 재시도 불가 |
+| `failure_reason` | `ai_error` 재시도 가능 / `consent_outdated` 다시 동의하고 임시 파일이 남아 있으면 재시도 가능 / `consent_withdrawn`, `account_deletion` 재시도 불가 |
 | `processing_started_at` | 이번 실행을 시작한 시각. 최대 실행 시간을 넘었는지 확인할 때 사용 |
 | `created_at`, `updated_at` | 제출 시각, 마지막 변경 시각 |
 
-- 두 동의 칸에는 본인의 동의만 연결합니다. 분석과 재시도 전에는 `processing_consent_record`가 아직 유효한지 확인합니다.
-- 재시도할 때 동의를 새로 받았다면 `processing_consent_record`만 새 기록으로 바꿉니다.
+- 두 동의 칸에는 본인의 동의만 연결합니다. 외부 AI를 부르기 직전과 재시도 전에 4장의 기준으로 유효한지 확인합니다.
+- 회원이 재시도할 때 지금 버전의 동의가 `processing_consent_record`와 다르면 이 칸만 지금 버전의 기록으로 바꿉니다.
 - "이어서 하기"는 가장 최근 기록의 `motion_id`와 `level`을 씁니다.
 - `user` + `created_at` 인덱스를 만듭니다.
 
@@ -233,7 +238,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 만료된 임시 파일 삭제 | `queued`, `processing`인 연습의 파일은 끝난 뒤 처리. Save이고 완료됐으면 보관으로 옮기고, 아니면 삭제. 분석 최대 실행 시간을 넘으면 `failed`로 바꾸고 삭제 |
 | S3에 복사하는 동안 삭제가 시작됨 | DB 갱신을 거절하고 방금 만든 복사본을 삭제 |
 
-- 정기 작업이 최대 실행 시간을 넘은 `processing` 연습을 찾아 정리합니다. 시간과 강제 종료 방법은 [backend.md](backend.md) 6장의 결정을 따릅니다. (⬜)
+- 정기 작업이 최대 실행 시간을 넘은 `processing` 연습을 찾아 정리합니다. 시간과 강제 종료 방법은 [backend.md](backend.md) 6장의 결정을 따릅니다. (⬜) `queued`에서 오래 기다리는 연습도 정리할지 함께 정합니다. (⬜)
 - S3 작업은 DB를 잠근 채로 하지 않습니다.
 - 삭제 항목 `recording`은 진행 중인 S3 업로드·복사가 모두 끝났고 S3에 남은 파일이 없는 것을 확인한 뒤 `success`로 바꿉니다.
 
@@ -247,7 +252,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 60초를 넘은 파일은 저장하지 않습니다. (✅) 길이를 재는 방법과 안내 방식은 녹음 담당자가 정합니다. (⬜)
 
-`original`이고 `deleted_at`이 비어 있을 때만 재생할 수 있습니다.
+연습이 `completed`이고, 녹음이 `original`이며, `deleted_at`이 비어 있고, `expires_at`이 비어 있거나 지나지 않았을 때만 재생할 수 있습니다. `original`은 보관 폴더에 복사된 것을 확인한 뒤에만 바꿉니다.
 
 ### `practice_transcript`
 
@@ -397,8 +402,9 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 | 항목 | 어디 |
 |---|---|
-| 첫 마이그레이션 전에 확정할 것 (폴더 이름, 회원 모델, 동작 ID) | [backend.md](backend.md) 10장 |
-| 전사문 수정, 자동 재시도, 분석 최대 실행 시간, 분석 실행 도구 | [backend.md](backend.md) 6장 |
+| 첫 마이그레이션 전에 확정할 것 (`accounts` 폴더 이름, 회원 모델, `AUTH_USER_MODEL`, 마이그레이션 규칙) | [backend.md](backend.md) 10장 |
+| 콘텐츠·큐잉 연동 전에 확정할 것 (실제 동작 목록과 번호) | [backend.md](backend.md) 4장, 10장 |
+| 전사문 수정, 자동 재시도, 분석 최대 실행 시간과 대기 시간, 분석 실행 도구 | [backend.md](backend.md) 6장 |
 | 원본 보관 기간, 동의 철회, 탈퇴 후 보관 등 기관 승인 항목 | [security.md](security.md) 9장 |
 
 마케팅 동의와 챗봇 대화 저장 테이블은 이번에 만들지 않습니다. (🟡)

@@ -1,0 +1,867 @@
+# API 연동 규격
+
+화면과 서버가 주고받는 요청과 응답의 기준입니다. 로그인, 동의, 보관, 탈퇴의 이유와 자세한 규칙은 각 정책 문서를 봅니다.
+
+- ✅ 확정 정책 / 🟡 추천, 확인 후 확정 / ⬜ 협의 필요 / LATER 이번 범위 제외
+- **표시가 없는 주소, 필드 이름, HTTP 코드는 모두 🟡입니다.**
+- **확정된 공통 정책(✅)이 가장 우선입니다.** 이미 만든 코드가 이 문서와 다르면, 문서나 코드를 한쪽에서 바꾸지 말고 먼저 협의합니다.
+
+| 무엇을 찾나요? | 어디 |
+|---|---|
+| 주소, 데이터 형식, 목록, 오류 | 1장 |
+| 누가 어떤 API를 쓸 수 있나 | 2장 |
+| 로그인, Google 가입, 동의, 언어 | 3장 |
+| 마이페이지, 연습 기록 | 4장 |
+| 녹음 제출, 분석 상태, 재시도 | 5장 |
+| 탈퇴와 취소 | 6장 |
+| 관리자 로그인, 회원, 탈퇴 처리 | 7장 |
+| 다른 기능 담당이 정할 API | 8장 |
+| 협의할 것, 확인 목록 | 9장, 10장 |
+
+## 1. 공통 규격
+
+| 항목 | 기준 | 상태 |
+|---|---|---|
+| 기본 주소 | `/api/v1`. 아래 표의 주소 앞에 붙임. 이미 만든 경로와 다르면 협의해서 하나만 씀 | 🟡 |
+| 요청하는 곳 | 회원 웹과 관리자 웹이 각자 자기 주소의 `/api`로 요청 | 🟡 |
+| 데이터 | UTF-8 JSON. 녹음 제출만 `multipart/form-data` | 🟡 |
+| 이름 | JSON은 `motionId`, DB는 `motion_id` | 🟡 |
+| ID | 모두 문자열. `attemptId`는 서버가 만든 UUID | 🟡 |
+| `motionId` 형식 | 예: `mat-001`. [backend.md](backend.md) 4장 | 🟡 |
+| 시간 | ISO 8601 UTC. 예: `2026-12-22T04:00:00Z` | ✅ UTC, 🟡 형식 |
+| 화면 표시, 날짜별 집계 | `Australia/Sydney` | ✅ |
+| 날짜만 있는 값 | 서버가 시드니 날짜로 계산해 보냄. 예: `2026-12-22` | 🟡 |
+| 점수 | 0~100 정수. 없으면 `null` | 🟡 |
+| 언어 | `en` / `ko` / `zh` | ✅ 언어, 🟡 값 |
+| 난이도 `level` | `beginner` / `intermediate` / `advanced` | 🟡 |
+| 분석 상태 `status` | `queued` / `processing` / `completed` / `deferred` / `failed` | ✅ |
+| 회원 확인 | 서버가 로그인 정보로 확인. 화면이 보낸 회원 번호, 권한, 점수는 믿지 않음 | ✅ 본인 확인, 🟡 방법 |
+| CSRF | `POST`, `PATCH`, `PUT`, `DELETE`에 `X-CSRFToken` 헤더. 로그인 요청도 같음 | 🟡 |
+| Mock | 실제 API와 이름, 타입, 상태, 오류가 같음. 실제 회원 정보는 쓰지 않음 | 🟡 |
+
+- 로그인하면 CSRF 토큰이 바뀝니다. 저장해 두지 말고 요청할 때마다 `csrftoken` 쿠키에서 읽습니다.
+- 응답에 비밀 값, S3 파일 위치, AI 모델 이름, 프롬프트 버전을 넣지 않습니다.
+- 아래 요청 표의 필드는 "선택"이라고 쓰지 않으면 모두 필수입니다.
+
+### 목록
+
+`page`(number, 기본 1)와 `pageSize`(number, 기본 20, 최대 100)로 요청합니다.
+
+```json
+{ "items": [], "page": 1, "pageSize": 20, "total": 0 }
+```
+
+### 오류
+
+```json
+{
+  "code": "CONSENT_REQUIRED",
+  "message": "Required consent is missing.",
+  "details": { "kinds": ["terms", "privacy"] }
+}
+```
+
+- 화면은 `code`를 보고 회원 언어로 안내합니다. `message`는 개발자용입니다.
+- `details`는 더 알려 줄 것이 없으면 `null`입니다.
+- 비밀 값, 개인정보, 서버 오류 내용 전체를 넣지 않습니다.
+
+| HTTP | `code` | 뜻 | 화면이 할 일 |
+|---|---|---|---|
+| 400 | `VALIDATION_ERROR` | 입력 형식이 틀림. `details`에 필드 이름 | 해당 칸에 안내 |
+| 401 | `AUTH_REQUIRED` | 로그인하지 않았거나 만료됨 | 시작 화면. 관리자는 관리자 로그인 |
+| 401 | `INVALID_CREDENTIALS` | 로그인 정보가 틀림. 무엇이 틀렸는지 구분하지 않음 | 지금 화면에서 안내 |
+| 403 | `ACCOUNT_DELETION_PENDING` | 탈퇴 중 | "탈퇴 중" 화면 |
+| 403 | `CONSENT_REQUIRED` | 약관·개인정보 동의 필요 | 약관 동의 화면 |
+| 403 | `RECORDING_CONSENT_REQUIRED` | 녹음 동의 필요 | 녹음 동의 창 |
+| 403 | `REAUTH_REQUIRED` | 탈퇴 전 본인 확인 필요 | 본인 확인 |
+| 403 | `OTP_REQUIRED` | OTP를 아직 통과하지 않음 | OTP 입력 |
+| 403 | `CSRF_FAILED` | CSRF 토큰이 없거나 틀림 | 쿠키를 다시 받아 1번만 다시 요청 |
+| 403 | `FORBIDDEN` | 권한 없음 | 안내 |
+| 404 | `NOT_FOUND` | 없거나 남의 데이터. 구분하지 않음 | 안내 |
+| 409 | `CONSENT_VERSION_CHANGED` | 동의 문구가 바뀜 | 새 문구를 다시 표시 |
+| 409 | `INVALID_STATE` | 지금 상태에서 할 수 없음 | 새로 조회 |
+| 409 | `RETRY_NOT_AVAILABLE` | 다시 분석할 수 없음 | 새로 조회하고 이유 표시 |
+| 409 | `DELETION_ALREADY_STARTED` | 삭제가 시작돼 취소할 수 없음 | 안내 |
+| 413 | `FILE_TOO_LARGE` | 파일이 너무 큼 | 다시 녹음 |
+| 422 | `INVALID_AUDIO`, `AUDIO_TOO_LONG` | 읽을 수 없는 음성, 60초 초과 | 다시 녹음 |
+| 429 | `RATE_LIMITED` | 횟수 초과. 가능하면 `Retry-After` 헤더 | 기다리라고 안내 |
+| 500 | `SERVER_ERROR` | 서버 오류 | 다시 시도 안내 |
+| 503 | `TEMPORARILY_UNAVAILABLE` | 지금 요청을 받을 수 없음 | 다시 시도 안내 |
+
+- 각 API에는 **그 API에서 특별히 확인할 오류만** 적습니다. 400, 429, 500과 권한 오류는 모든 API에서 나올 수 있습니다.
+- 분석을 접수한 뒤 실패한 것은 HTTP 오류가 아닙니다. 조회는 200이고 `status`가 `failed`입니다.
+
+## 2. 접근 권한
+
+서버는 로그인 → 탈퇴 중 → 약관 동의 순서로 확인합니다. (✅)
+
+| 권한 | 누구 |
+|---|---|
+| 누구나 | 로그인하지 않아도 됨 |
+| 로그인 | 로그인한 회원. 탈퇴 중이거나 약관에 동의하지 않은 회원도 포함 |
+| 동의 전 가능 | 탈퇴 중이 아닌 회원. 약관에 동의하지 않아도 됨 |
+| 회원 | 약관에 동의했고 탈퇴 중이 아닌 회원 |
+| 관리자 | 관리자 권한이 있고 OTP를 통과함 (✅) |
+
+상태별로 쓸 수 있는 API는 아래뿐입니다. 근거는 [security.md](security.md) 2장, 4장, 7장입니다.
+
+| 상태 | 쓸 수 있는 API | 나머지 요청 |
+|---|---|---|
+| 로그인 전 | "누구나" | 401 `AUTH_REQUIRED` |
+| 탈퇴 중 | "누구나", "로그인" | 403 `ACCOUNT_DELETION_PENDING` |
+| 약관 동의 전 | "누구나", "로그인", "동의 전 가능" | 403 `CONSENT_REQUIRED` |
+| 녹음 동의가 없거나 철회함 | 위 상태에 따른 권한은 그대로. **녹음을 쓰는 기능은 모두 불가** | 403 `RECORDING_CONSENT_REQUIRED` |
+| 관리자 OTP 전 | OTP 제출, 관리자 로그아웃 | 403 `OTP_REQUIRED` |
+
+녹음을 쓰는 기능은 아래와 같습니다. 새 기능이 녹음이나 전사문을 외부 AI로 보내면 여기에 추가합니다.
+
+- 녹음 제출, 다시 분석
+- 판정 보류 확인 뒤 다시 평가 (⬜ 5장)
+- 챗봇 음성 질문 (⬜ 8장)
+
+동의를 철회하기 전에 저장한 녹음을 계속 재생할 수 있는지는 ⬜ [security.md](security.md) 9장의 결정을 따릅니다.
+
+서버를 만들 때 주의할 것 (Django REST Framework)
+
+- 로그인 전 요청은 CSRF를 검사하지 않으므로, 로그인과 가입 API에 `csrf_protect`를 따로 붙입니다.
+- 세션 인증은 로그인하지 않은 요청에 401 대신 403을 보냅니다. 인증 클래스에 `authenticate_header`를 추가해 401로 맞춥니다.
+
+## 3. 로그인, 동의, 설정
+
+정책: [security.md](security.md) 1장, 4장
+
+| Method | 주소 | 하는 일 | 권한 |
+|---|---|---|---|
+| GET | `/auth/csrf` | CSRF 쿠키 받기 | 누구나 |
+| POST | `/auth/login` | UP ID/PW 로그인 | 누구나 |
+| POST | `/auth/logout` | 지금 기기 로그아웃 | 로그인 |
+| GET | `/auth/session` | 회원 상태 | 로그인 |
+| POST | `/auth/google/start` | Google 로그인 시작 | 누구나 |
+| GET | `/auth/google/callback` | Google 결과 받기. 화면이 부르지 않음 | 누구나 |
+| GET | `/auth/google/signup` | Google 가입 대기 중인지 확인 | 누구나 |
+| POST | `/auth/google/signup` | 동의하고 가입 완료 | 누구나. 가입 대기 중일 때만 성공 |
+| GET | `/consents/current` | 지금 동의 문구 | 누구나 |
+| POST | `/consents` | 동의 저장 | 동의 전 가능 |
+| GET | `/me/consents` | 내 동의 상태 | 회원 |
+| POST | `/me/consents/recording_ai/withdraw` | 녹음 동의 철회 | 회원 |
+| PATCH | `/me/settings` | 언어 변경 | 동의 전 가능 |
+
+`GET /auth/csrf`와 `POST /auth/logout`은 요청 필드가 없고 204를 보냅니다.
+
+### 회원 상태
+
+`GET /auth/session`, `POST /auth/login`, `PATCH /me/settings`가 모두 이 모양을 보냅니다.
+
+```json
+{
+  "user": {
+    "id": "12",
+    "displayName": "Sample",
+    "memberType": "student",
+    "loginMethod": "up",
+    "language": "en"
+  },
+  "deletionPending": false,
+  "requiredConsents": ["terms", "privacy"],
+  "recordingConsentValid": false
+}
+```
+
+| 필드 | 타입 | 뜻 |
+|---|---|---|
+| `user` | object 또는 null | 탈퇴 중이면 `null` |
+| `user.memberType` | string | `student` UP 수강생 / `general` 일반 회원 |
+| `user.loginMethod` | string | `up` / `google`. 탈퇴할 때 본인 확인 방법을 고르는 데 씀 |
+| `deletionPending` | boolean | 탈퇴 중이면 `true` |
+| `requiredConsents` | string[] | 동의가 필요한 약관. 없으면 `[]` |
+| `recordingConsentValid` | boolean | 녹음 동의가 유효한지 |
+
+- 탈퇴 중이면 `user`는 `null`, `requiredConsents`는 `[]`, `recordingConsentValid`는 `false`로 보냅니다. 화면은 `GET /me/deletion`을 이어서 부릅니다.
+- 앱을 열 때와 로그인한 뒤에는 [frontend.md](frontend.md) 2장의 순서대로 이동합니다.
+
+### `POST /auth/login`
+
+| 요청 필드 | 타입 |
+|---|---|
+| `username` | string |
+| `password` | string |
+
+- 응답: 200, 회원 상태
+- 오류: 401 `INVALID_CREDENTIALS` (관리자 계정과 쓸 수 없는 계정도 같음), 429 `RATE_LIMITED`
+
+### Google 로그인과 가입
+
+⬜ 시작, 콜백, 가입 대기 방식은 django-allauth를 연결할 때 확정합니다. 아래는 추천입니다.
+
+| Method, 주소 | 요청 | 응답 |
+|---|---|---|
+| `POST /auth/google/start` | HTML 폼. 아래 표 | 302, Google 화면 |
+| `GET /auth/google/callback` | Google이 보냄 | 302. 이동할 곳은 아래 표 |
+| `GET /auth/google/signup` | 없음 | 200, 가입 대기 상태 |
+| `POST /auth/google/signup` | 아래 표 | 201, 회원 상태 |
+
+#### 시작
+
+| `POST /auth/google/start` 요청 필드 | 타입 | 뜻 |
+|---|---|---|
+| `csrfmiddlewaretoken` | string | CSRF 토큰 |
+| `next` | string, 선택 | 로그인 뒤 이동할 화면 |
+
+- `fetch`로 부르지 않습니다. Google 화면으로 이동해야 하기 때문입니다.
+- `next`는 **서버에 적어 둔 회원 웹 경로와 같을 때만** 씁니다. 다른 사이트 주소, `//`로 시작하는 주소, 목록에 없는 경로는 버리고 `/my`로 이동합니다.
+- `next`는 이동할 화면일 뿐입니다. 로그인이나 본인 확인이 됐다는 근거로 쓰지 않습니다.
+- 이미 로그인한 회원이 부르면 Google로 보내지 않고 `/my`로 이동합니다. 다른 계정으로 바뀌는 것을 막습니다.
+
+| 콜백 결과 | 이동 |
+|---|---|
+| 이미 회원 | `next` 또는 `/my` |
+| 처음 온 사람 | 서버에 가입 대기 상태를 저장하고 `/signup/terms` |
+| 취소, 오류 | `/login?error=google` |
+
+#### 가입 대기 확인
+
+`GET /auth/google/signup` 응답 200. 서버가 세션에 저장한 가입 대기 상태를 확인해서 보냅니다.
+
+```json
+{ "pending": true, "displayName": "Sample", "email": "sample@example.com" }
+```
+
+가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. ⬜ 가입 대기를 유지할 시간은 협의합니다.
+
+`/signup/terms` 화면은 아래 순서로 확인합니다. **401만 보고 Google 신규 가입으로 판단하지 않습니다.**
+
+| 순서 | 확인 | 화면 |
+|---|---|---|
+| 1 | `GET /auth/google/signup`의 `pending`이 `true` | Google 가입 동의 |
+| 2 | `GET /auth/session`이 200이고 `deletionPending`이 `true` | "탈퇴 중" |
+| 3 | `GET /auth/session`이 200이고 `requiredConsents`가 있음 | UP 첫 로그인, 재동의 |
+| 4 | `GET /auth/session`이 200이고 둘 다 아님 | 마이페이지 |
+| 5 | `GET /auth/session`이 401 | 로그인 화면 |
+
+#### 가입 완료
+
+| `POST /auth/google/signup` 요청 필드 | 타입 |
+|---|---|
+| `language` | string |
+| `consents` | `{ kind: string, version: string, agreed: true }[]`. 약관과 개인정보 둘 다 |
+
+- 가입이 끝나기 전에는 회원이 없습니다. 회원과 동의는 한 번에 저장하고, 가입 대기 상태는 지웁니다.
+- 이름과 이메일은 요청으로 받지 않고 서버가 Google에서 받은 값을 씁니다.
+- 오류: 409 `INVALID_STATE` (가입 대기 중이 아님), 400 `VALIDATION_ERROR` (필수 동의가 빠짐), 409 `CONSENT_VERSION_CHANGED`
+
+### `GET /consents/current`
+
+| 요청(query) | 타입 |
+|---|---|
+| `language` | string |
+| `kind` | string, 선택. `terms` / `privacy` / `recording_ai`. 없으면 모두 |
+
+응답 200
+
+```json
+{
+  "items": [
+    { "kind": "terms", "version": "v1", "language": "en", "content": "..." }
+  ]
+}
+```
+
+### `POST /consents`
+
+약관 첫 동의, 재동의, 녹음 동의에 모두 씁니다. ⬜ 한 번에 여러 개를 보내는 형식은 협의합니다.
+
+| 요청 필드 | 타입 |
+|---|---|
+| `language` | string. 동의할 때 본 언어 |
+| `consents` | `{ kind: string, version: string, agreed: true }[]` |
+
+- 응답: 200, 내 동의 상태. 동의 시각은 서버가 정합니다.
+- 오류: 409 `CONSENT_VERSION_CHANGED`. 예전 버전은 저장하지 않습니다.
+
+### `GET /me/consents`
+
+응답 200. `terms`, `privacy`, `recording_ai` 3개를 모두 보냅니다. 아래는 1개만 적은 예입니다.
+
+```json
+{
+  "items": [
+    {
+      "kind": "recording_ai",
+      "valid": true,
+      "agreedVersion": "v1",
+      "currentVersion": "v1",
+      "agreedAt": "2026-12-22T04:00:00Z",
+      "withdrawnAt": null
+    }
+  ]
+}
+```
+
+동의한 적이 없으면 `agreedVersion`, `agreedAt`, `withdrawnAt`이 `null`입니다.
+
+### `POST /me/consents/recording_ai/withdraw`
+
+- 요청 필드: 없음
+- 응답: 200, 내 동의 상태. 이미 철회했어도 200입니다.
+- 진행 중인 분석과 저장된 데이터의 처리는 [security.md](security.md) 4장, 9장을 따릅니다.
+
+### `PATCH /me/settings`
+
+| 요청 필드 | 타입 |
+|---|---|
+| `language` | string |
+
+- 응답: 200, 회원 상태
+
+## 4. 마이페이지와 연습 기록
+
+계산 규칙: [database.md](database.md) 6장
+
+| Method | 주소 | 하는 일 | 권한 |
+|---|---|---|---|
+| GET | `/me/dashboard` | 점수, 잔디, 이어서 하기 | 회원 |
+| GET | `/practice/attempts` | 내 연습 기록 | 회원 |
+| GET | `/practice/attempts/{attemptId}` | 연습 1개의 상태와 결과 | 회원, 본인 것만 |
+| GET | `/practice/attempts/{attemptId}/recording-url` | 보관된 녹음 재생 주소 | 회원, 본인 것만 |
+
+### `GET /me/dashboard`
+
+요청 필드는 없습니다. 응답 200
+
+```json
+{
+  "highestScore": 90,
+  "latestScore": 82,
+  "recentFiveAverage": 84,
+  "recentFiveCount": 5,
+  "streakDays": 3,
+  "timeZone": "Australia/Sydney",
+  "activity": [{ "date": "2026-12-22", "count": 2 }],
+  "resume": { "motionId": "mat-001", "level": "beginner" }
+}
+```
+
+| 필드 | 타입 | 뜻 |
+|---|---|---|
+| `highestScore`, `latestScore` | number 또는 null | 전체 기간 최고, 가장 최근 완료 기록 |
+| `recentFiveAverage` | number 또는 null | 최근 완료 기록 5개까지의 평균. 반올림한 정수 |
+| `recentFiveCount` | number | 평균에 쓴 기록 수. 0~5 |
+| `streakDays` | number | 연속 연습 일수 |
+| `activity` | array | 최근 12주 제출 횟수. 실패·보류도 세고 다시 분석은 세지 않음. 0회인 날도 포함해 날짜순으로 보냄. ⬜ 시작일과 주 경계는 협의 |
+| `resume` | object 또는 null | 가장 최근에 제출한 동작과 난이도 |
+
+- 최근 점수와 최근 5회는 같은 기준(제출 시각)으로 정렬합니다. (🟡)
+- 완료 기록이 없으면 점수 3개는 `null`, `recentFiveCount`는 0입니다.
+- 이어서 할 동작이 없어졌거나 숨겨졌을 때의 처리는 ⬜ 콘텐츠 담당과 협의합니다.
+
+### `GET /practice/attempts`
+
+요청(query)은 `page`, `pageSize`입니다. 모든 상태를 최신순으로 보냅니다. 응답 200
+
+```json
+{
+  "items": [
+    {
+      "attemptId": "9e2d7d61-6ce5-471c-8f78-ccd2e94273af",
+      "motionId": "mat-001",
+      "level": "beginner",
+      "status": "completed",
+      "overallScore": 82,
+      "saveOriginal": true,
+      "canPlay": true,
+      "createdAt": "2026-12-22T04:00:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
+```
+
+- 목록에서는 필드를 생략하지 않습니다. 완료되지 않았으면 `overallScore`가 `null`입니다.
+- `canPlay`는 원본이 보관됐고 지금 재생할 수 있을 때만 `true`입니다. 조건은 5장 "저장 선택과 녹음 보관"에 있습니다.
+- 동작 이름과 영상 주소를 어디서 가져올지는 ⬜ 콘텐츠 담당과 협의합니다.
+
+### `GET /practice/attempts/{attemptId}/recording-url`
+
+요청 필드는 없습니다. 응답 200
+
+```json
+{ "url": "https://...", "expiresAt": "2026-12-22T04:05:00Z" }
+```
+
+- 응답에 `Cache-Control: no-store`를 붙입니다.
+- 오류: 404 `NOT_FOUND`. 남의 녹음, 임시 파일, 만료·삭제된 파일이 모두 같습니다.
+
+## 5. 녹음 제출과 분석
+
+처리 순서와 중복 방지: [backend.md](backend.md) 6장. 파일 보관: [database.md](database.md) 5장
+
+⬜ **녹음·AI 평가 담당자가 확인하기 전까지 이 장의 주소와 필드는 확정하지 않습니다.** 평가 기준 4개의 이름과 점수 계산도 담당자가 정합니다.
+
+| Method | 주소 | 하는 일 | 권한 |
+|---|---|---|---|
+| POST | `/practice/attempts` | 녹음 제출 | 회원 + 녹음 동의 |
+| GET | `/practice/attempts/{attemptId}` | 상태와 결과 | 회원, 본인 것만 |
+| POST | `/practice/attempts/{attemptId}/retry` | 다시 분석 | 회원 + 녹음 동의, 본인 것만 |
+| ⬜ | 판정 보류 확인, 다시 평가 | 담당자 결정 | - |
+| ⬜ | 문장 듣기(TTS) | 담당자 결정 | - |
+
+Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수나 전사문을 화면이 저장하는 API도 만들지 않습니다.
+
+### `POST /practice/attempts`
+
+| 요청 필드 | 타입 | 뜻 |
+|---|---|---|
+| `audio` | file | 녹음. ⬜ 형식과 최대 크기는 담당자 결정 |
+| `motionId` | string | 동작 |
+| `level` | string | 난이도 |
+| `saveOriginal` | boolean | Save & get feedback은 `true`, Feedback only는 `false` |
+| `requestKey` | string | 화면이 제출마다 만드는 고유 번호 |
+
+응답 202
+
+```json
+{ "attemptId": "9e2d7d61-6ce5-471c-8f78-ccd2e94273af", "status": "queued" }
+```
+
+| 경우 | 응답 |
+|---|---|
+| 같은 `requestKey`를 다시 보냄 | 202, 처음 만든 `attemptId`와 지금 상태. 분석을 또 하지 않음 |
+| 같은 `requestKey`인데 내용이 다름 | 409 `INVALID_STATE` |
+| 녹음 동의가 없거나 철회함, 지금 문구 버전에 동의하지 않음 | 403 `RECORDING_CONSENT_REQUIRED` |
+| 없거나 승인되지 않은 동작 | 400 `VALIDATION_ERROR` |
+| 60초 초과, 읽을 수 없는 음성, 큰 파일 | 422 `AUDIO_TOO_LONG`, 422 `INVALID_AUDIO`, 413 `FILE_TOO_LARGE` |
+
+### `GET /practice/attempts/{attemptId}`
+
+분석 중 화면과 피드백 화면이 같이 씁니다. 상태와 상관없이 늘 보내는 필드는 아래입니다.
+
+| 필드 | 타입 | 뜻 |
+|---|---|---|
+| `attemptId`, `motionId`, `level`, `createdAt` | string | 연습 정보 |
+| `status` | string | 분석 상태 |
+| `rubricVersion` | string | 평가 기준 버전 |
+| `runNo` | number | 실행 번호. 다시 분석할 때 보냄 (⬜) |
+| `saveOriginal`, `canPlay` | boolean | 저장 선택, 재생 가능 여부 |
+| `canRetry` | boolean | 다시 분석할 수 있는지. 서버가 판단 |
+| `retryBlockedReason` | string 또는 null | 다시 분석할 수 없는 이유 |
+| `recordingExpiresAt` | string 또는 null | 녹음이 삭제될 시각. 정해지지 않았으면 `null` |
+
+상태마다 다른 필드는 `null`로 보내지 않고 **생략**합니다.
+
+| `status` | `overallScore`, `criteria`, `correction` | `transcript` | `failureReason` | `canRetry` |
+|---|---|---|---|---|
+| `queued`, `processing` | 생략 | 생략 | 생략 | `false` |
+| `completed` | 있음 | 있음 | 생략 | `false` |
+| `deferred` | 생략 | 있음 | 생략 | 서버 판단 |
+| `failed` | 생략 | 생략 | 있음 | 서버 판단 |
+
+완료 응답 200
+
+```json
+{
+  "attemptId": "9e2d7d61-6ce5-471c-8f78-ccd2e94273af",
+  "motionId": "mat-001",
+  "level": "beginner",
+  "createdAt": "2026-12-22T04:00:00Z",
+  "status": "completed",
+  "rubricVersion": "v1",
+  "runNo": 1,
+  "overallScore": 82,
+  "criteria": [
+    { "key": "keyword", "score": 90, "reason": "..." },
+    { "key": "wording", "score": 85, "reason": "..." },
+    { "key": "naturalness", "score": 78, "reason": "..." },
+    { "key": "repetition", "score": 75, "reason": "..." }
+  ],
+  "transcript": "...",
+  "correction": "...",
+  "saveOriginal": true,
+  "canPlay": true,
+  "canRetry": false,
+  "retryBlockedReason": null,
+  "recordingExpiresAt": null
+}
+```
+
+실패 응답 200
+
+```json
+{
+  "attemptId": "9e2d7d61-6ce5-471c-8f78-ccd2e94273af",
+  "motionId": "mat-001",
+  "level": "beginner",
+  "createdAt": "2026-12-22T04:00:00Z",
+  "status": "failed",
+  "rubricVersion": "v1",
+  "runNo": 1,
+  "failureReason": "ai_error",
+  "saveOriginal": true,
+  "canPlay": false,
+  "canRetry": true,
+  "retryBlockedReason": null,
+  "recordingExpiresAt": "2026-12-23T04:01:00Z"
+}
+```
+
+| `failureReason` | 다시 분석 |
+|---|---|
+| `ai_error` | 녹음이 남아 있고 횟수가 남으면 가능 |
+| `consent_outdated` | 새 문구에 동의하고 녹음과 횟수가 남아 있으면 가능 |
+| `consent_withdrawn`, `account_deletion` | 불가 |
+
+| `retryBlockedReason` | 화면 안내 ([frontend.md](frontend.md) 7장) |
+|---|---|
+| `in_progress` | 기다리기 |
+| `account_deletion` | 다시 분석할 수 없음 |
+| `consent_withdrawn` | 다시 동의하고 새로 녹음 |
+| `recording_expired` | 다시 녹음 |
+| `limit_reached` | 다시 녹음 |
+| `consent_outdated` | 새 문구에 동의 |
+
+- 이유가 여러 개면 위쪽 것을 보냅니다. `completed`면 `null`입니다.
+- ⬜ 상태 조회 간격과 남은 재시도 횟수를 보낼지는 담당자와 협의합니다.
+
+#### 저장 선택과 녹음 보관
+
+✅ 정책은 [security.md](security.md) 5장, 파일을 옮기는 순서는 [database.md](database.md) 5장입니다. 응답에는 아래처럼 나타납니다.
+
+| 상황 | `canPlay` | `recordingExpiresAt` |
+|---|---|---|
+| Save, `completed`, 원본 보관 성공. 다시 분석해서 완료된 것도 같음 | `true` | 보관 기간이 끝나는 시각. 기간 승인 전에는 `null` |
+| Save, `completed`, 원본을 아직 옮기는 중이거나 옮기지 못함 | `false` | 정해진 시각이 있으면 그 시각, 없으면 `null` |
+| 보관한 원본이 만료되거나 삭제됨 | `false` | `null` |
+| Feedback only, `completed` | `false` | `null` |
+| **Save를 골랐어도** `deferred`, `failed` | `false` | 처음 보류·실패한 때부터 24시간 뒤 |
+| Feedback only, `deferred`, `failed` | `false` | 위와 같음 |
+| 다시 분석했지만 또 실패 | `false` | 처음 정한 시각 그대로 |
+
+- `canPlay`는 아래를 **모두** 만족할 때만 `true`입니다. `status`가 `completed`인 것만으로 켜지 않습니다.
+  1. `status`가 `completed`이고 Save를 골랐음
+  2. S3 보관 폴더에 원본 저장이 확인됨
+  3. 삭제되지 않았고 만료 시각이 지나지 않음
+- 재생 주소를 만들기 직전에 S3에 파일이 있는지 다시 확인합니다. 없으면 404입니다. (🟡)
+- `deferred`와 `failed`에서는 "24시간 후"라고 고정해서 쓰지 않고, `recordingExpiresAt`을 시드니 시각이나 남은 시간으로 바꿔 표시합니다. 시각이 지났거나 `null`이면 이 안내를 숨깁니다.
+- 동의 철회나 탈퇴로 멈춘 경우의 삭제 시점은 [security.md](security.md) 4장, 7장을 따릅니다.
+
+### `POST /practice/attempts/{attemptId}/retry`
+
+⬜ 요청을 구분하는 방법은 녹음·AI 평가 담당자와 협의한 뒤 확정합니다. 아래는 추천입니다.
+
+| 요청 필드 | 타입 | 뜻 |
+|---|---|---|
+| `runNo` | number | 화면이 마지막으로 조회한 실행 번호. 연습 조회 응답의 값을 그대로 보냄 |
+
+| 경우 | 응답 | 분석 |
+|---|---|---|
+| `runNo`가 서버와 같고 다시 분석할 수 있음 | 202, 제출 응답과 같은 모양 | 실행 번호를 1 올리고 1번 실행 |
+| `runNo`가 서버보다 작음. 두 번 눌렀거나 늦게 온 요청 | 202, 지금 상태 | 실행하지 않음. 횟수도 늘지 않음 |
+| `runNo`가 서버보다 큼, 1보다 작음, 정수가 아님 | 400 `VALIDATION_ERROR`. `details`는 `{ "runNo": "invalid" }` | 실행하지 않음. 횟수도 늘지 않음 |
+| 다시 분석할 수 없음 | 409 `RETRY_NOT_AVAILABLE` | 실행하지 않음 |
+| 녹음 동의가 없거나 철회함, 지금 문구 버전에 동의하지 않음 | 403 `RECORDING_CONSENT_REQUIRED` | 실행하지 않음 |
+
+- 서버는 `runNo`를 먼저 비교하고, 같을 때만 다시 분석할 수 있는지 확인합니다. 비교부터 실행 번호를 올릴 때까지 연습을 잠급니다. `attemptId`는 그대로입니다.
+- 실행 번호는 이미 DB에 있는 값이라 새 칸이 필요 없습니다.
+
+### 평가 결과 저장
+
+화면용 API가 아닙니다. AI 평가는 Django 안에 있으므로 (🟡) 서버 안에서 연습 기록 기능의 저장 함수를 부릅니다. ⬜ 함수 이름과 형식은 담당자와 협의합니다.
+
+| 넘길 때 | 넘길 값 |
+|---|---|
+| 항상 | 연습 번호, 실행 번호, 상태 |
+| `completed` | 종합 점수, 기준별 점수와 이유, 전사문, 교정 문장, 평가 기준 버전, STT 모델(`stt_model`), 평가 모델(`evaluation_model`), 프롬프트 버전(`prompt_version`) |
+| `deferred` | 전사문, STT 모델(`stt_model`) |
+| `failed` | 실패 이유 |
+
+저장 함수는 저장함 / 이미 저장됨 / 버림 중 하나를 돌려줍니다. 버리는 조건은 [backend.md](backend.md) 6장, 저장할 칸은 [database.md](database.md) 5장을 따릅니다.
+
+## 6. 탈퇴
+
+정책: [security.md](security.md) 7장
+
+| Method | 주소 | 하는 일 | 권한 |
+|---|---|---|---|
+| POST | `/me/deletion/email-code` | Google 회원에게 이메일 코드 보내기 | 동의 전 가능 |
+| POST | `/me/deletion/reauth` | 본인 확인 | 동의 전 가능 |
+| POST | `/me/deletion` | 탈퇴 요청 | 동의 전 가능 |
+| GET | `/me/deletion` | 탈퇴 상태 | 로그인 |
+| POST | `/me/deletion/cancel` | 탈퇴 취소 | 로그인 |
+
+### 본인 확인 방법
+
+| 회원 | 방법 | 상태 |
+|---|---|---|
+| UP | 비밀번호 | 🟡 |
+| Google | 가입할 때 Google에서 받은 이메일로 6자리 코드 | ✅ |
+
+Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀번호를 다시 입력하게 하는 요청을 지원하지 않기 때문입니다.
+
+### `POST /me/deletion/email-code`
+
+요청 필드는 없습니다. 이메일 주소는 화면에서 받지 않고 서버에 저장된 것만 씁니다. 응답 202
+
+```json
+{ "maskedEmail": "s***@example.com", "expiresAt": "2026-12-22T04:05:00Z" }
+```
+
+- 코드는 숫자 6자리이고 5분 동안 유효합니다. 새로 받으면 예전 코드는 쓸 수 없습니다. (🟡)
+- 코드는 요청한 회원과 로그인 세션에 연결합니다. 다른 회원이나 다른 기기에서 보내면 틀린 코드로 처리합니다. (🟡)
+- 60초 뒤부터 다시 받을 수 있습니다. 발송과 입력의 전체 횟수 제한은 [security.md](security.md) 7장을 따릅니다. (🟡)
+- 서버에는 코드를 해시로만 저장하고 로그에 남기지 않습니다.
+- 오류: 429 `RATE_LIMITED` (너무 자주 받음), 409 `INVALID_STATE` (UP 회원이거나 저장된 이메일이 없음), 503 `TEMPORARILY_UNAVAILABLE` (이메일을 보내지 못함)
+- 이메일을 받을 수 없는 회원에게는 United Pilates에 문의하도록 안내합니다. (🟡)
+
+### `POST /me/deletion/reauth`
+
+| 요청 필드 | 타입 | 뜻 |
+|---|---|---|
+| `password` | string, UP 회원만 | 비밀번호 |
+| `code` | string, Google 회원만 | 이메일로 받은 숫자 6자리 |
+
+응답 200
+
+```json
+{ "reauthenticated": true, "expiresAt": "2026-12-22T04:05:00Z" }
+```
+
+| 오류 | 경우 |
+|---|---|
+| 400 `VALIDATION_ERROR` | 회원 종류에 맞는 필드가 없음 |
+| 401 `INVALID_CREDENTIALS` | 비밀번호나 코드가 틀림, 코드가 만료됨 |
+| 429 `RATE_LIMITED` | 실패 횟수를 넘음. 코드는 5번 틀리면 새로 받아야 함. 하루 전체 횟수를 넘으면 새 코드로도 할 수 없음 (🟡) |
+
+성공하면 서버 세션에 회원 번호와 확인 시각을 저장합니다. 5분 동안 유효하고 한 번만 씁니다. 코드도 한 번 쓰면 다시 쓸 수 없습니다. (🟡)
+
+### `POST /me/deletion`
+
+요청 필드는 없습니다. 서버가 본인 확인 기록을 확인합니다. 응답 202
+
+```json
+{
+  "status": "received",
+  "requestedAt": "2026-12-22T04:00:00Z",
+  "scheduledAt": "2026-12-29T04:00:00Z",
+  "canCancel": true,
+  "language": "en"
+}
+```
+
+- 응답을 보낸 뒤 모든 기기의 로그인이 끝납니다. 화면은 시작 화면으로 이동합니다.
+- `scheduledAt`은 삭제를 **시작할 수 있는** 시각입니다. 삭제가 끝나는 시각으로 안내하지 않습니다.
+- 오류: 403 `REAUTH_REQUIRED` (본인 확인 기록이 없거나, 다른 회원의 것이거나, 5분이 지남)
+
+### `GET /me/deletion`
+
+- 요청 필드: 없음
+- 응답: 200, 위와 같은 모양. 탈퇴 요청이 없으면 `null`입니다.
+- `language`는 "탈퇴 중" 화면의 언어입니다. 이때는 회원 상태의 `user`가 `null`이라 여기서 보냅니다.
+
+### `POST /me/deletion/cancel`
+
+- 요청 필드: 없음
+- 응답: 200, 회원 상태(3장). `requiredConsents`가 있으면 약관 동의 화면으로 이동합니다.
+- 오류: 409 `DELETION_ALREADY_STARTED`. 삭제가 시작되면 로그인도 끊기므로 401이 먼저 나올 수 있습니다.
+
+## 7. 관리자
+
+정책: [security.md](security.md) 2장, 3장, 7장
+
+| Method | 주소 | 하는 일 | 권한 |
+|---|---|---|---|
+| POST | `/admin/auth/login` | 이메일·비밀번호 확인 | 누구나 |
+| POST | `/admin/auth/otp` | OTP 확인 | 비밀번호를 통과한 관리자 |
+| GET | `/admin/auth/session` | 로그인 상태 | 관리자 |
+| POST | `/admin/auth/logout` | 로그아웃. 204 | 비밀번호를 통과한 관리자 |
+| GET | `/admin/members` | 회원 목록, 검색 | 관리자 |
+| GET | `/admin/members/{userId}` | 회원 상세 | 관리자 |
+| GET | `/admin/deletions` | 탈퇴 요청 목록 | 관리자 |
+| GET | `/admin/deletions/{requestId}` | 탈퇴 요청 상세 | 관리자 |
+| POST | `/admin/deletions/{requestId}/start` | 삭제 시작 | 관리자 |
+| POST | `/admin/deletions/{requestId}/retry` | 실패한 항목만 다시 | 관리자 |
+
+- 화면이 스스로 보내는 요청에는 `X-Background: 1` 헤더를 붙입니다.
+- 로그인, 조회, 삭제 처리는 서버가 활동 기록에 남깁니다 ([database.md](database.md) 3장). 활동 기록을 보는 API는 만들지 않습니다.
+- 전사문, 교정 문장, 녹음 재생 주소는 보내지 않습니다.
+
+### 로그인
+
+| 주소 | 요청 필드 | 응답 200 | 오류 |
+|---|---|---|---|
+| `/admin/auth/login` | `email` string, `password` string | `{ "otpRequired": true }` | 401 `INVALID_CREDENTIALS` (회원 계정도 같음), 429 |
+| `/admin/auth/otp` | `code` string, 숫자 6자리 | 아래 | 401 `INVALID_CREDENTIALS`, 429 |
+| `/admin/auth/session` | 없음 | 아래 | 401 `AUTH_REQUIRED`, 403 `OTP_REQUIRED` |
+
+```json
+{ "admin": { "id": "1", "displayName": "Admin" }, "expiresAt": "2026-12-22T08:00:00Z" }
+```
+
+`expiresAt`은 최대 로그인 시간이 끝나는 시각입니다. `code`는 앞자리 0이 사라지지 않게 문자열로 보냅니다.
+
+### `GET /admin/members`
+
+| 요청(query) | 타입 |
+|---|---|
+| `keyword` | string, 선택. 이메일이나 UP ID의 일부 |
+| `memberType` | string, 선택. `student` / `general` |
+| `page`, `pageSize` | number, 선택 |
+
+응답 200
+
+```json
+{
+  "items": [
+    {
+      "userId": "12",
+      "upId": null,
+      "email": "sample@example.com",
+      "memberType": "general",
+      "joinedAt": "2026-12-22T04:00:00Z",
+      "attemptCount": 8,
+      "highestScore": 90,
+      "latestScore": 82,
+      "recentFiveAverage": 84,
+      "deletionStatus": null
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
+```
+
+- `upId`는 UP가 발급한 ID입니다. Google 회원은 `null`입니다. (✅ 표시·검색)
+- UP 회원은 `email`이 `null`일 수 있습니다. 이때 화면은 `upId`로 회원을 구분합니다.
+- `deletionStatus`는 탈퇴 요청이 없으면 `null`, 있으면 아래 `status`와 같은 값입니다.
+- **검색한 이메일과 UP ID가 주소에 들어갑니다. 서버와 앞단 서버의 로그에 `?` 뒤를 남기지 않습니다.**
+
+### `GET /admin/members/{userId}`
+
+- 요청 필드: 없음
+- 응답: 200, 목록의 한 항목과 같은 모양
+- 오류: 404 `NOT_FOUND`
+
+### `GET /admin/deletions`, `GET /admin/deletions/{requestId}`
+
+목록 요청(query)은 `status`(string, 선택), `page`, `pageSize`입니다. 목록은 1장의 모양이고, 한 항목은 아래에서 `items`를 뺀 것입니다. 상세 응답 200
+
+```json
+{
+  "requestId": "3",
+  "userId": "12",
+  "upId": null,
+  "email": "sample@example.com",
+  "status": "partial_failed",
+  "requestedAt": "2026-12-22T04:00:00Z",
+  "scheduledAt": "2026-12-29T04:00:00Z",
+  "startedAt": "2026-12-30T01:00:00Z",
+  "completedAt": null,
+  "canStart": false,
+  "items": [
+    { "item": "recording", "status": "failed", "tryCount": 1, "processedAt": "2026-12-30T01:00:05Z" },
+    { "item": "practice", "status": "pending", "tryCount": 0, "processedAt": null }
+  ]
+}
+```
+
+| 필드 | 값 |
+|---|---|
+| `status` | `received` / `processing` / `partial_failed` / `completed` / `cancelled` |
+| `items[].status` | `pending` / `success` / `failed` |
+| `items[].item` | [database.md](database.md) 7장의 항목 |
+| `canStart` | boolean. 지금 삭제를 시작할 수 있는지 |
+
+`completed`는 "내부 삭제 완료"로만 표시합니다.
+
+### `POST /admin/deletions/{requestId}/start`, `/retry`
+
+- 요청 필드: 없음
+- 응답: 202, 위 상세와 같은 모양. 진행 상태는 상세를 다시 조회합니다.
+
+| 오류 | 경우 |
+|---|---|
+| 409 `INVALID_STATE` | 7일이 지나지 않음, 이미 시작함, 취소됨, 다시 처리할 항목이 없음. `details.reason`에 `not_due` / `already_started` / `cancelled` / `nothing_to_retry` |
+| 404 `NOT_FOUND` | 없는 요청 |
+
+## 8. 다른 기능 담당이 정할 API
+
+⬜ 주소와 JSON은 각 담당자가 정합니다. 1장과 2장의 공통 규칙만 같이 씁니다. "생각할 점"은 참고용입니다.
+
+| 기능 | 정할 것 | 생각할 점 |
+|---|---|---|
+| 콘텐츠 목록, 상세, 영상 | `motionId`, 표시 이름, 영상 접근 방법, 없거나 숨긴 동작 처리 | 연습 기록에는 `motionId`만 남으므로 숨긴 동작의 이름도 조회할 수 있어야 함. 평가할 수 없는 동작은 녹음 전에 알 수 있어야 함 |
+| 검색 | 검색어, 언어, 필터, 결과 종류, 이동할 동작 | 검색어를 외부 AI로 보내면 챗봇과 같은 [security.md](security.md) 6장 기준이 필요. 한국어·중국어 검색어로도 찾아지는지 확인 |
+| 챗봇 | 질문과 앞 대화를 보내는 방법, 출처, 실패, 사용량 초과 | 대화를 서버에 저장하지 않으므로 앞 대화를 화면이 보낼지 결정. 답변의 링크는 실제로 있는 동작인지 서버가 확인 |
+| 챗봇 음성 질문 | 음성을 글로 바꾸는 API | 녹음 동의가 필요. 녹음·AI 평가의 STT를 같이 쓸지 결정 |
+| FAQ, 문의 | 조회, 제출, 답변, 상태 | 번역이 없는 FAQ는 영어로 보냄. 문의는 본인 것만 조회. 두 번 제출되지 않게 함 |
+| 관리자 콘텐츠, FAQ, 문의 | 추가, 수정, 삭제 범위 | 활동 기록에 남김. 연습 기록이 있는 동작을 지우면 기록에서 이름을 찾을 수 없음 |
+| 관리자 운영 현황 | 볼 숫자와 기간 | "이용 중"과 "이용 시간"을 세는 방법부터 결정. 비용을 보려면 AI를 부를 때 사용량을 남겨야 함 |
+| STT, 평가 | 지원하는 음성 형식, 보류 기준, 평가 기준 이름, 자동 재시도, 최대 실행 시간 | 브라우저마다 녹음 형식이 다름. 외부 AI를 부르기 직전마다 동의를 확인. 점수가 빠지거나 0~100을 벗어난 결과를 걸러 냄 |
+| 판정 보류 확인 | 전사문 수정 여부, 다시 평가하는 방법 | 수정할 수 있으면 말하지 않은 문장으로 점수를 올릴 수 있음. 재시도 횟수에 넣을지도 결정 |
+| TTS | 읽을 문장을 넘기는 방법, 음성을 받는 방법 | 아무 문장이나 받으면 비용이 커질 수 있음. 저장한 음성도 탈퇴할 때 지울 대상인지 확인 |
+| 탈퇴 삭제 함수 | 녹음, 문의, 챗봇 대화를 지우는 함수 | 여러 번 불러도 괜찮아야 함. 이미 없는 데이터는 성공으로 처리 |
+
+### 지금 있는 개발 테스트용 API
+
+화면과 Django의 연결을 확인하는 용도입니다. 실제 서비스 규격이 아닙니다.
+
+| Method | 주소 | 요청 | 성공 응답 200 |
+|---|---|---|---|
+| GET | `/api/health/` | 없음 | `{"status":"ok"}` |
+| POST | `/api/chat/` | `{"question":"What is Pilates?"}` | `{"answer":"This is a test reply from Django.","sources":[]}` |
+
+- 챗봇은 DB 없이 예시 답변만 보냅니다. 교재 검색과 출처는 원본 자료를 확인한 뒤 연동합니다.
+- `/api/health/`는 CSRF 쿠키도 보냅니다. `/api/chat/`에는 `X-CSRFToken` 헤더가 필요합니다.
+- 질문이 비었거나 100자를 넘으면 400과 `{"error":"..."}`를 보냅니다.
+- 1장의 규격(`/api/v1`, 오류 형식 `code`·`message`·`details`)과 다릅니다. 실제 챗봇 API를 만들 때 맞출지 협의합니다. (⬜)
+
+LATER: 수강생 코드, Google 외 간편로그인, 강사 대시보드, 최근 30일 통계, 마케팅 동의
+
+## 9. 협의할 것
+
+| 항목 | 추천 | 협의할 기능 |
+|---|---|---|
+| 기본 주소, 오류 형식 | `/api/v1`과 1장의 오류 형식 하나만 사용. 테스트 API와 다름 (8장) | 공통·콘텐츠 |
+| 이미 만든 코드와 다른 주소, 필드 | ✅ 정책은 그대로 두고, 🟡 주소와 필드는 비교해서 하나로 맞춤 | 전체 |
+| Google 시작, 가입 대기 | 3장 | 회원·기록 |
+| 탈퇴 코드를 보낼 이메일 발송 서비스 | AWS SES 시드니 리전 | 회원·기록 |
+| 잔디 시작일과 주 경계 | 오늘을 포함한 84일 | 회원·기록 |
+| 5장 전체, 평가 결과 저장 함수 | 5장 | 녹음·AI 평가 |
+| 다시 분석 요청을 구분하는 방법 | 실행 번호(`runNo`)로 비교 | 녹음·AI 평가 |
+| 연습 기록에 표시할 동작 이름과 영상 링크 | 콘텐츠 API에서 `motionId`로 조회. 주소와 응답 형식은 협의 | 공통·콘텐츠 |
+| 8장 전체 | 없음 | 각 기능 담당 |
+
+기관 승인이 필요한 항목은 [security.md](security.md) 9장을 봅니다.
+
+## 10. PR 전 확인
+
+보안 항목은 [security.md](security.md) 10장에서 함께 확인합니다.
+
+- [ ] 이미 있는 API의 주소와 필드를 협의 없이 바꾸지 않았다.
+- [ ] Mock과 실제 API의 이름, 타입, 생략하는 필드가 같다.
+- [ ] 로그인 전, 탈퇴 중, 약관 동의 전, 녹음 동의 철회에서 2장의 표대로 응답한다.
+- [ ] 로그인하지 않은 요청은 403이 아니라 401이다.
+- [ ] 로그인하지 않고 `/signup/terms`를 바로 열면 가입 화면이 아니라 로그인 화면으로 간다.
+- [ ] `next`에 다른 사이트 주소를 넣으면 `/my`로 이동한다.
+- [ ] 탈퇴 코드가 틀리거나 만료됐거나 이미 쓴 것이면 거절된다. 5번 틀리면 새로 받아야 한다.
+- [ ] 본인 확인 없이 탈퇴 화면 주소를 바로 열어 요청하면 403 `REAUTH_REQUIRED`가 나온다.
+- [ ] 이미 로그인한 회원이 Google 로그인을 시작해도 다른 계정으로 바뀌지 않는다.
+- [ ] 이메일이 없는 UP 회원을 UP ID로 찾을 수 있다.
+- [ ] Save를 골라도 실패하면 재생할 수 없고, 화면에 실제 삭제 시각이 나온다. 다시 실패해도 시각이 늘지 않는다.
+- [ ] 평가가 완료돼도 원본을 S3에 보관하지 못했으면 `canPlay`가 `false`다.
+- [ ] 분석 상태 5개의 응답이 5장의 표와 같다.
+- [ ] 같은 제출과 재시도를 두 번 보내도 분석은 한 번만 실행된다.
+- [ ] 서버보다 큰 `runNo`로 다시 분석하면 400이 나오고 횟수가 늘지 않는다.
+- [ ] 완료 기록이 0개, 1~4개, 5개 이상일 때 마이페이지 점수가 맞다.
+- [ ] 시드니에서 날짜가 바뀌는 시각 앞뒤의 기록이 맞는 날짜에 들어간다.
+- [ ] 탈퇴 취소와 삭제 시작이 동시에 오면 하나만 처리된다.
+- [ ] 응답이 바뀌었으면 이 문서와 Mock을 같이 고치고 담당자에게 알렸다.
+
+## 관련 문서
+
+- [frontend.md](frontend.md): 화면
+- [backend.md](backend.md): 처리와 저장 순서
+- [database.md](database.md): 테이블과 계산
+- [security.md](security.md): 로그인, 동의, 보관, 탈퇴
+- [ai.md](ai.md): 평가·음성 처리
