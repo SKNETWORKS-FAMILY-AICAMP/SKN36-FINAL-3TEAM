@@ -5,7 +5,7 @@ import SearchForm from '../components/SearchForm'
 import { MessageView } from '../components/StatusView'
 import styles from './SearchPage.module.css'
 
-// 검색어가 주소로 전달되는 것까지만 있습니다. 검색 결과는 아직 없습니다.
+// TODO(INTEGRATION): 검색어만 표시. 검색 API가 만들어지면 결과 표시
 export default function SearchPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()

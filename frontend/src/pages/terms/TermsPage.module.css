@@ -1,0 +1,36 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 3.875rem;
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.header button {
+  display: grid;
+  place-items: center;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 35rem;
+  margin: 0 auto;
+  padding: var(--space-5) 1.25rem var(--space-6);
+}

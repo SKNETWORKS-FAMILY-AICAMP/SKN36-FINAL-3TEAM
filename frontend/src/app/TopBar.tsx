@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { generatePath, Link, useNavigate, useParams } from 'react-router'
 import Brand from '../components/Brand'
 import Icon from '../components/Icon'
 import LanguageSelect from '../components/LanguageSelect'
 import SearchForm from '../components/SearchForm'
+import { useSession } from '../session/context'
 import styles from './TopBar.module.css'
 import { useRouteInfo } from './useRouteInfo'
 
-function BackButton() {
+function BackButton({ parent }: { parent: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const section = useRouteInfo()?.section ?? 'my'
+  const params = useParams()
 
   function goBack() {
-    // 주소를 직접 열어서 이전 화면이 없으면 상위 메뉴로 갑니다.
+    // 주소를 직접 열어서 이전 화면이 없으면 상위 화면으로 갑니다.
     const hasPrevious = (window.history.state?.idx ?? 0) > 0
-    void (hasPrevious ? navigate(-1) : navigate(`/${section}`, { replace: true }))
+    void (hasPrevious ? navigate(-1) : navigate(generatePath(parent, params), { replace: true }))
   }
 
   return (
@@ -28,7 +29,9 @@ function BackButton() {
 
 function AccountMenu() {
   const { t } = useTranslation()
+  const { signOut } = useSession()
   const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
@@ -52,6 +55,15 @@ function AccountMenu() {
     }
   }, [open])
 
+  async function handleSignOut() {
+    setFailed(false)
+    try {
+      await signOut()
+    } catch {
+      setFailed(true)
+    }
+  }
+
   return (
     <div ref={containerRef} className={styles.account}>
       <button
@@ -69,6 +81,8 @@ function AccountMenu() {
         <Link to="/settings" onClick={() => setOpen(false)}>{t('topbar.settings')}</Link>
         <Link to="/help" onClick={() => setOpen(false)}>{t('topbar.help')}</Link>
         <LanguageSelect />
+        <button type="button" onClick={() => void handleSignOut()}>{t('action.signOut')}</button>
+        {failed && <p role="alert">{t('error.SERVER_ERROR')}</p>}
       </div>
     </div>
   )
@@ -83,7 +97,7 @@ export default function TopBar() {
     <header className={`${styles.bar} ${info?.back ? styles.subPage : ''} ${info?.hideMenu ? styles.noMenu : ''}`}>
       {info?.back && (
         <div className={styles.backTitle}>
-          <BackButton />
+          <BackButton parent={info.back} />
           <span aria-hidden="true">{t(info.titleKey)}</span>
         </div>
       )}

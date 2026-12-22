@@ -14,6 +14,8 @@
   --color-text-muted: #686373;
   --color-border: #e8e5e7;
   --color-border-strong: #c9c5d2;
+  /* 입력칸은 시안(#c9c5d2)보다 진하게 해서 칸이 잘 보이게 합니다. */
+  --color-border-input: #8f88a3;
 
   /* 선택한 메뉴, 검색칸, 안내 상자, 비활성 버튼 배경 (화면 시안 기준) */
   --color-selected: #e7e5ee;
@@ -21,7 +23,8 @@
   --color-accent-soft: #fdf2f4;
   --color-disabled: #dbdde0;
 
-  /* 상태 색상 (임시값). 성공은 그린 대신 블루 */
+  /* 상태 색상. 성공은 그린 대신 블루 */
+  /* TODO(TEMP): 임시 색상. 상태 색상이 확정되면 교체 */
   --color-success: #33658a;
   --color-success-bg: #e6f0f7;
   --color-warning: #8a5600;
@@ -30,12 +33,14 @@
   --color-error-bg: #fbe9ec;
 
   /* RingRing 캐릭터 전용. 앱 색상과 따로 바꿉니다. */
+  /* TODO(TEMP): 임시 색상. 캐릭터 색이 확정되면 교체 */
   --ringring-body: #fa99a2;
   --ringring-handle: #e9d7ba;
   --ringring-leg: #4a5b0d;
   --ringring-foot: #fd7766;
 
-  /* 글꼴 (임시값). 중국어는 기기에 있는 글꼴을 씁니다. */
+  /* 중국어는 기기에 있는 글꼴을 씁니다. */
+  /* TODO(TEMP): 임시 글꼴. 글꼴이 확정되면 교체 */
   --font-family:
     'Pretendard Variable', Pretendard, 'PingFang SC', 'Microsoft YaHei',
     'Noto Sans SC', system-ui, sans-serif;

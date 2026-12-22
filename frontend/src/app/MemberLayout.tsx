@@ -48,6 +48,7 @@ export default function MemberLayout() {
         </main>
       </div>
 
+      {/* TODO(PENDING): 챗봇의 디자인, 번역, 로그인 만료 처리는 챗봇 담당과 협의한 뒤 적용 */}
       {/* 화면을 옮겨도 대화가 남도록 지우지 않고 숨기기만 합니다. */}
       <div hidden={info?.hideChatbot}>
         <Chatbot />

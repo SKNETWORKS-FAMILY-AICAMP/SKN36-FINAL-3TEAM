@@ -32,8 +32,47 @@
     "error": "Something went wrong"
   },
   "start": {
-    "description": "Practise your Pilates cueing in English.",
-    "action": "Get started"
+    "description": "Practise English cueing with AI feedback.",
+    "action": "Get started",
+    "expired": "You have been signed out. Please sign in again.",
+    "learn": "Learn",
+    "learnDescription": "Manuals and expert videos",
+    "practise": "Practise",
+    "practiseDescription": "Record your own English cues",
+    "improve": "Improve",
+    "improveDescription": "Review personalised feedback"
+  },
+  "login": {
+    "id": "ID",
+    "idPlaceholder": "Enter your ID",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "submit": "Sign in",
+    "forgot": "Forgot your password? Contact United Pilates.",
+    "or": "or",
+    "google": "Continue with Google",
+    "googleError": "Google sign-in was not completed. Please try again."
+  },
+  "terms": {
+    "header": "Before you start",
+    "description": "Read each document before agreeing. Both required items must be accepted.",
+    "terms": "Terms of use",
+    "privacy": "Privacy notice",
+    "required": "Required",
+    "open": "Open and read",
+    "openLabel": "Open {{title}}",
+    "note": "Recording and external AI consent will be requested separately before your first recording.",
+    "submit": "Agree & continue",
+    "agree": "Agree",
+    "changed": "The documents have been updated. Please read them again."
+  },
+  "deletion": { "description": "Your account is scheduled for deletion, so other pages are not available." },
+  "error": {
+    "required": "Fill in this field.",
+    "INVALID_CREDENTIALS": "The ID or password is incorrect.",
+    "RATE_LIMITED": "Too many attempts. Please wait a while and try again.",
+    "NETWORK_ERROR": "Could not connect. Check your internet connection and try again.",
+    "SERVER_ERROR": "Something went wrong. Please try again soon."
   },
   "search": { "resultFor": "Results for “{{query}}”" },
   "status": {
@@ -41,7 +80,9 @@
     "preparingTitle": "This page is coming soon",
     "preparingDescription": "We are still building it.",
     "notFoundDescription": "Check the address, or go back to the first page.",
-    "errorDescription": "Reload the page to try again."
+    "errorDescription": "Reload the page to try again.",
+    "connectionTitle": "We could not load your account",
+    "connectionDescription": "Check your internet connection and try again."
   },
   "action": {
     "back": "Back",
@@ -49,6 +90,7 @@
     "reload": "Reload",
     "retry": "Try again",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "signOut": "Sign out"
   }
 }

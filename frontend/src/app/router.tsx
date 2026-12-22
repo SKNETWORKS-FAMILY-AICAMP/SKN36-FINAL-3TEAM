@@ -1,9 +1,16 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import DeletionPendingPage from '../pages/DeletionPendingPage'
+import LoginPage from '../pages/login/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import PreparingPage from '../pages/PreparingPage'
 import RouteErrorPage from '../pages/RouteErrorPage'
 import SearchPage from '../pages/SearchPage'
-import StartPage from '../pages/StartPage'
+import StartPage from '../pages/start/StartPage'
+import TermsPage from '../pages/terms/TermsPage'
+import { useMock } from '../services/api/client'
+import SessionGate from '../session/SessionGate'
+import SessionProvider from '../session/SessionProvider'
+import AuthLayout from './AuthLayout'
 import MemberLayout from './MemberLayout'
 import PublicLayout from './PublicLayout'
 import type { RouteInfo } from './useRouteInfo'
@@ -13,39 +20,61 @@ function page(path: string, info: RouteInfo, element = <PreparingPage />): Route
 }
 
 // 화면을 만들면 PreparingPage 대신 그 화면을 넣습니다.
-// 로그인 확인은 아직 없습니다. 회원 인증 화면을 만들 때 추가합니다.
+// SessionGate는 회원 상태에 맞지 않는 화면을 열면 맞는 화면으로 보냅니다.
 const routes: RouteObject[] = [
+  {
+    element: <SessionGate allow="/" />,
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          page('/', { titleKey: 'page.start' }, <StartPage />),
+          page('/login', { titleKey: 'page.login' }, <LoginPage />),
+        ],
+      },
+    ],
+  },
+  // 가입 대기와 회원 상태를 함께 봐야 해서 화면 안에서 확인합니다.
+  page('/signup/terms', { titleKey: 'page.terms' }, <TermsPage />),
   {
     element: <PublicLayout />,
     children: [
-      page('/', { titleKey: 'page.start' }, <StartPage />),
-      page('/login', { titleKey: 'page.login' }),
-      page('/signup/terms', { titleKey: 'page.terms' }),
-      page('/account/deletion-pending', { titleKey: 'page.deletionPending' }),
+      {
+        element: <SessionGate allow="/account/deletion-pending" />,
+        children: [
+          page('/account/deletion-pending', { titleKey: 'page.deletionPending' }, <DeletionPendingPage />),
+        ],
+      },
       page('*', { titleKey: 'page.notFound' }, <NotFoundPage />),
     ],
   },
   {
-    element: <MemberLayout />,
+    element: <SessionGate allow="/my" />,
     children: [
-      page('/my', { titleKey: 'nav.my', section: 'my' }),
-      page('/my/history', { titleKey: 'page.history', section: 'my', back: true }),
-      page('/content', { titleKey: 'nav.content', section: 'content' }),
-      page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: true }),
-      page('/content/:motionId/video', { titleKey: 'page.video', section: 'content', back: true }),
-      page('/practice', { titleKey: 'nav.practice', section: 'practice' }),
-      page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: true, hideChatbot: true }),
-      page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: true }),
-      page('/search', { titleKey: 'page.search', section: 'content', back: true }, <SearchPage />),
-      page('/settings', { titleKey: 'page.settings', section: 'my', back: true }),
-      page('/settings/delete-account', {
-        titleKey: 'page.deleteAccount',
-        section: 'my',
-        back: true,
-        hideMenu: true,
-        hideChatbot: true,
-      }),
-      page('/help', { titleKey: 'page.help', section: 'my', back: true }),
+      {
+        element: <MemberLayout />,
+        children: [
+          page('/my', { titleKey: 'nav.my', section: 'my' }),
+          page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }),
+          page('/content', { titleKey: 'nav.content', section: 'content' }),
+          page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }),
+          page('/content/:motionId/video', { titleKey: 'page.video', section: 'content', back: '/content/:motionId' }),
+          page('/practice', { titleKey: 'nav.practice', section: 'practice' }),
+          page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }),
+          // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
+          page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }),
+          page('/search', { titleKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
+          page('/settings', { titleKey: 'page.settings', section: 'my', back: '/my' }),
+          page('/settings/delete-account', {
+            titleKey: 'page.deleteAccount',
+            section: 'my',
+            back: '/settings',
+            hideMenu: true,
+            hideChatbot: true,
+          }),
+          page('/help', { titleKey: 'page.help', section: 'my', back: '/my' }),
+        ],
+      },
     ],
   },
 ]
@@ -54,13 +83,21 @@ const routes: RouteObject[] = [
 if (import.meta.env.DEV) {
   routes.push({
     path: '/dev',
-    lazy: async () => ({ Component: (await import('../pages/DevPage')).default }),
+    lazy: async () => ({ Component: (await import('../pages/dev/DevPage')).default }),
+  })
+}
+
+// 가짜 Google 화면은 Mock을 쓸 때만 있습니다. 실제 백엔드에 연결하면 열리지 않습니다.
+if (useMock) {
+  routes.push({
+    path: '/dev/google',
+    lazy: async () => ({ Component: (await import('../pages/dev/MockGooglePage')).default }),
   })
 }
 
 export const router = createBrowserRouter([
   {
-    element: <Outlet />,
+    element: <SessionProvider><Outlet /></SessionProvider>,
     errorElement: <RouteErrorPage />,
     hydrateFallbackElement: <></>,
     children: routes,

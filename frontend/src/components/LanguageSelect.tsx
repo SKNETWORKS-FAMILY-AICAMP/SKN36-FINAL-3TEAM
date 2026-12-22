@@ -3,6 +3,7 @@ import { changeLanguage, languages, type Language } from '../i18n'
 import Icon from './Icon'
 import styles from './LanguageSelect.module.css'
 
+// TODO(INTEGRATION): 기기에만 저장. PATCH /me/settings가 만들어지면 로그인한 회원은 서버에도 저장
 export default function LanguageSelect() {
   const { t, i18n } = useTranslation()
 

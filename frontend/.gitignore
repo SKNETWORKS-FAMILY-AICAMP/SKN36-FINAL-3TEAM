@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 비밀 값이 없는 개발 기본 설정은 함께 올립니다.
+!.env.development

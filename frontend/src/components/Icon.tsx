@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 const paths = {
   home: <path d="m4 11 8-7 8 7v9h-5.5v-6h-5v6H4z" />,
   back: <path d="m15 5-7 7 7 7" />,
+  chevron: <path d="m9 5 7 7-7 7" />,
+  check: <path d="m4 12 5 5L20 6" />,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
   book: <path d="M12 6c-3-2.5-7-2.5-9-1.5V19c3-1 6.5-1 9 1.5 2.5-2.5 6-2.5 9-1.5V4.5C19 3.5 15 3.5 12 6zm0 0v14.5" />,
