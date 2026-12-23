@@ -824,17 +824,18 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 
 ### 지금 있는 개발 테스트용 API
 
-화면과 Django의 연결을 확인하는 용도입니다. 실제 서비스 규격이 아닙니다.
+로컬 환경에서 화면과 Django의 연결 및 교재 검색을 확인합니다.
 
 | Method | 주소 | 요청 | 성공 응답 200 |
 |---|---|---|---|
 | GET | `/api/health/` | 없음 | `{"status":"ok"}` |
-| POST | `/api/chat/` | `{"question":"What is Pilates?"}` | `{"answer":"This is a test reply from Django.","sources":[]}` |
+| POST | `/api/chat/` | `{"question":"..."}` | `{"answer":"...","sources":["..."]}` |
 
-- 챗봇은 DB 없이 예시 답변만 보냅니다. 교재 검색과 출처는 원본 자료를 확인한 뒤 연동합니다.
+- 챗봇은 로컬 `data/reformer/reformer_section_chunks.json`에서 동작명과 소제목 키워드로 교재 문단을 찾습니다. `sources`는 교재명·동작명·소제목·페이지를 담은 문자열 배열입니다.
+- 근거를 못 찾으면 200과 안내 문구, 빈 `sources`를 반환합니다. 검색 파일이 누락되거나 읽을 수 없으면 503과 `{"error":"..."}`를 반환합니다.
 - `/api/health/`는 CSRF 쿠키도 보냅니다. `/api/chat/`에는 `X-CSRFToken` 헤더가 필요합니다.
-- 질문이 비었거나 100자를 넘으면 400과 `{"error":"..."}`를 보냅니다.
-- 1장의 규격(`/api/v1`, 오류 형식 `code`·`message`·`details`)과 다릅니다. 실제 챗봇 API를 만들 때 맞출지 협의합니다. (⬜)
+- 잘못된 JSON, 비어 있는 질문, 100자를 넘는 질문에는 400과 `{"error":"..."}`를 보냅니다.
+- 테스트 API의 주소와 오류 형식은 현재 구현을 따릅니다. 서비스 API를 설계할 때는 1장의 `/api/v1`과 공통 오류 형식 적용 여부를 협의합니다. (⬜)
 - 운영 서버에서는 `/api/chat/` 테스트 API를 열지 않습니다. `DEBUG`가 꺼지면 404가 됩니다. (✅) `/api/health/`를 서버 상태 확인용으로 남길지는 배포 구성을 정할 때 협의합니다. (⬜)
 
 LATER: 수강생 코드, Google 외 간편로그인, 강사 대시보드, 최근 30일 통계, 마케팅 동의

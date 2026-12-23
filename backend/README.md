@@ -75,31 +75,39 @@ uv run python backend/manage.py test accounts
 
 임시 DB(`test_pilates_dev`)를 만들어 쓰고 지웁니다. 개발 DB의 데이터는 바뀌지 않습니다.
 
-## 화면 연동 확인
+## 로컬 리포머 교재 검색
 
-1. Django를 켜둔 상태로 별도 터미널에서 `frontend` 폴더로 이동해 `npm run dev`를 실행합니다.
-2. `http://localhost:5173/api/health/`에서 `{"status":"ok"}`를 확인합니다.
-3. `http://localhost:5173/`에서 **Ask AI**를 열고 질문을 보냅니다. `This is a test reply from Django.`가 표시되면 연결이 정상입니다.
+1. 팀에서 공유한 리포머 최종 PDF를 저장소 루트의 `data/reformer/`에 둡니다. 같은 폴더에 PDF를 여러 개 두었다면 추출 명령에 `--pdf "파일명.pdf"`를 붙여 사용할 파일을 지정합니다.
+2. 프로젝트 루트에서 아래 명령을 실행합니다.
 
-`/api/health/`는 DB를 쓰지 않습니다. DB 연결은 `migrate`와 테스트로 확인합니다.
+   ```powershell
+   uv sync --locked
+   uv run --locked python backend/contents/extract_reformer_pages.py
+   uv run --locked python backend/contents/chunk_reformer_sections.py
+   ```
+
+   출력 파일은 `data/reformer/reformer_pages.json`, `data/reformer/reformer_section_chunks.json`입니다. 교재가 바뀌면 추출과 청킹을 순서대로 다시 실행합니다.
+
+3. `DJANGO_DEBUG=True`인 로컬 Django 서버와 프론트엔드 개발 서버를 켭니다.
+4. `http://localhost:5173/dev`에서 **로그인됨**을 선택합니다. 회원 화면의 **Ask AI**에서 교재에 있는 동작과 소제목을 질문합니다.
+5. 해당 교재 문단과 출처가 표시되는지 확인합니다. 범위 밖 질문에는 근거 없음 안내가 표시됩니다.
+
+PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 제외합니다. 테스트를 공유할 때는 직접 작성한 샘플 문장을 사용합니다.
+
+`http://localhost:5173/api/health/`는 Django의 응답과 CSRF 쿠키를 확인하는 데 사용합니다. DB 연결은 `migrate`와 테스트로 확인합니다.
 
 ## 챗봇 테스트 API
 
-`POST /api/chat/`
+`POST /api/chat/`는 Django 개발 서버에서 로컬 리포머 검색 데이터를 읽습니다. 질문의 동작명과 소제목 키워드에 맞는 문단과 출처를 반환합니다. 질문은 공백을 제외한 내용이 있어야 하고 전체 길이는 100자 이하여야 합니다. React는 CSRF 토큰을 전송합니다.
 
-요청 예시
-```json
-{"question": "What is Pilates?"}
-```
+| 상태 | 응답 |
+| --- | --- |
+| 200, 근거 있음 | `answer`와 교재명·동작명·소제목·페이지를 담은 `sources` |
+| 200, 근거 없음 | 안내 문구를 담은 `answer`, 빈 `sources` |
+| 400, 요청 오류 | `error` |
+| 503, 검색 데이터 사용 불가 | `error`. 추출과 청킹을 다시 실행한 뒤 확인합니다. |
 
-응답 예시
-```json
-{"answer": "This is a test reply from Django.", "sources": []}
-```
-
-React는 Django의 CSRF 토큰을 받아 전송합니다. 현재 API는 DB 없이 예시 답변을 반환합니다. 실제 교재 검색과 출처 표시는 자료 확인 후 연동합니다.
-
-개발 환경(`DJANGO_DEBUG=True`)에서만 열립니다. 운영에서는 404입니다.
+`DJANGO_DEBUG=True`에서만 열리며, 운영 환경에서는 404입니다. 현재 범위는 로컬 키워드 검색과 출처 표시입니다.
 
 ## Django 기본 관리자 페이지
 

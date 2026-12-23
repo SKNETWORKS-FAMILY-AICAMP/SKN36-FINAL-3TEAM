@@ -7,7 +7,7 @@ from django.urls import path
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
-from .reformer_retrieval import retrieve_sample_answer
+from contents.reformer_search import ReformerCorpusUnavailable, search_reformer
 
 
 @ensure_csrf_cookie
@@ -28,7 +28,12 @@ def chat(request):
     if len(question) > 100:
         return JsonResponse({"error": "Use 100 characters or fewer."}, status=400)
 
-    answer, sources = retrieve_sample_answer(question)
+    try:
+        answer, sources = search_reformer(question)
+    except ReformerCorpusUnavailable:
+        return JsonResponse(
+            {"error": "The local Reformer search data is unavailable."}, status=503
+        )
     return JsonResponse({"answer": answer, "sources": sources})
 
 
