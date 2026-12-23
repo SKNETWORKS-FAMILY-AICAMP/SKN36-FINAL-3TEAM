@@ -163,3 +163,28 @@ class ConsentRecord(models.Model):
                 name="consent_record_language_valid",
             ),
         ]
+
+
+class LoginAttempt(models.Model):
+    """로그인 시도 테이블 (accounts_loginattempt)
+
+    실패 횟수를 세는 데만 쓴다. 1시간이 지난 줄은 로그인 요청이 올 때 조금씩,
+    clear_login_attempts 명령을 실행할 때 모두 지운다.
+    저장은 accounts/login_limits.py의 함수로만 한다.
+    """
+
+    # ID와 IP는 원래 값으로 되돌릴 수 없게 HMAC으로 저장한다.
+    id_key = models.CharField(max_length=64)
+    ip_key = models.CharField(max_length=64)
+    # 비밀번호 확인이 끝났는지. 끝나기 전에도 실패로 센다.
+    finished = models.BooleanField(default=False)
+    # 로그인에 성공하면 그 전의 실패는 ID 횟수에서 뺀다. IP 횟수에는 남는다.
+    counts_for_id = models.BooleanField(default=True)
+    created_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["id_key", "-id"], name="login_attempt_id_key"),
+            models.Index(fields=["ip_key", "-id"], name="login_attempt_ip_key"),
+            models.Index(fields=["created_at"], name="login_attempt_created_at"),
+        ]

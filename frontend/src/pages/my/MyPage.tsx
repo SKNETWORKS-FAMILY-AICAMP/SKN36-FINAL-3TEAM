@@ -30,7 +30,7 @@ export default function MyPage() {
   const name = state.status === 'member' ? state.info.user?.displayName : undefined
 
   if (page.status === 'loading') return <LoadingView />
-  if (page.status === 'error') return <LoadError code={page.code} onRetry={page.reload} />
+  if (page.status === 'error') return <LoadError preparing code={page.code} onRetry={page.reload} />
 
   const { dashboard, attempts, motions, hour } = page.data
   const scores = [

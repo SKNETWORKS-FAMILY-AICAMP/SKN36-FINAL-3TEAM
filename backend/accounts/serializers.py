@@ -1,0 +1,51 @@
+"""요청 값 확인 (docs/policies/api.md 3장)"""
+
+from rest_framework import serializers
+
+from .models import ConsentVersion, User
+
+Kind = ConsentVersion.Kind
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    # 비밀번호는 앞뒤 공백도 그대로 확인한다. 너무 긴 값은 확인하는 데 오래 걸려 받지 않는다.
+    password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class SettingsSerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=User.Language.choices)
+
+
+class CurrentConsentSerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=User.Language.choices)
+    kind = serializers.ChoiceField(choices=Kind.choices, required=False)
+
+
+class AgreedField(serializers.Field):
+    """true만 받는다. "true"나 1은 동의로 보지 않는다."""
+
+    default_error_messages = {"not_agreed": "Must be true."}
+
+    def to_internal_value(self, data):
+        if data is not True:
+            self.fail("not_agreed")
+        return data
+
+
+class AgreementSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=Kind.choices)
+    version = serializers.CharField(max_length=20, trim_whitespace=False)
+    agreed = AgreedField()
+
+
+class ConsentSerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=User.Language.choices)
+    consents = AgreementSerializer(many=True, allow_empty=False)
+
+    def validate_consents(self, consents):
+        """[{"kind": "terms", "version": "v1"}]를 {"terms": "v1"}로 바꾼다."""
+        versions = {item["kind"]: item["version"] for item in consents}
+        if len(versions) != len(consents):
+            raise serializers.ValidationError("Same kind twice.", code="duplicate")
+        return versions
