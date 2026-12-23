@@ -6,7 +6,7 @@ import type { AttemptSummary } from '../../types/practice'
 import styles from './RecentAttempts.module.css'
 import { useAttemptText } from './attemptText'
 
-export default function RecentAttempts({ attempts, motions }: { attempts: AttemptSummary[]; motions: Motion[] }) {
+export default function RecentAttempts({ attempts, motions }: { attempts: AttemptSummary[]; motions: Motion[] | null }) {
   const { t } = useTranslation()
   const toText = useAttemptText(motions)
 

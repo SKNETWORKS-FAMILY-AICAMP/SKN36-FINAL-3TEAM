@@ -170,7 +170,7 @@ django-allauth 설정:
 
 ## 5. 연습 기록
 
-상태가 바뀌는 순서는 [backend.md](backend.md) 6장, 응답 형식은 [api.md](api.md)를 봅니다.
+상태가 바뀌는 순서는 [backend.md](backend.md) 6장, 응답 형식은 [api.md](api.md)를 봅니다. 코드는 `backend/practice/models.py`에 있습니다.
 
 ### `practice_attempt`
 
@@ -187,7 +187,7 @@ django-allauth 설정:
 | `save_original` | Save & get feedback은 참, Feedback only는 거짓 |
 | `request_key` | 화면이 보낸 요청 번호. 같은 회원 안에서 중복 금지 |
 | `status` | `queued` / `processing` / `completed` / `deferred` / `failed` (✅) |
-| `retry_count` | 회원이 "다시 분석"을 누른 횟수. 0~3 |
+| `retry_count` | 회원이 "다시 분석"을 누른 횟수. 0부터 시작. 최대 횟수는 ⬜ 담당자 확인 필요 (추천 3회) |
 | `run_no` | 실행 번호. 1부터 시작, 다시 `queued`가 되면 1 증가 |
 | `rubric_version` | 이번 실행에 쓸 평가 기준 버전. `queued`가 될 때 정하고 분석 중에는 바꾸지 않음 |
 | `failure_reason` | `ai_error` 재시도 가능 / `consent_outdated` 다시 동의하고 임시 파일이 남아 있으면 재시도 가능 / `consent_withdrawn`, `account_deletion` 재시도 불가 |
@@ -304,14 +304,14 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 ## 6. 점수와 잔디
 
-테이블을 만들지 않고 조회할 때 계산합니다.
+테이블을 만들지 않고 조회할 때 계산합니다. 코드는 `backend/practice/records.py`에 있습니다.
 
 | 보여 줄 것 | 계산 |
 |---|---|
 | 최고 점수 | 전체 기간에서 가장 높은 `overall_score` (✅) |
 | 최근 점수 | 가장 최근 기록의 `overall_score` (✅) |
 | 최근 5회 평균 | 최근 `completed` 기록 5개의 평균. 5개보다 적으면 있는 기록만으로 평균 (✅). 반올림한 정수 (🟡) |
-| 잔디 | 최근 12주 (✅). 날짜별 제출 횟수, `created_at` 기준 (🟡) |
+| 잔디 | 최근 12주 (✅). 날짜별 제출 횟수, `created_at` 기준 (🟡). 임시로 오늘까지 84일을 보냄. 시작일과 주 경계는 ⬜ |
 | 연습 기록 | 전체 기록, 최신순 (✅) |
 | 연속 연습 일수 | 1회 이상 제출한 날이 이어진 수. 오늘 제출이 없으면 어제까지 이어진 수. 어제도 없으면 0 (🟡) |
 | 최근 30일 평균, 실력 변화 그래프 | LATER |
@@ -394,7 +394,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 잘못된 상태 | 연습의 `status`는 정해진 5개만 |
 | 잘못된 점수 | `overall_score`는 0~100 |
 | 너무 긴 녹음 | `duration_ms`는 1~60000 |
-| 너무 많은 재시도 | `retry_count`는 0~3 |
+| 너무 많은 재시도 | ⬜ 최대 횟수가 확정되면 추가. 지금은 `retry_count`가 0 이상인지만 확인 |
 | 잘못된 실행 번호 | 연습의 `run_no`는 1 이상 |
 | 잘못된 난이도 | `beginner`, `intermediate`, `advanced`만 |
 | 잘못된 회원 유형 | `student`, `general`, 빈칸만 |
@@ -414,7 +414,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
 1. `accounts_user`. 다른 모든 마이그레이션보다 먼저 만듭니다. (✅) allauth 설정도 이때 넣습니다. 시작하기 전에 이미 실행한 마이그레이션이 있는지 [backend.md](backend.md) 4장의 방법으로 확인합니다.
 2. 동의 2개
-3. 연습 기록 4개
+3. 연습 기록 4개. 연습 → 녹음 → 평가 결과 → 전사문
 4. OTP, 관리자 활동 기록
 5. 탈퇴 2개
 

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { readMockState, updateMockState } from '../mocks/state'
 import { openPage, setupPageTest, waitForPath } from '../test/page'
+import type { Motion } from '../types/content'
 
 // 연속으로 누르거나, 도중에 값이 바뀌거나, 오류가 났을 때 화면 상태를 확인합니다.
 
@@ -146,21 +147,54 @@ it('서버 오류와 연결 끊김을 다르게 안내한다', async () => {
   }
 })
 
-it('아직 없는 API면 오류 대신 준비 중을 보여 주고, 다른 오류는 그대로 안내한다', async () => {
+it('콘텐츠 API가 없거나 오류가 나도 마이페이지와 연습 기록은 보인다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/practice')
   const { ApiError } = await import('../services/api/client')
   const { router } = await import('./router')
-  const load = vi.spyOn(await import('../services/api/practice'), 'getDashboard')
+  const load = vi.spyOn(await import('../services/api/content'), 'getMotions')
 
-  load.mockRejectedValue(new ApiError('NOT_FOUND', 404))
-  await act(() => router.navigate('/my'))
-  await screen.findByText('This page is coming soon')
-  expect(screen.queryByRole('alert')).toBeNull()
+  for (const code of ['NOT_FOUND', 'SERVER_ERROR', 'NETWORK_ERROR']) {
+    load.mockRejectedValue(new ApiError(code, 0))
+    await act(() => router.navigate('/my'))
+    // 이름 대신 동작 ID를 보여 주고, 확인하지 못한 동작으로는 이어서 할 수 없습니다.
+    await screen.findByRole('heading', { name: /^(mat|reformer)-00\d$/ })
+    const resume = screen.getByRole<HTMLButtonElement>('button', { name: /^Continue/ })
+    expect(resume.disabled).toBe(true)
+    screen.getByText(/couldn't load this movement/)
+    expect(screen.getByText('Best')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(() => router.navigate('/my/history'))
+    await screen.findByRole('heading', { name: 'All practices' })
+    expect(screen.getAllByRole('link', { name: /^(mat|reformer)-00\d$/ })).toHaveLength(20)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})
 
-  await act(() => router.navigate('/practice'))
-  load.mockRejectedValue(new ApiError('SERVER_ERROR', 500))
+it('동작 목록이 늦게 오면 기록을 먼저 보여 주고 이름을 채운다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/practice')
+  const { router } = await import('./router')
+  let finish = () => {}
+  const late = new Promise<Motion[]>((resolve) => {
+    finish = () => resolve([{ motionId: 'mat-001', name: 'Late name', apparatus: 'mat' }])
+  })
+  vi.spyOn(await import('../services/api/content'), 'getMotions').mockReturnValue(late)
+  await act(() => router.navigate('/my/history'))
+  expect((await screen.findAllByRole('link', { name: 'mat-001' })).length).toBeGreaterThan(0)
+  await act(async () => finish())
+  expect(screen.queryByRole('link', { name: 'mat-001' })).toBeNull()
+  expect(screen.getAllByRole('link', { name: 'Late name' }).length).toBeGreaterThan(0)
+})
+
+it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 안내한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/practice')
+  const { ApiError } = await import('../services/api/client')
+  const { router } = await import('./router')
+  vi.spyOn(await import('../services/api/practice'), 'getDashboard').mockRejectedValue(
+    new ApiError('SERVER_ERROR', 500),
+  )
   await act(() => router.navigate('/my'))
   await screen.findByRole('alert')
-  expect(screen.queryByText('This page is coming soon')).toBeNull()
 })

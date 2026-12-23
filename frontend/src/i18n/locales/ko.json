@@ -142,6 +142,7 @@
     "greetingDescription": "영어 큐잉을 연습해 볼까요?",
     "resume": "이어서 연습하기",
     "resumeAction": "계속하기",
+    "resumeUnavailable": "동작 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
     "first": "첫 연습을 시작해 보세요",
     "firstDescription": "동작을 고르고 영어 큐잉을 녹음해 보세요.",
     "firstAction": "동작 고르기",

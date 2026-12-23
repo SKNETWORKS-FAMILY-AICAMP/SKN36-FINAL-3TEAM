@@ -14,7 +14,8 @@
 | `src/styles/tokens.css` | RingRing 캐릭터 색 교체 | 캐릭터 색이 확정되면 |
 | `src/styles/tokens.css` | 글꼴 교체 | 글꼴이 확정되면 |
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
-| `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제 | 기록·콘텐츠 API를 연결하면 |
+| `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제 | 콘텐츠 API를 연결하면 |
+| `src/services/api/content.ts` | 테스트 동작(`testMotions`)과 `VITE_USE_TEST_MOTION` 삭제 | 콘텐츠 API를 연결하면 |
 | `src/mocks/server.ts` | 가짜 약관 문구 정리 | 승인된 문구를 서버가 보내면 |
 | `src/components/motionPicture.ts` | 동작 그림(`src/assets/mat.svg`, `studio.svg`)을 동작 사진으로 교체 | 사용이 허락된 사진을 받으면 |
 | `admin/mocks/server.ts` | 개발용 관리자 계정과 OTP 삭제 | 관리자 API가 만들어지면 |
@@ -33,8 +34,6 @@
 | `src/services/api/client.ts` | 녹음 파일(`FormData`)을 그대로 보내기 | 녹음 제출 API가 만들어지면 |
 | `src/services/api/auth.ts` | Google 로그인 주소와 필드 맞추기 | Google 로그인 서버가 만들어지면 |
 | `src/services/api/account.ts` | 언어, 녹음 동의 철회, 탈퇴를 실제 서버와 이메일로 확인 | 설정·탈퇴 API가 만들어지면 |
-| `src/pages/my/MyPage.tsx` | 콘텐츠를 불러오지 못해도 회원 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
-| `src/pages/my/HistoryPage.tsx` | 콘텐츠를 불러오지 못해도 연습 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
 | `admin/adminApi.ts` | 관리자 로그인, OTP, 권한, 탈퇴 처리를 실제 서버로 확인 | 관리자 API가 만들어지면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |

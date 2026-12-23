@@ -42,6 +42,7 @@ urlpatterns = [
     path("api/health/", health),
     # 정식 API. 끝에 /를 붙이지 않는다. 기능별 주소는 각 폴더의 urls.py에 적는다.
     path("api/v1/", include("accounts.urls")),
+    path("api/v1/", include("practice.urls")),
     # 위에 없는 주소. 항상 /api/v1 주소의 마지막에 둔다.
     re_path(r"^api/v1/", ApiNotFoundView.as_view()),
 ]
