@@ -2,6 +2,7 @@ import type {
   ConsentAgreement,
   ConsentDocument,
   ConsentKind,
+  ConsentStatus,
   MemberConsentKind,
   SessionInfo,
 } from '../types/session'
@@ -12,13 +13,16 @@ import {
   getMockDashboard,
   mockMotions,
 } from './practice'
-import { readMockState, updateMockState, type MockState } from './state'
+import { daysAgo, handleDeletion, MOCK_PASSWORD, toDeletion } from './deletion'
+import { fail, json } from './response'
+import { MOCK_GOOGLE_USER, readMockState, signInMockMember, updateMockState, type MockState } from './state'
 
 // api.md 3장과 같은 주소, 필드, 오류를 돌려주는 가짜 서버입니다. 실제 회원 정보는 쓰지 않습니다.
 
-export const MOCK_PASSWORD = 'pilates123'
 export const mockAccounts = [
-  { id: 'student', result: '바로 마이페이지' },
+  { id: 'student', result: '바로 마이페이지 (영어)' },
+  { id: 'korean', result: '한국어로 저장된 회원' },
+  { id: 'chinese', result: '중국어로 저장된 회원' },
   { id: 'newstudent', result: '첫 로그인이라 약관 동의' },
   { id: 'leaving', result: '탈퇴 중 화면' },
   { id: 'locked', result: '로그인 횟수 초과' },
@@ -27,29 +31,25 @@ export const mockAccounts = [
 const memberConsents: MemberConsentKind[] = ['terms', 'privacy']
 const allConsents: ConsentKind[] = [...memberConsents, 'recording_ai']
 
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), { status })
-}
-
-function fail(status: number, code: string, details: unknown = null) {
-  return json(status, { code, message: `Mock: ${code}`, details })
+function isRecordingConsentValid(state: MockState) {
+  return state.agreed.recording_ai === state.consentVersion && !state.recordingWithdrawnAt
 }
 
 function toSession(state: MockState): SessionInfo {
-  if (state.deletionPending) {
+  if (toDeletion(state)) {
     return { user: null, deletionPending: true, requiredConsents: [], recordingConsentValid: false }
   }
   return {
     user: {
-      id: '12',
+      id: `mock-${state.username}`,
       displayName: 'Jamie',
       memberType: state.account === 'up' ? 'student' : 'general',
       loginMethod: state.account ?? 'up',
-      language: 'en',
+      language: state.language,
     },
     deletionPending: false,
     requiredConsents: memberConsents.filter((kind) => state.agreed[kind] !== state.consentVersion),
-    recordingConsentValid: state.agreed.recording_ai === state.consentVersion,
+    recordingConsentValid: isRecordingConsentValid(state),
   }
 }
 
@@ -59,14 +59,18 @@ function login(body: unknown) {
   if (!mockAccounts.some(({ id }) => id === username) || password !== MOCK_PASSWORD) {
     return fail(401, 'INVALID_CREDENTIALS')
   }
-  const version = readMockState().consentVersion
-  updateMockState({
-    account: 'up',
-    googlePending: false,
-    deletionPending: username === 'leaving',
-    hasPractice: username !== 'newstudent',
-    agreed: username === 'newstudent' ? {} : { terms: version, privacy: version },
+  const { consentVersion: version, deletions, savedMembers, username: previous } = readMockState()
+  if (username === 'leaving' && previous !== username && !savedMembers[username]) {
+    updateMockState({ deletions: { ...deletions, [username]: daysAgo(2) } })
+  }
+  const isNew = username === 'newstudent'
+  const languages: Record<string, MockState['language']> = { korean: 'ko', chinese: 'zh' }
+  const signedIn = signInMockMember('up', username, {
+    language: languages[username] ?? 'en',
+    hasPractice: !isNew,
+    agreed: isNew ? {} : { terms: version, privacy: version },
   })
+  if (!signedIn) return fail(401, 'INVALID_CREDENTIALS')
   return json(200, toSession(readMockState()))
 }
 
@@ -97,15 +101,38 @@ function checkAgreements(consents: ConsentAgreement[], required: MemberConsentKi
 }
 
 function agree(consents: ConsentAgreement[]) {
-  const agreed = { ...readMockState().agreed }
-  for (const { kind, version } of consents) agreed[kind] = version
-  updateMockState({ agreed })
+  const state = readMockState()
+  const agreed = { ...state.agreed }
+  const agreedAt = { ...state.agreedAt }
+  let { recordingWithdrawnAt } = state
+  for (const { kind, version } of consents) {
+    agreed[kind] = version
+    agreedAt[kind] = new Date().toISOString()
+    if (kind === 'recording_ai') recordingWithdrawnAt = null
+  }
+  updateMockState({ agreed, agreedAt, recordingWithdrawnAt })
+}
+
+function myConsents(state: MockState) {
+  const items = allConsents.map((kind): ConsentStatus => {
+    const agreedVersion = state.agreed[kind] ?? null
+    const withdrawnAt = kind === 'recording_ai' ? state.recordingWithdrawnAt : null
+    return {
+      kind,
+      valid: agreedVersion === state.consentVersion && !withdrawnAt,
+      agreedVersion,
+      currentVersion: state.consentVersion,
+      agreedAt: agreedVersion && (state.agreedAt[kind] ?? daysAgo(4)),
+      withdrawnAt,
+    }
+  })
+  return json(200, { items })
 }
 
 function handle(method: string, path: string, body: unknown): Response {
   const state = readMockState()
   const url = new URL(path, 'http://mock')
-  const { consents = [] } = (body ?? {}) as { consents?: ConsentAgreement[] }
+  const { consents = [], language = 'en' } = (body ?? {}) as { consents?: ConsentAgreement[]; language?: MockState['language'] }
 
   switch (`${method} ${url.pathname}`) {
     case 'POST /auth/login':
@@ -116,11 +143,16 @@ function handle(method: string, path: string, body: unknown): Response {
       return json(200, state.googlePending
         ? { pending: true, displayName: 'Jamie', email: 'sample@example.com' }
         : { pending: false, displayName: null, email: null })
+    // TODO(PENDING): Google 가입 API가 확정되면 맞춰서 수정
+    case 'DELETE /auth/google/signup':
+      updateMockState({ googlePending: false })
+      return new Response(null, { status: 204 })
     case 'POST /auth/google/signup': {
       if (!state.googlePending) return fail(409, 'INVALID_STATE')
       const problem = checkAgreements(consents, memberConsents)
       if (problem) return problem
-      updateMockState({ account: 'google', googlePending: false, deletionPending: false, hasPractice: false })
+      if (!signInMockMember('google', MOCK_GOOGLE_USER, {})) return fail(409, 'INVALID_STATE')
+      updateMockState({ language })
       agree(consents)
       return json(201, toSession(readMockState()))
     }
@@ -133,11 +165,11 @@ function handle(method: string, path: string, body: unknown): Response {
     case 'GET /auth/session':
       return json(200, toSession(state))
     case 'POST /auth/logout':
-      updateMockState({ account: null, deletionPending: false })
+      updateMockState({ account: null, reauthenticatedAt: null, emailCode: null })
       return new Response(null, { status: 204 })
     // TODO(PENDING): 동의 여러 개를 한 번에 받는 형식이 확정되면 맞춰서 수정
     case 'POST /consents': {
-      if (state.deletionPending) return fail(403, 'ACCOUNT_DELETION_PENDING')
+      if (toDeletion(state)) return fail(403, 'ACCOUNT_DELETION_PENDING')
       const problem = checkAgreements(consents, [])
       if (problem) return problem
       agree(consents)
@@ -145,11 +177,26 @@ function handle(method: string, path: string, body: unknown): Response {
     }
   }
 
+  if (url.pathname.startsWith('/me/deletion')) {
+    return handleDeletion(method, url.pathname, body, state) ?? json(200, toSession(readMockState()))
+  }
+  if (method === 'PATCH' && url.pathname === '/me/settings') {
+    if (toDeletion(state)) return fail(403, 'ACCOUNT_DELETION_PENDING')
+    updateMockState({ language })
+    return json(200, toSession(readMockState()))
+  }
+
   // 여기부터는 탈퇴 중이 아니고 약관에 동의한 회원만 쓸 수 있습니다.
   const session = toSession(state)
   if (session.deletionPending) return fail(403, 'ACCOUNT_DELETION_PENDING')
   if (session.requiredConsents.length > 0) return fail(403, 'CONSENT_REQUIRED')
+  if (method === 'POST' && url.pathname === '/me/consents/recording_ai/withdraw') {
+    if (isRecordingConsentValid(state)) updateMockState({ recordingWithdrawnAt: new Date().toISOString() })
+    return myConsents(readMockState())
+  }
   if (method !== 'GET') return fail(404, 'NOT_FOUND')
+
+  if (url.pathname === '/me/consents') return myConsents(state)
 
   if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice))
   if (url.pathname === '/contents') return json(200, { items: mockMotions })

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import Button from '../../components/Button'
@@ -19,6 +19,14 @@ export default function LoginPage() {
   const [errorCode, setErrorCode] = useState(searchParams.get('error') === 'google' ? 'google' : null)
   const [missing, setMissing] = useState({ username: false, password: false })
   const [submitting, setSubmitting] = useState(false)
+  const [openingGoogle, setOpeningGoogle] = useState(false)
+
+  // Google 화면에서 뒤로 가기로 돌아오면 버튼을 다시 누를 수 있게 합니다.
+  useEffect(() => {
+    const reset = () => setOpeningGoogle(false)
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -42,10 +50,13 @@ export default function LoginPage() {
 
   async function handleGoogle() {
     setErrorCode(null)
+    setOpeningGoogle(true)
     try {
+      // 성공하면 Google 화면으로 이동하므로 버튼을 막아 둡니다.
       await startGoogleLogin()
     } catch (error) {
       setErrorCode(getErrorCode(error))
+      setOpeningGoogle(false)
     }
   }
 
@@ -54,7 +65,7 @@ export default function LoginPage() {
       <p className={styles.brand}>{t('page.start')}</p>
       <h1>{t('page.login')}</h1>
 
-      {state.status === 'guest' && state.expired && !errorCode && (
+      {state.status === 'guest' && state.notice === 'expired' && !errorCode && (
         <Notice>{t('start.expired')}</Notice>
       )}
 
@@ -82,7 +93,7 @@ export default function LoginPage() {
             {errorCode === 'google' ? t('login.googleError') : toMessage(errorCode)}
           </Notice>
         )}
-        <Button type="submit" loading={submitting}>{t('login.submit')}</Button>
+        <Button type="submit" loading={submitting} disabled={openingGoogle}>{t('login.submit')}</Button>
       </form>
 
       <p className={styles.divider}>{t('login.or')}</p>
@@ -90,7 +101,8 @@ export default function LoginPage() {
       <button
         type="button"
         className={styles.google}
-        disabled={submitting}
+        disabled={submitting || openingGoogle}
+        aria-busy={openingGoogle || undefined}
         onClick={() => void handleGoogle()}
       >
         <GoogleIcon />

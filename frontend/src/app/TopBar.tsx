@@ -14,6 +14,7 @@ function BackButton({ parent }: { parent: string }) {
   const navigate = useNavigate()
   const params = useParams()
 
+  // TODO(LATER): 뒤로 가기를 항상 상위 화면으로 보낼지 디자인 최종 검수 때 정해서 통일
   function goBack() {
     // 주소를 직접 열어서 이전 화면이 없으면 상위 화면으로 갑니다.
     const hasPrevious = (window.history.state?.idx ?? 0) > 0

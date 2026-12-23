@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import i18n, { changeLanguage, type Language } from '../i18n'
+import { saveLanguage } from '../services/api/account'
 import { getSession, logout } from '../services/api/auth'
 import { getErrorCode, onApiError } from '../services/api/client'
 import type { SessionInfo } from '../types/session'
 import { SessionContext } from './context'
-import { toGuest, type SessionState } from './state'
+import { toGuest, withoutRecordingConsent, type SessionState } from './state'
 
 export default function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
 
-  // 로그인하거나 로그아웃한 시각. 그 전에 보낸 요청의 응답이 늦게 오면 쓰지 않습니다.
+  // 로그인, 로그아웃, 동의 철회처럼 상태가 바뀐 시각. 그 전에 보낸 요청의 응답이 늦게 오면 쓰지 않습니다.
   const changedAt = useRef(0)
 
   const change = useCallback((next: SessionState) => {
@@ -52,6 +54,38 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', checkOnReturn)
   }, [isMember, refresh])
 
+  const user = state.status === 'member' ? state.info.user : null
+  const userId = user?.id
+  const accountLanguage = user?.language
+
+  // 지금 로그인한 회원. 응답이 오기 전에 회원이 바뀌었는지 확인할 때 씁니다.
+  const currentUserId = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    currentUserId.current = userId
+  }, [userId])
+
+  const setLanguage = useCallback(
+    async (language: Language) => {
+      const previous = i18n.language as Language
+      await changeLanguage(language)
+      if (!userId) return
+      try {
+        await saveLanguage(language)
+      } catch (error) {
+        if (currentUserId.current === userId) await changeLanguage(previous)
+        throw error
+      }
+      if (currentUserId.current === userId) await refresh()
+    },
+    [userId, refresh],
+  )
+
+  // 로그인하면 그 회원의 언어로 바꿉니다. 로그아웃하면 마지막에 쓰던 언어를 그대로 둡니다.
+  // 로그인 전에 고른 언어는 회원 설정에 저장하지 않습니다.
+  useEffect(() => {
+    if (accountLanguage) void changeLanguage(accountLanguage)
+  }, [userId, accountLanguage])
+
   const value = useMemo(
     () => ({
       state,
@@ -66,10 +100,16 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
         } catch (error) {
           if (getErrorCode(error) !== 'AUTH_REQUIRED') throw error
         }
-        change({ status: 'guest', expired: false })
+        change({ status: 'guest', notice: null })
       },
+      blockRecording: () => {
+        changedAt.current = performance.now()
+        setState(withoutRecordingConsent)
+      },
+      endAfterDeletionRequest: () => change({ status: 'guest', notice: 'deletionRequested' }),
+      setLanguage,
     }),
-    [state, refresh, change],
+    [state, refresh, change, setLanguage],
   )
 
   return <SessionContext value={value}>{children}</SessionContext>

@@ -50,6 +50,11 @@ export function completeGoogleSignup(language: string, consents: ConsentAgreemen
   return request<SessionInfo>('POST', '/auth/google/signup', { language, consents })
 }
 
+// TODO(PENDING): 가입 대기를 지우는 임시 주소. Google 가입 API가 확정되면 맞춰서 수정
+export function cancelGoogleSignup() {
+  return request<void>('DELETE', '/auth/google/signup')
+}
+
 export function getCurrentConsents(language: string, kind?: ConsentKind) {
   const query = new URLSearchParams({ language })
   if (kind) query.set('kind', kind)

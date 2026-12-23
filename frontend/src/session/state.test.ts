@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionInfo } from '../types/session'
-import { getHomePath, toGuest } from './state'
+import { getHomePath, toGuest, withoutRecordingConsent } from './state'
 
 const info: SessionInfo = {
   user: { id: '1', displayName: 'Sample', memberType: 'student', loginMethod: 'up', language: 'en' },
@@ -16,7 +16,7 @@ describe('getHomePath', () => {
   })
 
   it('로그인, 탈퇴, 약관 순서로 확인한다', () => {
-    expect(getHomePath({ status: 'guest', expired: false })).toBe('/')
+    expect(getHomePath({ status: 'guest', notice: null })).toBe('/')
     expect(
       getHomePath({ status: 'member', info: { ...info, deletionPending: true, requiredConsents: ['terms'] } }),
     ).toBe('/account/deletion-pending')
@@ -27,12 +27,19 @@ describe('getHomePath', () => {
 
 describe('toGuest', () => {
   it('이용 중에 끊겼을 때만 만료로 본다', () => {
-    expect(toGuest({ status: 'loading' })).toEqual({ status: 'guest', expired: false })
-    expect(toGuest({ status: 'member', info })).toEqual({ status: 'guest', expired: true })
+    expect(toGuest({ status: 'loading' })).toEqual({ status: 'guest', notice: null })
+    expect(toGuest({ status: 'member', info })).toEqual({ status: 'guest', notice: 'expired' })
   })
 
   it('만료 안내를 지우지 않는다', () => {
-    const expired = { status: 'guest', expired: true } as const
+    const expired = { status: 'guest', notice: 'expired' } as const
     expect(toGuest(expired)).toBe(expired)
   })
+})
+
+it('동의를 철회하면 녹음만 막고, 로그인하지 않은 상태는 바꾸지 않는다', () => {
+  const member = { status: 'member', info: { ...info, recordingConsentValid: true } } as const
+  expect(withoutRecordingConsent(member)).toEqual({ status: 'member', info })
+  const guest = { status: 'guest', notice: null } as const
+  expect(withoutRecordingConsent(guest)).toBe(guest)
 })

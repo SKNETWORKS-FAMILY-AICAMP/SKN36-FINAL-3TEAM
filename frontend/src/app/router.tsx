@@ -11,6 +11,8 @@ import RouteErrorPage from '../pages/RouteErrorPage'
 import SearchPage from '../pages/SearchPage'
 import StartPage from '../pages/start/StartPage'
 import TermsPage from '../pages/terms/TermsPage'
+import DeleteAccountPage from '../pages/settings/DeleteAccountPage'
+import SettingsPage from '../pages/settings/SettingsPage'
 import { useMock } from '../services/api/client'
 import SessionGate from '../session/SessionGate'
 import SessionProvider from '../session/SessionProvider'
@@ -68,14 +70,15 @@ const routes: RouteObject[] = [
           // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
           page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }),
           page('/search', { titleKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
-          page('/settings', { titleKey: 'page.settings', section: 'my', back: '/my' }),
+          page('/settings', { titleKey: 'page.settings', section: 'my', back: '/my' }, <SettingsPage />),
           page('/settings/delete-account', {
             titleKey: 'page.deleteAccount',
             section: 'my',
             back: '/settings',
             hideMenu: true,
+            beforeConsent: true,
             hideChatbot: true,
-          }),
+          }, <DeleteAccountPage />),
           page('/help', { titleKey: 'page.help', section: 'my', back: '/my' }),
         ],
       },
@@ -83,6 +86,7 @@ const routes: RouteObject[] = [
   },
 ]
 
+// TODO(TEMP): 개발용 /dev와 /dev/google. 실제 로그인으로 모든 화면을 확인할 수 있으면 삭제
 // 개발할 때만 열리는 확인용 화면입니다. 빌드 결과에는 들어가지 않습니다.
 if (import.meta.env.DEV) {
   routes.push({

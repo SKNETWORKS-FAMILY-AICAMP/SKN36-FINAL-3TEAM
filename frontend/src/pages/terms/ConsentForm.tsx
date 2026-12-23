@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Button from '../../components/Button'
 import Icon from '../../components/Icon'
+import LoadError from '../../components/LoadError'
 import Modal from '../../components/Modal'
 import Notice from '../../components/Notice'
-import { LoadingView, MessageView } from '../../components/StatusView'
+import { LoadingView } from '../../components/StatusView'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { getCurrentConsents } from '../../services/api/auth'
 import { getErrorCode } from '../../services/api/client'
+import { useLoad } from '../../services/useLoad'
 import type { ConsentAgreement, ConsentDocument, MemberConsentKind } from '../../types/session'
 import styles from './ConsentForm.module.css'
 
@@ -19,51 +21,51 @@ type ConsentFormProps = {
 
 type MemberDocument = ConsentDocument & { kind: MemberConsentKind }
 
+/** 언어나 문서 버전이 바뀌면 새 문서를 불러오고, 읽기와 동의를 처음부터 다시 받습니다. */
 export default function ConsentForm({ kinds, onAgree }: ConsentFormProps) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
+  const [versionChanged, setVersionChanged] = useState(false)
+  const load = useCallback(async () => {
+    const { items } = await getCurrentConsents(i18n.language)
+    return items.filter((item): item is MemberDocument => item.kind !== 'recording_ai')
+  }, [i18n.language])
+  const documents = useLoad(load)
+
+  if (documents.status === 'loading') return <LoadingView />
+  if (documents.status === 'error') return <LoadError onRetry={documents.reload} />
+
+  // 문서가 하나라도 없으면 동의를 받을 수 없습니다.
+  const required = documents.data.filter(({ kind }) => kinds.includes(kind))
+  if (required.length !== kinds.length) return <LoadError onRetry={documents.reload} />
+  return (
+    <DocumentForm
+      required={required}
+      versionChanged={versionChanged}
+      onAgree={onAgree}
+      onVersionChanged={() => {
+        setVersionChanged(true)
+        documents.reload()
+      }}
+    />
+  )
+}
+
+type DocumentFormProps = {
+  required: MemberDocument[]
+  /** 읽는 사이에 문서가 바뀌어 다시 보여 주는 경우 */
+  versionChanged: boolean
+  onAgree: ConsentFormProps['onAgree']
+  onVersionChanged: () => void
+}
+
+function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: DocumentFormProps) {
+  const { t } = useTranslation()
   const toMessage = useErrorMessage()
-  const [documents, setDocuments] = useState<MemberDocument[] | 'loading' | 'error'>('loading')
   const [read, setRead] = useState<MemberConsentKind[]>([])
   const [checked, setChecked] = useState<MemberConsentKind[]>([])
   const [openKind, setOpenKind] = useState<MemberConsentKind | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [errorCode, setErrorCode] = useState<string | null>(null)
-
-  const load = useCallback(
-    () =>
-      getCurrentConsents(i18n.language).then(
-        ({ items }) =>
-          setDocuments(items.filter((item): item is MemberDocument => item.kind !== 'recording_ai')),
-        () => setDocuments('error'),
-      ),
-    [i18n.language],
-  )
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  function reload() {
-    setDocuments('loading')
-    setRead([])
-    setChecked([])
-    return load()
-  }
-
-  if (documents === 'loading') return <LoadingView />
-
-  // 문서가 하나라도 없으면 동의를 받을 수 없습니다.
-  const required = documents === 'error' ? [] : documents.filter(({ kind }) => kinds.includes(kind))
-  if (required.length !== kinds.length) {
-    return (
-      <MessageView
-        kind="error"
-        title={t('page.error')}
-        description={t('status.connectionDescription')}
-        action={<Button onClick={() => void reload()}>{t('action.retry')}</Button>}
-      />
-    )
-  }
 
   const openDocument = required.find(({ kind }) => kind === openKind)
 
@@ -87,8 +89,8 @@ export default function ConsentForm({ kinds, onAgree }: ConsentFormProps) {
       await onAgree(required.map(({ kind, version }) => ({ kind, version, agreed: true })))
     } catch (error) {
       const code = getErrorCode(error)
-      setErrorCode(code)
-      if (code === 'CONSENT_VERSION_CHANGED') await reload()
+      if (code === 'CONSENT_VERSION_CHANGED') onVersionChanged()
+      else setErrorCode(code)
     }
     setSubmitting(false)
   }
@@ -130,10 +132,8 @@ export default function ConsentForm({ kinds, onAgree }: ConsentFormProps) {
       <Notice>{t('terms.note')}</Notice>
 
       <div className={styles.bottom}>
-        {errorCode && (
-          <Notice kind="alert">
-            {errorCode === 'CONSENT_VERSION_CHANGED' ? t('terms.changed') : toMessage(errorCode)}
-          </Notice>
+        {(errorCode || versionChanged) && (
+          <Notice kind="alert">{errorCode ? toMessage(errorCode) : t('terms.changed')}</Notice>
         )}
         <Button
           disabled={checked.length !== required.length}

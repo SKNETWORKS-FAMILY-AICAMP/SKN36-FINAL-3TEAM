@@ -22,7 +22,7 @@ export default function StartPage() {
     <>
       <img className={styles.picture} src={studio} alt="" />
       <div className={styles.sheet}>
-        {state.status === 'guest' && state.expired && <Notice>{t('start.expired')}</Notice>}
+        {state.status === 'guest' && state.notice && <Notice>{t(`start.${state.notice}`)}</Notice>}
         <h1>{t('page.start')}</h1>
         <p className={styles.description}>{t('start.description')}</p>
         <ul className={styles.features}>

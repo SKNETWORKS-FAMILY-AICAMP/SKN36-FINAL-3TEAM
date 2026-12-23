@@ -22,6 +22,7 @@ import { useRecordingPlayer } from './useRecordingPlayer'
 
 const PAGE_SIZE = 20
 
+// TODO(INTEGRATION): 콘텐츠를 불러오지 못해도 회원 기록은 보이도록 오류를 나눠서 처리
 async function loadHistory() {
   const [list, motions] = await Promise.all([getAttempts(1, PAGE_SIZE), getMotions()])
   return { list, motions }

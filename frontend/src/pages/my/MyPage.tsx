@@ -12,6 +12,7 @@ import styles from './MyPage.module.css'
 import RecentAttempts from './RecentAttempts'
 import ResumeCard from './ResumeCard'
 
+// TODO(INTEGRATION): 콘텐츠를 불러오지 못해도 회원 기록은 보이도록 오류를 나눠서 처리
 async function loadMyPage() {
   const [dashboard, attempts, motions] = await Promise.all([getDashboard(), getAttempts(1, 3), getMotions()])
   return { dashboard, attempts: attempts.items, motions, hour: getSydneyHour(new Date()) }

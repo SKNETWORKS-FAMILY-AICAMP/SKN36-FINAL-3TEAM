@@ -1,21 +1,91 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Button from '../components/Button'
-import { MessageView } from '../components/StatusView'
+import Icon from '../components/Icon'
+import LoadError from '../components/LoadError'
+import Notice from '../components/Notice'
+import { LoadingView } from '../components/StatusView'
+import { useDateFormat } from '../components/format'
+import { useErrorMessage } from '../components/useErrorMessage'
+import { changeLanguage } from '../i18n'
+import { cancelDeletion, getDeletion } from '../services/api/account'
+import { getErrorCode } from '../services/api/client'
+import { useLoad } from '../services/useLoad'
 import { useSession } from '../session/context'
+import styles from './DeletionPendingPage.module.css'
 
-// TODO(INTEGRATION): 로그아웃만 있음. 탈퇴 API가 만들어지면 삭제 예정 날짜와 탈퇴 취소 추가
+async function loadDeletion() {
+  const deletion = await getDeletion()
+  return deletion && { ...deletion, isDue: Date.parse(deletion.scheduledAt) <= Date.now() }
+}
+
+/** 탈퇴를 요청한 회원이 다시 로그인하면 이 화면만 열립니다. */
 export default function DeletionPendingPage() {
   const { t } = useTranslation()
-  const { signOut } = useSession()
-  const [failed, setFailed] = useState(false)
+  const formatDate = useDateFormat()
+  const toMessage = useErrorMessage()
+  const { signIn, signOut, refresh } = useSession()
+  const deletion = useLoad(loadDeletion)
+  const [busy, setBusy] = useState<'back' | 'cancel' | null>(null)
+  const [started, setStarted] = useState(false)
+  const [errorCode, setErrorCode] = useState<string | null>(null)
+
+  const language = deletion.status === 'ready' ? deletion.data?.language : undefined
+  useEffect(() => {
+    if (language) void changeLanguage(language)
+  }, [language])
+
+  async function run(kind: 'back' | 'cancel', action: () => Promise<void>) {
+    setBusy(kind)
+    setErrorCode(null)
+    try {
+      await action()
+    } catch (error) {
+      const code = getErrorCode(error)
+      // 화면을 보는 사이에 삭제가 시작된 경우
+      if (code === 'DELETION_ALREADY_STARTED') setStarted(true)
+      else setErrorCode(code)
+    }
+    setBusy(null)
+  }
+
+  function renderStatus() {
+    if (deletion.status === 'loading') return <LoadingView />
+    if (deletion.status === 'error') return <LoadError onRetry={deletion.reload} />
+    // 다른 기기에서 이미 취소한 경우
+    if (!deletion.data) return <Button onClick={() => void refresh()}>{t('action.reload')}</Button>
+
+    const { isDue, scheduledAt, canCancel } = deletion.data
+    if (started || !canCancel) return <p role="status">{t('deletion.started')}</p>
+    return (
+      <>
+        <p className={styles.date}>
+          {isDue ? t('deletion.waiting') : t('deletion.from', { date: formatDate(scheduledAt) })}
+        </p>
+        <p>{t('deletion.pending')}</p>
+        <Button
+          loading={busy === 'cancel'}
+          disabled={busy !== null}
+          onClick={() => void run('cancel', async () => signIn(await cancelDeletion()))}
+        >
+          {t('deletion.cancel')}
+        </Button>
+      </>
+    )
+  }
 
   return (
-    <MessageView
-      kind="empty"
-      title={t('page.deletionPending')}
-      description={failed ? t('error.SERVER_ERROR') : t('deletion.description')}
-      action={<Button onClick={() => void signOut().catch(() => setFailed(true))}>{t('action.signOut')}</Button>}
-    />
+    <div className={styles.page}>
+      <button type="button" className={styles.back} disabled={busy !== null} onClick={() => void run('back', signOut)}>
+        <Icon name="back" />
+        {t('deletion.back')}
+      </button>
+      <div className={styles.content}>
+        <span className={styles.icon}><Icon name="trash" size={30} /></span>
+        <h1>{t('page.deletionPending')}</h1>
+        {renderStatus()}
+        {errorCode && <Notice kind="alert">{toMessage(errorCode)}</Notice>}
+      </div>
+    </div>
   )
 }

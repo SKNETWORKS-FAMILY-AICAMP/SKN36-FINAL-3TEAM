@@ -9,6 +9,7 @@ export default function SearchForm({ outlined = false }: { outlined?: boolean })
   const [params] = useSearchParams()
   const query = pathname === '/search' ? (params.get('q') ?? '') : ''
 
+  // TODO(LATER): 공백만 입력하면 검색하지 않도록 디자인 최종 검수 때 수정
   return (
     // key를 바꿔서, 뒤로 가기를 해도 검색칸이 주소의 검색어와 같게 합니다.
     <Form

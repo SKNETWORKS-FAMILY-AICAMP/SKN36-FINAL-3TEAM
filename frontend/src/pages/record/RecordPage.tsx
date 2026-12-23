@@ -8,7 +8,7 @@ import { LoadingView, MessageView } from '../../components/StatusView'
 import { getMotions } from '../../services/api/content'
 import { useLoad } from '../../services/useLoad'
 import { useSession } from '../../session/context'
-import { levels, type Level } from '../../types/practice'
+import { levels } from '../../types/practice'
 import LevelSelect from './LevelSelect'
 import RecordingConsent from './RecordingConsent'
 
@@ -21,9 +21,14 @@ export default function RecordPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const motions = useLoad(getMotions)
   // TODO(PENDING): 난이도를 주소의 level로 전달. 전달 방식이 확정되면 맞춰서 수정
-  const [level, setLevel] = useState<Level>(
-    () => levels.find((item) => item === searchParams.get('level')) ?? 'beginner',
-  )
+  const urlLevel = levels.find((item) => item === searchParams.get('level')) ?? 'beginner'
+  const [level, setLevel] = useState(urlLevel)
+  const [lastUrlLevel, setLastUrlLevel] = useState(urlLevel)
+  // 뒤로 가기처럼 주소의 난이도가 바뀌면 고른 난이도도 맞춥니다.
+  if (urlLevel !== lastUrlLevel) {
+    setLastUrlLevel(urlLevel)
+    setLevel(urlLevel)
+  }
 
   function renderContent() {
     if (motions.status === 'loading') return <LoadingView />
@@ -46,6 +51,7 @@ export default function RecordPage() {
           motion={motion}
           level={level}
           onChange={(next) => {
+            // 주소가 바뀌기를 기다리지 않고 바로 표시합니다.
             setLevel(next)
             setSearchParams({ level: next }, { replace: true })
           }}

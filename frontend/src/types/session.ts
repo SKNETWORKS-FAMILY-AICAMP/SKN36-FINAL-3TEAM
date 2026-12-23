@@ -30,4 +30,14 @@ export type ConsentDocument = {
   content: string
 }
 
+/** 내 동의 상태. 동의한 적이 없으면 날짜와 버전이 null */
+export type ConsentStatus = {
+  kind: ConsentKind
+  valid: boolean
+  agreedVersion: string | null
+  currentVersion: string
+  agreedAt: string | null
+  withdrawnAt: string | null
+}
+
 export type ConsentAgreement = { kind: ConsentKind; version: string; agreed: true }

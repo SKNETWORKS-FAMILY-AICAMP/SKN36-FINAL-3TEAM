@@ -18,3 +18,8 @@
 .language option {
   color: var(--color-text);
 }
+
+.error {
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}

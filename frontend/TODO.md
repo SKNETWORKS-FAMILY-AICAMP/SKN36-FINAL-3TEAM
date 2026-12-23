@@ -16,6 +16,9 @@
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
 | `src/mocks/server.ts` | 가짜 약관 문구 정리 | 승인된 문구를 서버가 보내면 |
 | `src/components/motionPicture.ts` | 동작 그림(`src/assets/mat.svg`, `studio.svg`)을 동작 사진으로 교체 | 사용이 허락된 사진을 받으면 |
+| `src/mocks/state.ts` | 계정별 언어, 동의, 탈퇴 상태의 브라우저 저장 삭제 | 회원 API가 만들어지면 |
+| `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 회원·탈퇴 API가 만들어지면 |
+| `src/app/router.tsx` | 개발용 화면 `/dev`, `/dev/google` 삭제 | 실제 로그인으로 모든 화면을 확인할 수 있으면 |
 | `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 콘텐츠·기록 API가 만들어지면 |
 
 ## TODO(INTEGRATION) 실제 API와 백엔드 연동
@@ -24,8 +27,9 @@
 |---|---|---|
 | `src/services/api/client.ts` | Mock을 끄고 실제 서버로 로그인·권한 확인 | 회원 API가 만들어지면 |
 | `src/services/api/auth.ts` | Google 로그인 주소와 필드 맞추기 | Google 로그인 서버가 만들어지면 |
-| `src/components/LanguageSelect.tsx` | 고른 언어를 서버에도 저장 | `PATCH /me/settings`가 만들어지면 |
-| `src/pages/DeletionPendingPage.tsx` | 삭제 예정 날짜와 탈퇴 취소 추가 | 탈퇴 API가 만들어지면 |
+| `src/services/api/account.ts` | 언어, 녹음 동의 철회, 탈퇴를 실제 서버와 이메일로 확인 | 설정·탈퇴 API가 만들어지면 |
+| `src/pages/my/MyPage.tsx` | 콘텐츠를 불러오지 못해도 회원 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
+| `src/pages/my/HistoryPage.tsx` | 콘텐츠를 불러오지 못해도 연습 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
@@ -37,6 +41,8 @@
 |---|---|---|
 | `src/services/api/auth.ts` | 동의 여러 개를 한 번에 보내는 형식 | `POST /consents` 형식이 확정되면 |
 | `src/mocks/server.ts` | 위 형식에 맞춰 Mock 수정 | `POST /consents` 형식이 확정되면 |
+| `src/services/api/auth.ts` | 가입을 그만둘 때 가입 대기를 지우는 주소 | Google 가입 API가 확정되면 |
+| `src/mocks/server.ts` | 위 주소에 맞춰 Mock 수정 | Google 가입 API가 확정되면 |
 | `src/i18n/index.ts` | 한국어·중국어 문구 | 번역 검수를 받으면 |
 | `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역, 로그인 만료 처리 | 챗봇 담당과 협의하면 |
 | `src/services/api/content.ts` | 동작 목록 주소 | 콘텐츠 목록 API가 확정되면 |
@@ -44,6 +50,9 @@
 | `src/pages/record/RecordPage.tsx` | 난이도 전달 방식 | 전달 방식이 확정되면 |
 | `src/pages/record/LevelSelect.tsx` | 추천 난이도 표시 | 추천 기준이 확정되면 |
 | `src/pages/record/RecordingConsent.tsx` | 녹음·외부 AI 동의 요약 문구 | 동의 문구가 승인되면 |
+| `src/pages/settings/SettingsPage.tsx` | 이메일 표시 | 회원 상태 응답에 이메일을 넣기로 정해지면 |
+| `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내 | 처리 방법이 승인되면 |
+| `src/pages/settings/DeleteAccountPage.tsx` | 삭제 항목과 안내 문구 | 삭제·보관 기준이 승인되면 |
 | `src/pages/my/ActivityGrid.tsx` | 연습한 날의 시작일과 주 경계 | 기준이 확정되면 |
 | `src/pages/my/ResumeCard.tsx` | 이어서 할 동작이 없어졌을 때 처리 | 처리 방법이 확정되면 |
 
@@ -52,3 +61,5 @@
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
 | `src/pages/login/LoginPage.tsx` | WeChat, WhatsApp, LINE 버튼 추가 | 해당 연동을 시작하면 |
+| `src/app/TopBar.tsx` | 뒤로 가기 동작 통일 | 디자인 최종 검수 때 |
+| `src/components/SearchForm.tsx` | 공백만 있는 검색 막기 | 디자인 최종 검수 때 |
