@@ -8,3 +8,4 @@ United Pilates AI 프로젝트의 설계 문서 및 개발 정책을 관리합�
 |---|---|
 | [design](./design/) | UI/UX 디자인, 화면 설계서 및 화면 플로우 |
 | [policies](./policies/) | 기술 스택, 개발 기준 및 운영 정책 |
+| [rag](./rag/) | [리포머 청킹 A/B 비교 결과](./rag/chunking.md) |
