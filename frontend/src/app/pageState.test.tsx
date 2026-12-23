@@ -128,3 +128,20 @@ it('녹음이 재생 도중에 끊기면 멈춤으로 돌아가고 다시 재생
   await screen.findByRole('button', { name: /^Stop / })
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+it('서버 오류와 연결 끊김을 다르게 안내한다', async () => {
+  const serverText = 'Something went wrong on our side. Please try again later.'
+  const networkText = 'Check your internet connection and try again.'
+  updateMockState({ account: 'up', username: 'student', agreed, failure: 'server' })
+  // 회원 상태를 확인하지 못한 화면과 약관 화면
+  for (const path of ['/practice', '/signup/terms']) {
+    updateMockState({ failure: 'server' })
+    await openPage(path)
+    await screen.findByText(serverText)
+    expect(screen.queryByText(networkText)).toBeNull()
+    updateMockState({ failure: 'network' })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText(networkText)
+    expect(screen.queryByText(serverText)).toBeNull()
+  }
+})

@@ -25,6 +25,14 @@ it('바꾸는 요청에 CSRF 토큰을 넣는다', async () => {
   expect(options?.headers).toMatchObject({ 'X-CSRFToken': 'old' })
 })
 
+it('화면이 스스로 보내는 요청을 구분한다', async () => {
+  fetchMock.mockImplementation(async () => respond(200, {}))
+  await request('GET', '/admin/auth/session', undefined, { background: true })
+  await request('GET', '/admin/members')
+  expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ 'X-Background': '1' })
+  expect(fetchMock.mock.calls[1][1]?.headers).not.toHaveProperty('X-Background')
+})
+
 it('CSRF 오류면 토큰을 새로 받아 한 번만 다시 보낸다', async () => {
   fetchMock
     .mockResolvedValueOnce(respond(403, { code: 'CSRF_FAILED' }))

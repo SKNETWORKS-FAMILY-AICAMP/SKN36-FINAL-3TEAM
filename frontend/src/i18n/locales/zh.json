@@ -212,6 +212,7 @@
     "errorDescription": "请重新加载页面。",
     "connectionTitle": "无法加载账户信息",
     "connectionDescription": "请检查网络连接后重试。",
+    "serverDescription": "服务器出现问题，请稍后重试。",
     "loadErrorTitle": "无法加载此页面"
   },
   "action": {

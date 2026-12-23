@@ -1,0 +1,279 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MOCK_ADMIN_EMAIL, MOCK_OTP, MOCK_PASSWORD, mockFetch } from './mocks/server'
+import { readMockState, resetMockState, updateMockState } from './mocks/state'
+
+// 실제 화면을 열고 눌러서 확인합니다. 응답은 Mock이므로 실제 서버의 권한과 만료는 따로 확인해야 합니다.
+
+const MINUTE = 60 * 1000
+const server = vi.fn(mockFetch)
+
+/** 주소를 직접 열거나 새로고침한 것과 같습니다. */
+async function openPage(path = window.location.pathname) {
+  cleanup()
+  vi.resetModules()
+  window.history.replaceState(null, '', path)
+  const { default: i18n } = await import('../src/i18n')
+  await i18n.changeLanguage('ko')
+  const { setMockFetch } = await import('../src/services/api/client')
+  setMockFetch(server)
+  const { router } = await import('./router')
+  render(<RouterProvider router={router} />)
+}
+
+function type(name: string, value: string) {
+  fireEvent.change(document.querySelector(`input[name="${name}"]`)!, { target: { value } })
+}
+
+function press(element: HTMLElement) {
+  fireEvent.click(element)
+}
+
+async function pressButton(name: string) {
+  press(await screen.findByRole('button', { name }))
+}
+
+async function wait(time: number) {
+  await act(() => vi.advanceTimersByTimeAsync(time))
+}
+
+async function signIn() {
+  await openPage('/login')
+  await screen.findByRole('button', { name: '다음' })
+  type('email', MOCK_ADMIN_EMAIL)
+  type('password', MOCK_PASSWORD)
+  await pressButton('다음')
+  await screen.findByRole('button', { name: '관리자 로그인' })
+  type('code', MOCK_OTP)
+  await pressButton('관리자 로그인')
+  await screen.findByText('45명')
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true')
+  sessionStorage.clear()
+  server.mockReset()
+  server.mockImplementation(mockFetch)
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+it('쓰지 않으면 15분이 되는 때 로그아웃되고 회원 정보가 사라진다', async () => {
+  await signIn()
+  await wait(14.9 * MINUTE)
+  expect(screen.getByText('45명')).toBeTruthy()
+  await wait(0.2 * MINUTE)
+  await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
+  expect(document.body.textContent).not.toContain('example.com')
+})
+
+it('자동 조회와 새로고침으로는 이용 시간이 늘어나지 않고, 직접 누르면 늘어난다', async () => {
+  await signIn()
+  const { lastActiveAt } = readMockState()
+  await wait(10 * MINUTE)
+  await openPage()
+  await screen.findByText('45명')
+  await wait(2 * MINUTE)
+  expect(readMockState().lastActiveAt).toBe(lastActiveAt)
+
+  await pressButton('다음')
+  await screen.findByText('2 / 3')
+  expect(readMockState().lastActiveAt).toBeGreaterThan(lastActiveAt + 11 * MINUTE)
+  await wait(14 * MINUTE)
+  expect(window.location.pathname).toBe('/members')
+})
+
+it('이용하던 중에도 요청마다 자동인지 직접 누른 것인지 구분한다', async () => {
+  /** 마지막 조회를 화면이 스스로 보냈는지 */
+  const isLastAutomatic = (path: string) => server.mock.calls.findLast(([, url]) => url.startsWith(path))?.[3]
+  await signIn()
+  press(screen.getByRole('link', { name: '탈퇴 요청' }))
+  await screen.findByText('6건')
+  expect(isLastAutomatic('/admin/deletions?')).toBe(false)
+  press(screen.getByRole('link', { name: 'member3@example.com' }))
+  await pressButton('삭제 시작')
+  press(screen.getByRole('checkbox'))
+  press(screen.getAllByRole('button', { name: '삭제 시작' }).at(-1)!)
+  await screen.findByText(/삭제하고 있어요/)
+  expect(isLastAutomatic('/admin/deletions/1')).toBe(false)
+  const { lastActiveAt } = readMockState()
+  await wait(3500)
+  expect(isLastAutomatic('/admin/deletions/1')).toBe(true)
+  expect(readMockState().lastActiveAt).toBe(lastActiveAt)
+
+  // 새로고침한 화면에서 아무 곳이나 눌러도 조회는 자동으로 칩니다.
+  updateMockState({ failure: 'server' })
+  void openPage('/members')
+  await waitFor(() => expect(server.mock.calls.at(-1)?.[1]).toBe('/admin/auth/session'))
+  fireEvent.pointerDown(document.body)
+  fireEvent.keyDown(document.body, { key: 'Tab' })
+  updateMockState({ failure: 'none' })
+  await pressButton('다시 시도')
+  await screen.findByText('45명')
+  expect(isLastAutomatic('/admin/members')).toBe(true)
+
+  // 첫 화면으로 뒤로 가기를 한 것은 직접 누른 것입니다.
+  press(screen.getByRole('link', { name: 'member1@example.com' }))
+  await screen.findByText('가입일')
+  act(() => window.history.back())
+  await screen.findByText('45명')
+  expect(isLastAutomatic('/admin/members?')).toBe(false)
+})
+
+it('다른 화면을 새로고침한 뒤 메뉴를 누르면 직접 이용한 것으로 친다', async () => {
+  await signIn()
+  await openPage('/dashboard')
+  press((await screen.findAllByRole('link', { name: '회원' }))[0])
+  await screen.findByText('45명')
+  expect(server.mock.calls.at(-1)?.[3]).toBe(false)
+})
+
+it('불러오지 못해 다시 시도를 누르면 직접 이용한 것으로 친다', async () => {
+  await signIn()
+  server.mockImplementation(async (method, path, ...rest) =>
+    path.startsWith('/admin/members') ? new Response('{}', { status: 500 }) : mockFetch(method, path, ...rest))
+  await openPage('/members')
+  const retry = await screen.findByRole('button', { name: '다시 시도' })
+  expect(server.mock.calls.at(-1)?.[3]).toBe(true)
+  server.mockImplementation(mockFetch)
+  press(retry)
+  await screen.findByText('45명')
+  expect(server.mock.calls.at(-1)?.[3]).toBe(false)
+})
+
+it('계속 이용해도 로그인한 지 4시간이 되는 때 로그아웃된다', async () => {
+  const now = Date.now()
+  resetMockState({ step: 'admin', loggedInAt: now - 239 * MINUTE, lastActiveAt: now })
+  await openPage('/members')
+  await screen.findByText('45명')
+  await wait(0.9 * MINUTE)
+  expect(screen.getByText('45명')).toBeTruthy()
+  await wait(0.2 * MINUTE)
+  await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
+})
+
+it('잠깐 연결이 끊기면 그대로 두고, 끝날 시각이 지났는데 확인하지 못하면 정보를 숨긴다', async () => {
+  await signIn()
+  updateMockState({ failure: 'network' })
+  await wait(5 * MINUTE)
+  expect(screen.getByText('45명')).toBeTruthy()
+  await wait(10.1 * MINUTE)
+  await screen.findByRole('button', { name: '다시 시도' })
+  expect(document.body.textContent).not.toContain('example.com')
+  expect(window.location.pathname).toBe('/members')
+
+  updateMockState({ failure: 'none' })
+  await pressButton('다시 시도')
+  await screen.findByRole('button', { name: '다음' })
+  expect(window.location.pathname).toBe('/login')
+})
+
+it('서버 오류와 연결 끊김을 다르게 안내한다', async () => {
+  await signIn()
+  updateMockState({ failure: 'server' })
+  await openPage('/members')
+  await screen.findByText('서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.')
+  expect(document.body.textContent).not.toContain('인터넷')
+  updateMockState({ failure: 'network' })
+  await pressButton('다시 시도')
+  await screen.findByText('인터넷 연결을 확인하고 다시 시도해 주세요.')
+
+  // 로그인 확인은 되고 목록만 실패한 경우
+  updateMockState({ failure: 'none' })
+  server.mockImplementation(async (method, path, ...rest) =>
+    path.startsWith('/admin/members') ? new Response('{}', { status: 500 }) : mockFetch(method, path, ...rest))
+  await pressButton('다시 시도')
+  await screen.findByRole('heading', { name: '회원 관리' })
+  await screen.findByText('서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.')
+})
+
+it('로그인, OTP, 삭제 시작을 연속으로 눌러도 한 번만 요청한다', async () => {
+  const count = (path: string) => server.mock.calls.filter(([method, url]) => method === 'POST' && url === path).length
+  await openPage('/login')
+  const next = await screen.findByRole('button', { name: '다음' })
+  type('email', MOCK_ADMIN_EMAIL)
+  type('password', MOCK_PASSWORD)
+  press(next)
+  press(next)
+  const confirm = await screen.findByRole('button', { name: '관리자 로그인' })
+  type('code', MOCK_OTP)
+  press(confirm)
+  press(confirm)
+  await screen.findByText('45명')
+  await openPage('/deletions/1')
+  await pressButton('삭제 시작')
+  press(screen.getByRole('checkbox'))
+  const start = screen.getAllByRole('button', { name: '삭제 시작' }).at(-1)!
+  press(start)
+  press(start)
+  await screen.findByText(/삭제하고 있어요/)
+  expect(['/admin/auth/login', '/admin/auth/otp', '/admin/deletions/1/start'].map(count)).toEqual([1, 1, 1])
+})
+
+it('버튼이 막히기 전에 로그인과 OTP를 두 번 제출해도 한 번만 요청한다', async () => {
+  const count = (path: string) => server.mock.calls.filter(([, url]) => url === path).length
+  // 화면이 다시 그려지기 전에 연달아 제출합니다.
+  const submitTwice = () => act(() => {
+    const form = document.querySelector('form')!
+    for (let turn = 0; turn < 2; turn += 1) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  await openPage('/login')
+  await screen.findByRole('button', { name: '다음' })
+  type('email', MOCK_ADMIN_EMAIL)
+  type('password', 'wrong')
+  submitTwice()
+  await screen.findByText('이메일이나 비밀번호가 맞지 않아요.')
+  expect(count('/admin/auth/login')).toBe(1)
+  // 틀린 뒤에는 다시 제출할 수 있습니다.
+  type('password', MOCK_PASSWORD)
+  submitTwice()
+  await screen.findByRole('button', { name: '관리자 로그인' })
+  expect(count('/admin/auth/login')).toBe(2)
+  type('code', MOCK_OTP)
+  submitTwice()
+  await screen.findByText('45명')
+  expect(count('/admin/auth/otp')).toBe(1)
+})
+
+it('진행 상태를 조회하지 못하면 알리고, 다시 조회할 수 있다', async () => {
+  await signIn()
+  await openPage('/deletions/1')
+  await pressButton('삭제 시작')
+  press(screen.getByRole('checkbox'))
+  press(screen.getAllByRole('button', { name: '삭제 시작' }).at(-1)!)
+  await screen.findByText(/삭제하고 있어요/)
+  updateMockState({ failure: 'network' })
+  await wait(3500)
+  await screen.findByText(/지금 상태를 확인하지 못했어요/)
+
+  updateMockState({ failure: 'none' })
+  await pressButton('상태 다시 조회')
+  await waitFor(() => expect(screen.queryByText(/지금 상태를 확인하지 못했어요/)).toBeNull())
+  await wait(9000)
+  expect(screen.getAllByText('내부 삭제 완료').length).toBeGreaterThan(0)
+})
+
+it('실제 서버에 연결하면 개발 환경에서도 삭제를 요청할 수 없다', async () => {
+  resetMockState({ step: 'admin', loggedInAt: Date.now(), lastActiveAt: Date.now() })
+  vi.stubEnv('VITE_USE_MOCK', 'false')
+  // 실제 서버 대신 같은 응답을 돌려줍니다.
+  const network = vi.fn((url: string, init?: RequestInit) => mockFetch(init?.method ?? 'GET', url.replace('/api/v1', ''), undefined))
+  vi.stubGlobal('fetch', network)
+  for (const [path, name] of [['/deletions/1', '삭제 시작'], ['/deletions/2', '삭제 시작']]) {
+    await openPage(path)
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name })
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText('삭제·보관 기준이 승인되기 전에는 처리할 수 없어요.')).toBeTruthy()
+    press(button)
+  }
+  expect(server).not.toHaveBeenCalled()
+  expect(network.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+})

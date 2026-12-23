@@ -13,6 +13,8 @@ const paths = {
   stop: <rect x="6" y="6" width="12" height="12" rx="1.5" />,
   document: <path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  grid: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" />,
   signOut: <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4" />,

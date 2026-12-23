@@ -16,6 +16,9 @@
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
 | `src/mocks/server.ts` | 가짜 약관 문구 정리 | 승인된 문구를 서버가 보내면 |
 | `src/components/motionPicture.ts` | 동작 그림(`src/assets/mat.svg`, `studio.svg`)을 동작 사진으로 교체 | 사용이 허락된 사진을 받으면 |
+| `admin/mocks/server.ts` | 개발용 관리자 계정과 OTP 삭제 | 관리자 API가 만들어지면 |
+| `admin/router.tsx` | 개발용 화면 `/dev` 삭제 | 실제 관리자 로그인으로 모든 화면을 확인할 수 있으면 |
+| `admin/mocks/state.ts` | 예시 회원과 탈퇴 요청 정리 | 관리자 API가 만들어지면 |
 | `src/mocks/state.ts` | 계정별 언어, 동의, 탈퇴 상태의 브라우저 저장 삭제 | 회원 API가 만들어지면 |
 | `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 회원·탈퇴 API가 만들어지면 |
 | `src/app/router.tsx` | 개발용 화면 `/dev`, `/dev/google` 삭제 | 실제 로그인으로 모든 화면을 확인할 수 있으면 |
@@ -26,10 +29,12 @@
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
 | `src/services/api/client.ts` | Mock을 끄고 실제 서버로 로그인·권한 확인 | 회원 API가 만들어지면 |
+| `src/services/api/client.ts` | 녹음 파일(`FormData`)을 그대로 보내기 | 녹음 제출 API가 만들어지면 |
 | `src/services/api/auth.ts` | Google 로그인 주소와 필드 맞추기 | Google 로그인 서버가 만들어지면 |
 | `src/services/api/account.ts` | 언어, 녹음 동의 철회, 탈퇴를 실제 서버와 이메일로 확인 | 설정·탈퇴 API가 만들어지면 |
 | `src/pages/my/MyPage.tsx` | 콘텐츠를 불러오지 못해도 회원 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
 | `src/pages/my/HistoryPage.tsx` | 콘텐츠를 불러오지 못해도 연습 기록 표시 | 콘텐츠·기록 API가 만들어지면 |
+| `admin/adminApi.ts` | 관리자 로그인, OTP, 권한, 탈퇴 처리를 실제 서버로 확인 | 관리자 API가 만들어지면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
@@ -53,6 +58,10 @@
 | `src/pages/settings/SettingsPage.tsx` | 이메일 표시 | 회원 상태 응답에 이메일을 넣기로 정해지면 |
 | `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내 | 처리 방법이 승인되면 |
 | `src/pages/settings/DeleteAccountPage.tsx` | 삭제 항목과 안내 문구 | 삭제·보관 기준이 승인되면 |
+| `vite.admin.config.ts` | 관리자 웹 폴더와 배포 주소 | 팀에서 위치와 주소를 정하면 |
+| `admin/router.tsx` | 현황, 콘텐츠·FAQ, 문의 화면 연결 | 기능 담당과 범위를 정하면 |
+| `admin/mocks/server.ts` | OTP 실패 횟수와 잠금 시간(지금은 5번, 5분) | 서버의 제한 기준이 확정되면 |
+| `admin/pages/DeletionPage.tsx` | 실제 서버에서도 삭제 처리 허용 | 삭제·보관 기준이 승인되면 |
 | `src/pages/my/ActivityGrid.tsx` | 연습한 날의 시작일과 주 경계 | 기준이 확정되면 |
 | `src/pages/my/ResumeCard.tsx` | 이어서 할 동작이 없어졌을 때 처리 | 처리 방법이 확정되면 |
 

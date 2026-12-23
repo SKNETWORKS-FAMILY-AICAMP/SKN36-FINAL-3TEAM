@@ -32,11 +32,11 @@ export default function ConsentForm({ kinds, onAgree }: ConsentFormProps) {
   const documents = useLoad(load)
 
   if (documents.status === 'loading') return <LoadingView />
-  if (documents.status === 'error') return <LoadError onRetry={documents.reload} />
+  if (documents.status === 'error') return <LoadError code={documents.code} onRetry={documents.reload} />
 
   // 문서가 하나라도 없으면 동의를 받을 수 없습니다.
   const required = documents.data.filter(({ kind }) => kinds.includes(kind))
-  if (required.length !== kinds.length) return <LoadError onRetry={documents.reload} />
+  if (required.length !== kinds.length) return <LoadError code="SERVER_ERROR" onRetry={documents.reload} />
   return (
     <DocumentForm
       required={required}

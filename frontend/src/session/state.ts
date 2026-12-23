@@ -5,7 +5,7 @@ export type GuestNotice = 'expired' | 'deletionRequested'
 export type SessionState =
   | { status: 'loading' }
   /** 서버에 물어보지 못함. 로그인이 끊긴 것과 다름 */
-  | { status: 'error' }
+  | { status: 'error'; code: string }
   /** notice: 시작·로그인 화면에 보여 줄 안내. expired는 이용 중에 로그인이 끊긴 경우 */
   | { status: 'guest'; notice: GuestNotice | null }
   | { status: 'member'; info: SessionInfo }

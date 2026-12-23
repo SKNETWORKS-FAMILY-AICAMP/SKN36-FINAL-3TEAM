@@ -212,6 +212,7 @@
     "errorDescription": "화면을 새로고침해 주세요.",
     "connectionTitle": "회원 정보를 불러오지 못했어요",
     "connectionDescription": "인터넷 연결을 확인하고 다시 시도해 주세요.",
+    "serverDescription": "서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.",
     "loadErrorTitle": "화면을 불러오지 못했어요"
   },
   "action": {

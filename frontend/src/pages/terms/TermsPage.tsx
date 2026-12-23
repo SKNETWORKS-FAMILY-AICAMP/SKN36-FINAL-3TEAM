@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useDocumentTitle } from '../../app/useRouteInfo'
-import Button from '../../components/Button'
 import Icon from '../../components/Icon'
-import { LoadingView, MessageView } from '../../components/StatusView'
+import LoadError from '../../components/LoadError'
+import { LoadingView } from '../../components/StatusView'
 import {
   cancelGoogleSignup,
   completeGoogleSignup,
@@ -28,13 +28,17 @@ export default function TermsPage() {
   const navigate = useNavigate()
   const { state, signIn, signOut } = useSession()
   const [signup, setSignup] = useState<'loading' | 'error' | 'pending' | 'none'>('loading')
+  const [errorCode, setErrorCode] = useState('')
   useDocumentTitle()
 
   const checkSignup = useCallback(
     () =>
       getGoogleSignup().then(
         ({ pending }) => setSignup(pending ? 'pending' : 'none'),
-        () => setSignup('error'),
+        (error: unknown) => {
+          setErrorCode(getErrorCode(error))
+          setSignup('error')
+        },
       ),
     [],
   )
@@ -71,20 +75,13 @@ export default function TermsPage() {
     if (signup === 'loading') return <LoadingView />
     if (signup === 'error') {
       return (
-        <MessageView
-          kind="error"
+        <LoadError
+          code={errorCode}
           title={t('status.connectionTitle')}
-          description={t('status.connectionDescription')}
-          action={
-            <Button
-              onClick={() => {
-                setSignup('loading')
-                void checkSignup()
-              }}
-            >
-              {t('action.retry')}
-            </Button>
-          }
+          onRetry={() => {
+            setSignup('loading')
+            void checkSignup()
+          }}
         />
       )
     }

@@ -12,7 +12,7 @@ const info: SessionInfo = {
 describe('getHomePath', () => {
   it('확인 중이거나 확인하지 못했으면 이동하지 않는다', () => {
     expect(getHomePath({ status: 'loading' })).toBeNull()
-    expect(getHomePath({ status: 'error' })).toBeNull()
+    expect(getHomePath({ status: 'error', code: 'NETWORK_ERROR' })).toBeNull()
   })
 
   it('로그인, 탈퇴, 약관 순서로 확인한다', () => {

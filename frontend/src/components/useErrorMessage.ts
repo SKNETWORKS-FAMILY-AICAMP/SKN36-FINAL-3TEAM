@@ -10,3 +10,8 @@ export function useErrorMessage() {
     return t(`error.${known ?? 'SERVER_ERROR'}`)
   }
 }
+
+/** 불러오지 못한 이유. 인터넷이 끊긴 경우만 연결을 확인하라고 안내합니다. */
+export function getLoadErrorKey(code: string) {
+  return code === 'NETWORK_ERROR' ? 'status.connectionDescription' : 'status.serverDescription'
+}

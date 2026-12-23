@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { getErrorCode } from './api/client'
 
-type Result<T> = { source: () => Promise<T>; attempt: number; data?: T; failed: boolean }
+type Result<T> = { source: () => Promise<T>; attempt: number; data?: T; errorCode: string | null }
 
 export type Loaded<T> =
   | { status: 'loading'; reload: () => void }
-  | { status: 'error'; reload: () => void }
+  | { status: 'error'; code: string; reload: () => void }
   | { status: 'ready'; data: T; reload: () => void }
 
 /**
@@ -18,8 +19,8 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
   useEffect(() => {
     let active = true
     load().then(
-      (data) => active && setResult({ source: load, attempt, data, failed: false }),
-      () => active && setResult({ source: load, attempt, failed: true }),
+      (data) => active && setResult({ source: load, attempt, data, errorCode: null }),
+      (error: unknown) => active && setResult({ source: load, attempt, errorCode: getErrorCode(error) }),
     )
     return () => {
       active = false
@@ -29,6 +30,6 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
   const reload = useCallback(() => setAttempt((now) => now + 1), [])
 
   if (result?.source !== load || result.attempt !== attempt) return { status: 'loading', reload }
-  if (result.failed) return { status: 'error', reload }
+  if (result.errorCode !== null) return { status: 'error', code: result.errorCode, reload }
   return { status: 'ready', data: result.data as T, reload }
 }

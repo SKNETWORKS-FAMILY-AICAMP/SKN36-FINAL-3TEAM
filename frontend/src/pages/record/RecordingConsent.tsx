@@ -28,7 +28,7 @@ export default function RecordingConsent() {
   const consent = useLoad(load)
 
   if (consent.status === 'loading') return <LoadingView />
-  if (consent.status === 'error') return <LoadError onRetry={consent.reload} />
+  if (consent.status === 'error') return <LoadError code={consent.code} onRetry={consent.reload} />
   return (
     <ConsentCard
       document={consent.data}
