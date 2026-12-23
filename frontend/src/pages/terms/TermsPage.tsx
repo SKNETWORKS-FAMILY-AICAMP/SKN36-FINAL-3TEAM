@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { useDocumentTitle } from '../../app/useRouteInfo'
 import Button from '../../components/Button'
 import Icon from '../../components/Icon'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import {
+  cancelGoogleSignup,
   completeGoogleSignup,
   getGoogleSignup,
   getSession,
@@ -44,8 +45,10 @@ export default function TermsPage() {
 
   async function handleBack() {
     // 동의 전에는 로그인 화면만 갈 수 있습니다. 로그아웃하면 아래 Navigate가 이동시킵니다.
-    if (signup === 'pending') await navigate('/login')
-    else await signOut()
+    if (signup !== 'pending') return signOut()
+    // 가입을 그만두면 서버에 남은 가입 대기 상태도 지웁니다.
+    await cancelGoogleSignup()
+    await navigate('/login')
   }
 
   async function handleAgree(consents: ConsentAgreement[]) {
@@ -91,7 +94,12 @@ export default function TermsPage() {
     if (!home) return <SessionPending />
     if (state.status !== 'member') return <Navigate to="/login" replace />
     if (home !== '/signup/terms') return <Navigate to={home} replace />
-    return <ConsentForm kinds={state.info.requiredConsents} onAgree={handleAgree} />
+    return (
+      <>
+        <ConsentForm kinds={state.info.requiredConsents} onAgree={handleAgree} />
+        <Link className={styles.leave} to="/settings/delete-account">{t('page.deleteAccount')}</Link>
+      </>
+    )
   }
 
   return (

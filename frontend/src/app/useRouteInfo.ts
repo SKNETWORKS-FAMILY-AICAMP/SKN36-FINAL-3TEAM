@@ -14,6 +14,8 @@ export type RouteInfo = {
   hideMenu?: boolean
   /** 챗봇 버튼을 숨김. 대화 내용은 남아 있음 */
   hideChatbot?: boolean
+  /** 약관에 동의하기 전에도 열 수 있음 */
+  beforeConsent?: boolean
 }
 
 export function useRouteInfo(): RouteInfo | undefined {

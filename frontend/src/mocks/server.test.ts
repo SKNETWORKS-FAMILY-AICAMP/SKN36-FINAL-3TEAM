@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { MOCK_PASSWORD, mockFetch } from './server'
-import { updateMockState } from './state'
+import { MOCK_EMAIL_CODE, MOCK_PASSWORD } from './deletion'
+import { mockFetch } from './server'
+import { readMockState, signInMockMember, updateMockState } from './state'
 
 async function send(method: string, path: string, body?: unknown) {
   const response = await mockFetch(method, path, body)
@@ -52,4 +53,103 @@ it('녹음 주소는 재생할 수 있는 내 기록에만 준다', async () => 
   expect(await getUrl('no-such-attempt')).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } })
   updateMockState({ account: null })
   expect((await getUrl(find(true))).body.code).toBe('AUTH_REQUIRED')
+})
+
+const agreed = { terms: 'v1', privacy: 'v1' }
+
+it('녹음 동의를 철회하면 날짜는 남고 동의는 무효가 된다', async () => {
+  updateMockState({ account: 'up', agreed: { ...agreed, recording_ai: 'v1' } })
+  expect((await send('GET', '/auth/session')).body.recordingConsentValid).toBe(true)
+  const { items } = (await send('POST', '/me/consents/recording_ai/withdraw')).body
+  expect(items[2]).toMatchObject({ kind: 'recording_ai', valid: false, agreedVersion: 'v1' })
+  expect(items[2].withdrawnAt).not.toBeNull()
+  expect((await send('GET', '/auth/session')).body.recordingConsentValid).toBe(false)
+})
+
+it('탈퇴는 본인 확인을 해야 요청할 수 있고, 다시 로그인하면 취소만 할 수 있다', async () => {
+  updateMockState({ account: 'up', agreed })
+  expect(await send('POST', '/me/deletion')).toMatchObject({ status: 403, body: { code: 'REAUTH_REQUIRED' } })
+  expect((await send('POST', '/me/deletion/reauth', { password: 'x' })).body.code).toBe('INVALID_CREDENTIALS')
+  await send('POST', '/me/deletion/reauth', { password: MOCK_PASSWORD })
+  const { requestedAt, scheduledAt } = (await send('POST', '/me/deletion')).body
+  expect(Date.parse(scheduledAt) - Date.parse(requestedAt)).toBe(7 * 24 * 60 * 60 * 1000)
+  expect((await send('GET', '/auth/session')).body.code).toBe('AUTH_REQUIRED')
+
+  const login = await send('POST', '/auth/login', { username: 'student', password: MOCK_PASSWORD })
+  expect(login.body).toMatchObject({ user: null, deletionPending: true })
+  expect((await send('GET', '/me/dashboard')).body.code).toBe('ACCOUNT_DELETION_PENDING')
+  expect((await send('POST', '/me/deletion/cancel')).body).toMatchObject({ deletionPending: false })
+  expect((await send('GET', '/me/deletion')).body).toBeNull()
+})
+
+it('이메일 코드는 Google 회원만 받고 5번 틀리면 새로 받아야 한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  expect((await send('POST', '/me/deletion/email-code')).body.code).toBe('INVALID_STATE')
+  updateMockState({ account: 'google', username: 'google' })
+  expect((await send('POST', '/me/deletion/email-code')).status).toBe(202)
+  expect((await send('POST', '/me/deletion/email-code')).body.code).toBe('RATE_LIMITED')
+  for (let i = 0; i < 5; i += 1) await send('POST', '/me/deletion/reauth', { code: '000000' })
+  const locked = await send('POST', '/me/deletion/reauth', { code: MOCK_EMAIL_CODE })
+  expect(locked.body.code).toBe('RATE_LIMITED')
+})
+
+function signIn(username: string) {
+  return send('POST', '/auth/login', { username, password: MOCK_PASSWORD })
+}
+
+it('다시 로그인해도 동의와 철회 이력이 계정마다 남는다', async () => {
+  await signIn('student')
+  await send('POST', '/consents', { language: 'en', consents: [{ kind: 'recording_ai', version: 'v1', agreed: true }] })
+  await send('POST', '/me/consents/recording_ai/withdraw')
+  const before = (await send('GET', '/me/consents')).body
+  await send('POST', '/auth/logout')
+
+  const other = await signIn('newstudent')
+  expect(other.body.requiredConsents).toEqual(['terms', 'privacy'])
+  await send('POST', '/consents', { language: 'en', consents: agree('v1') })
+  expect((await send('GET', '/me/consents')).body.items[2].agreedAt).toBeNull()
+
+  await signIn('student')
+  expect((await send('GET', '/me/consents')).body.items[2]).toEqual(before.items[2])
+  expect((await signIn('newstudent')).body.requiredConsents).toEqual([])
+})
+
+it('본인 확인은 다른 계정이나 다시 로그인한 뒤에 쓸 수 없다', async () => {
+  for (const next of ['newstudent', 'student']) {
+    await signIn('student')
+    await send('POST', '/me/deletion/reauth', { password: MOCK_PASSWORD })
+    // 로그아웃하지 않고 로그인이 끊긴 경우도 같습니다.
+    updateMockState({ account: null })
+    await signIn(next)
+    expect((await send('POST', '/me/deletion')).body.code).toBe('REAUTH_REQUIRED')
+  }
+})
+
+it('언어는 고른 계정에만 저장한다', async () => {
+  await signIn('student')
+  await send('PATCH', '/me/settings', { language: 'zh' })
+  expect((await signIn('newstudent')).body.user.language).toBe('en')
+  expect((await signIn('student')).body.user.language).toBe('zh')
+  expect((await signIn('korean')).body.user.language).toBe('ko')
+  expect((await signIn('chinese')).body.user.language).toBe('zh')
+})
+
+it('삭제를 시작했으면 탈퇴를 취소하거나 다시 로그인할 수 없다', async () => {
+  await signIn('leaving')
+  expect((await send('GET', '/me/deletion')).body.canCancel).toBe(true)
+  updateMockState({ startedDeletions: ['leaving'] })
+  expect(await send('POST', '/me/deletion/cancel')).toMatchObject({
+    status: 409,
+    body: { code: 'DELETION_ALREADY_STARTED' },
+  })
+  expect((await send('GET', '/me/deletion')).body.canCancel).toBe(false)
+  expect((await signIn('leaving')).status).toBe(401)
+})
+
+it('삭제를 시작한 Google 회원도 다시 로그인하거나 가입할 수 없다', async () => {
+  updateMockState({ startedDeletions: ['google'], googlePending: true })
+  expect(signInMockMember('google', 'google', { agreed })).toBe(false)
+  const signup = await send('POST', '/auth/google/signup', { language: 'en', consents: agree('v1') })
+  expect(signup.body.code).toBe('INVALID_STATE')
+  expect(readMockState().account).toBeNull()
 })

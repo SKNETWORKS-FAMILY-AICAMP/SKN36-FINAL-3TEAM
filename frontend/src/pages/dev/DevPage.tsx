@@ -6,6 +6,7 @@ import LanguageSelect from '../../components/LanguageSelect'
 import Modal from '../../components/Modal'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import TextField from '../../components/TextField'
+import { useMock } from '../../services/api/client'
 import MockSessionPanel from './MockSessionPanel'
 import styles from './DevPage.module.css'
 
@@ -32,6 +33,7 @@ export default function DevPage() {
 
       <section>
         <h2>회원 상태 (Mock)</h2>
+        <p>{useMock ? '지금은 Mock입니다. 로그인, 인증, 탈퇴가 실제로 처리되지 않습니다.' : '지금은 실제 백엔드에 연결합니다. 아래 Mock 설정은 쓰이지 않습니다.'}</p>
         <MockSessionPanel />
       </section>
 

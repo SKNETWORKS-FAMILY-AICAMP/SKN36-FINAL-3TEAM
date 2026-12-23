@@ -29,19 +29,24 @@ export function useRecordingPlayer(onError: (attemptId: string) => void) {
     stop()
     const request = lastRequest.current
     setPlayer({ attemptId, loading: true })
+    // 재생을 시작하지 못했거나 재생하는 도중에 끊겼을 때
+    function fail() {
+      if (request !== lastRequest.current) return
+      stop()
+      onError(attemptId)
+    }
     try {
       const { url } = await getRecordingUrl(attemptId)
       if (request !== lastRequest.current) return
       audioRef.current ??= new Audio()
       const audio = audioRef.current
       audio.onended = stop
+      audio.onerror = fail
       audio.src = url
       await audio.play()
       if (request === lastRequest.current) setPlayer({ attemptId, loading: false })
     } catch {
-      if (request !== lastRequest.current) return
-      stop()
-      onError(attemptId)
+      fail()
     }
   }
 

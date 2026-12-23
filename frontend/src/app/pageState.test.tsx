@@ -1,0 +1,130 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { readMockState, updateMockState } from '../mocks/state'
+import { openPage, setupPageTest, waitForPath } from '../test/page'
+
+// 연속으로 누르거나, 도중에 값이 바뀌거나, 오류가 났을 때 화면 상태를 확인합니다.
+
+setupPageTest()
+
+const agreed = { terms: 'v1', privacy: 'v1' }
+
+async function agreeTo(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Open ${title}` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Agree' }))
+}
+
+function checkedCount() {
+  return screen.getAllByRole<HTMLInputElement>('checkbox').filter(({ checked }) => checked).length
+}
+
+it('Google 로그인 버튼을 연속으로 눌러도 한 번만 시작하고, 돌아오면 다시 누를 수 있다', async () => {
+  await openPage('/login')
+  const go = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Continue with Google' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  await waitFor(() => expect(go).toHaveBeenCalled())
+  expect(go).toHaveBeenCalledTimes(1)
+  expect(button.disabled).toBe(true)
+  fireEvent(window, new Event('pageshow'))
+  expect(button.disabled).toBe(false)
+})
+
+it('Google 가입을 그만두면 가입 대기 상태가 남지 않는다', async () => {
+  updateMockState({ googlePending: true })
+  await openPage('/signup/terms')
+  await screen.findByRole('button', { name: 'Open Terms of use' })
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await waitForPath('/login')
+  expect(readMockState().googlePending).toBe(false)
+  await openPage('/signup/terms')
+  await waitForPath('/login')
+})
+
+it('약관 화면의 언어가 바뀌면 동의를 다시 받고, 늦게 온 이전 언어의 문서는 쓰지 않는다', async () => {
+  updateMockState({ account: 'up' })
+  await openPage('/signup/terms')
+  await agreeTo('Terms of use')
+  expect(checkedCount()).toBe(1)
+
+  // 중국어 문서보다 영어 문서가 늦게 오게 합니다.
+  const auth = await import('../services/api/auth')
+  const { changeLanguage } = await import('../i18n')
+  const load = auth.getCurrentConsents
+  const late: (() => void)[] = []
+  vi.spyOn(auth, 'getCurrentConsents').mockImplementation(async (language, kind) => {
+    const result = await load(language, kind)
+    if (language === 'en') await new Promise<void>((resolve) => late.push(resolve))
+    return result
+  })
+  await act(() => changeLanguage('ko'))
+  await screen.findByRole('button', { name: '이용약관 열기' })
+  expect(checkedCount()).toBe(0)
+  await act(() => changeLanguage('en'))
+  await waitFor(() => expect(late).toHaveLength(1))
+  await act(() => changeLanguage('zh'))
+  const open = await screen.findAllByRole('button', { name: /打开|查看/ })
+  await act(async () => late.forEach((resolve) => resolve()))
+  fireEvent.click(open[0])
+  expect(document.querySelector('dialog')!.textContent).toContain(', zh]')
+})
+
+it('동의하는 사이에 약관이 바뀌면 처음부터 다시 받는다', async () => {
+  updateMockState({ account: 'up' })
+  await openPage('/signup/terms')
+  await agreeTo('Terms of use')
+  await agreeTo('Privacy notice')
+  updateMockState({ consentVersion: 'v2' })
+  fireEvent.click(screen.getByRole('button', { name: 'Agree & continue' }))
+  await screen.findByText(/have been updated/)
+  expect(checkedCount()).toBe(0)
+  expect(readMockState().agreed).toEqual({})
+})
+
+it('주소의 난이도가 바뀌면 고른 난이도도 바뀐다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/practice/record/mat-001?level=advanced')
+  const selected = () => document.querySelector<HTMLInputElement>('input[name="level"]:checked')?.value
+  await waitFor(() => expect(selected()).toBe('advanced'))
+  const { router } = await import('./router')
+  await act(() => router.navigate('/practice/record/mat-001?level=intermediate'))
+  expect(selected()).toBe('intermediate')
+  fireEvent.click(document.querySelector('input[value="beginner"]')!)
+  await waitFor(() => expect(selected()).toBe('beginner'))
+  expect(window.location.search).toBe('?level=beginner')
+  await act(() => router.navigate('/practice/record/mat-001?level=wrong'))
+  expect(selected()).toBe('beginner')
+})
+
+it('녹음이 재생 도중에 끊기면 멈춤으로 돌아가고 다시 재생할 수 있다', async () => {
+  const players: FakeAudio[] = []
+  class FakeAudio {
+    onended: (() => void) | null = null
+    onerror: (() => void) | null = null
+    src = ''
+    play = vi.fn(async () => {})
+    pause = vi.fn()
+    constructor() {
+      players.push(this)
+    }
+  }
+  vi.stubGlobal('Audio', FakeAudio)
+  updateMockState({ account: 'up', agreed })
+  await openPage('/my/history')
+  const playButtons = () => screen.findAllByRole('button', { name: /^Play / })
+  const count = (await playButtons()).length
+
+  fireEvent.click((await playButtons())[0])
+  const stop = await screen.findByRole('button', { name: /^Stop / })
+  await waitFor(() => expect(stop.getAttribute('aria-busy')).toBeNull())
+  act(() => players[0].onerror?.())
+  expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull()
+  expect(await playButtons()).toHaveLength(count)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+  fireEvent.click((await playButtons())[0])
+  await screen.findByRole('button', { name: /^Stop / })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
