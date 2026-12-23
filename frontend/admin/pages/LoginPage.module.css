@@ -1,0 +1,41 @@
+.login {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  max-width: 24.375rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--space-6) 1.25rem;
+}
+
+.login h1,
+.description,
+.note {
+  text-align: center;
+}
+
+.description,
+.note {
+  color: var(--color-text-muted);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 4.75rem;
+  height: 4.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-selected);
+  color: var(--color-button);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.note {
+  font-size: var(--text-sm);
+}

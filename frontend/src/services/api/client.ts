@@ -49,16 +49,31 @@ export async function getCsrfToken(renew = false): Promise<string> {
   return readCsrfToken() ?? ''
 }
 
-async function send(method: Method, path: string, body: unknown, renewCsrf: boolean) {
+type MockFetch = (method: Method, path: string, body: unknown, background: boolean) => Promise<Response>
+let customMock: MockFetch | null = null
+
+/** 관리자 웹처럼 다른 가짜 서버를 쓸 때 부릅니다. */
+export function setMockFetch(mock: MockFetch) {
+  customMock = mock
+}
+
+type RequestOptions = {
+  /** 회원이나 관리자가 누른 것이 아니라 화면이 스스로 보내는 요청. 서버가 이용 시간으로 치지 않습니다. */
+  background?: boolean
+}
+
+async function send(method: Method, path: string, body: unknown, renewCsrf: boolean, background: boolean) {
   if (useMock) {
-    const { mockFetch } = await import('../../mocks/server')
-    return mockFetch(method, path, body)
+    const mock: MockFetch = customMock ?? (await import('../../mocks/server')).mockFetch
+    return mock(method, path, body, background)
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
+  if (background) headers['X-Background'] = '1'
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') headers['X-CSRFToken'] = await getCsrfToken(renewCsrf)
 
+  // TODO(INTEGRATION): 녹음 제출 API가 만들어지면 FormData는 JSON으로 바꾸지 않고 그대로 보냄
   return fetch(`${API_BASE}${path}`, {
     method,
     headers,
@@ -73,14 +88,19 @@ async function toApiError(response: Response) {
   return new ApiError(typeof code === 'string' ? code : 'SERVER_ERROR', response.status, details)
 }
 
-export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  { background = false }: RequestOptions = {},
+): Promise<T> {
   const startedAt = performance.now()
   try {
-    let response = await send(method, path, body, false)
+    let response = await send(method, path, body, false, background)
     let error = response.ok ? null : await toApiError(response)
 
     if (error?.code === 'CSRF_FAILED') {
-      response = await send(method, path, body, true)
+      response = await send(method, path, body, true, background)
       error = response.ok ? null : await toApiError(response)
     }
 

@@ -1,0 +1,217 @@
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 28rem;
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.tabs a {
+  display: grid;
+  place-items: center;
+  min-height: var(--touch-size);
+  border: 1px solid var(--color-button);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a[aria-current='page'] {
+  background: var(--color-button);
+  color: var(--color-surface);
+}
+
+.search {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search input,
+.filter select {
+  min-height: 3rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.search button {
+  flex: none;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.total {
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.cards a {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* 카드 전체를 누를 수 있게 합니다. */
+.cards a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  content: '';
+}
+
+.badge {
+  color: var(--color-button);
+  font-weight: 600;
+}
+
+.badge[data-alert='true'] {
+  color: var(--color-error);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.details {
+  max-width: 40rem;
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.details > div + div {
+  border-top: 1px solid var(--color-border);
+}
+
+.details dt {
+  flex: none;
+  max-width: 50%;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.details dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.items,
+.actions {
+  max-width: 40rem;
+  margin-top: var(--space-5);
+}
+
+.items ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.items small {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+}
+
+.items [data-status='success'] {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.items [data-status='failed'] {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.progress:empty {
+  display: none;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-button);
+  font-weight: 600;
+  cursor: pointer;
+}

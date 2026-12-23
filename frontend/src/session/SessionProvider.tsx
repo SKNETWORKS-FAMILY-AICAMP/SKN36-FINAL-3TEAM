@@ -28,7 +28,7 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
         // 로그인이 필요한 경우는 아래 onApiError에서 처리합니다.
         if (getErrorCode(error) === 'AUTH_REQUIRED' || startedAt < changedAt.current) return
         // 이용 중에 잠깐 연결이 끊겨도 로그아웃하지 않습니다.
-        setState((previous) => (previous.status === 'member' ? previous : { status: 'error' }))
+        setState((previous) => (previous.status === 'member' ? previous : { status: 'error', code: getErrorCode(error) }))
       },
     )
   }, [])

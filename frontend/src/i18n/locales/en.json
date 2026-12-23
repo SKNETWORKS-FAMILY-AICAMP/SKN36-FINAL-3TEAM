@@ -212,6 +212,7 @@
     "errorDescription": "Reload the page to try again.",
     "connectionTitle": "We could not load your account",
     "connectionDescription": "Check your internet connection and try again.",
+    "serverDescription": "Something went wrong on our side. Please try again later.",
     "loadErrorTitle": "Could not load this page"
   },
   "action": {

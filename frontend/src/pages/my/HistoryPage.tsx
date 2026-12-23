@@ -35,7 +35,7 @@ export default function HistoryPage() {
 
   function renderContent() {
     if (history.status === 'loading') return <LoadingView />
-    if (history.status === 'error') return <LoadError onRetry={history.reload} />
+    if (history.status === 'error') return <LoadError code={history.code} onRetry={history.reload} />
     if (history.data.list.total === 0) {
       return (
         <MessageView

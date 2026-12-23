@@ -4,7 +4,7 @@ import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import Notice from '../../components/Notice'
 import { useDateFormat } from '../../components/format'
-import { useErrorMessage } from '../../components/useErrorMessage'
+import { getLoadErrorKey, useErrorMessage } from '../../components/useErrorMessage'
 import { getMyConsents, withdrawRecordingConsent } from '../../services/api/account'
 import { getErrorCode } from '../../services/api/client'
 import { useLoad } from '../../services/useLoad'
@@ -60,7 +60,7 @@ export default function RecordingConsentCard() {
   if (consent.status === 'error') {
     return (
       <div className={`${styles.card} ${styles.consent}`}>
-        <Notice kind="alert">{t('status.connectionDescription')}</Notice>
+        <Notice kind="alert">{t(getLoadErrorKey(consent.code))}</Notice>
         <Button variant="secondary" onClick={consent.reload}>{t('action.retry')}</Button>
       </div>
     )

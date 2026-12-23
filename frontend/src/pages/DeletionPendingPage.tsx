@@ -51,7 +51,7 @@ export default function DeletionPendingPage() {
 
   function renderStatus() {
     if (deletion.status === 'loading') return <LoadingView />
-    if (deletion.status === 'error') return <LoadError onRetry={deletion.reload} />
+    if (deletion.status === 'error') return <LoadError code={deletion.code} onRetry={deletion.reload} />
     // 다른 기기에서 이미 취소한 경우
     if (!deletion.data) return <Button onClick={() => void refresh()}>{t('action.reload')}</Button>
 
