@@ -2,7 +2,7 @@ import type { DeletionStatus, EmailCode } from '../../types/account'
 import type { ConsentStatus, SessionInfo } from '../../types/session'
 import { request } from './client'
 
-// TODO(INTEGRATION): 설정·탈퇴 API가 만들어지면 실제 서버와 이메일로 확인
+// TODO(INTEGRATION): Google 로그인과 이메일 발송을 연결하면 Google 회원의 탈퇴 코드를 실제로 확인
 
 export function saveLanguage(language: string) {
   return request<SessionInfo>('PATCH', '/me/settings', { language })

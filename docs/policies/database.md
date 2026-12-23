@@ -404,6 +404,9 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 같은 문구 버전 두 번 | `kind` + `version` 중복 금지 |
 | 같은 동의 두 번 | `withdrawn_at`이 빈 줄은 `user` + `consent_version` 중복 금지 |
 | 탈퇴 요청 두 번 | `cancelled`가 아닌 요청은 `user` 중복 금지 |
+| 7일이 지나기 전 삭제 시작 | `scheduled_at`은 `requested_at`의 7일 뒤부터, `started_at`은 `scheduled_at`부터 가능 |
+| 탈퇴 상태와 시각이 다름 | `cancelled_at`, `started_at`, `completed_at`은 그 상태일 때만 채움 |
+| 탈퇴 시각의 순서가 뒤바뀜 | `cancelled_at`은 `requested_at`부터, `completed_at`은 `started_at`부터 가능 |
 | 삭제 항목 두 번 | `request` + `item` 중복 금지 |
 | 관리자 이메일 없음 | `is_staff`가 참이면 `email` 필수 |
 | 관리자 이메일 중복 | `is_staff`가 참이면 이메일 중복 금지 (대소문자 구분 없음) |

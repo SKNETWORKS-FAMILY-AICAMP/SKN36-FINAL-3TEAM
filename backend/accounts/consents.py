@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from config.api import ApiError
 
+from .deletion import lock_member
 from .models import ConsentRecord, ConsentVersion, User
 
 Kind = ConsentVersion.Kind
@@ -61,11 +62,6 @@ def get_consent_status(user):
     return items
 
 
-def lock_user(user):
-    """같은 회원의 동의와 철회가 동시에 오면 하나씩 처리한다."""
-    User.objects.select_for_update().get(pk=user.pk)
-
-
 def lock_versions():
     """동의 저장이 끝날 때까지 문구의 등록·수정·삭제를 기다리게 한다.
 
@@ -90,7 +86,7 @@ def save_consents(user, language, agreed_versions):
     if not set(agreed_versions) <= set(Kind.values):
         raise ApiError(400, "VALIDATION_ERROR", details={"consents": "invalid_choice"})
 
-    lock_user(user)
+    lock_member(user)
     lock_versions()
     # 기다린 뒤의 시각 하나로 확인과 저장을 모두 한다.
     # 시각을 여러 번 읽으면 그 사이에 새 버전이 적용돼 어긋날 수 있다.
@@ -114,7 +110,7 @@ def save_consents(user, language, agreed_versions):
 @transaction.atomic
 def withdraw_recording_consent(user):
     """녹음 동의를 철회한다. 이미 철회했으면 아무것도 바뀌지 않는다."""
-    lock_user(user)
+    lock_member(user)
     ConsentRecord.objects.filter(
         user=user,
         consent_version__kind=Kind.RECORDING_AI,

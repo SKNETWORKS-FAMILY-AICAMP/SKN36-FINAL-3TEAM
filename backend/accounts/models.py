@@ -1,7 +1,9 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -187,4 +189,105 @@ class LoginAttempt(models.Model):
             models.Index(fields=["id_key", "-id"], name="login_attempt_id_key"),
             models.Index(fields=["ip_key", "-id"], name="login_attempt_ip_key"),
             models.Index(fields=["created_at"], name="login_attempt_created_at"),
+        ]
+
+
+class DeletionRequest(models.Model):
+    """탈퇴 요청 테이블 (accounts_deletionrequest)
+
+    취소해도 줄은 남고, 다시 요청하면 새 줄을 추가한다.
+    저장은 accounts/deletion.py의 함수로만 한다.
+    """
+
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Received"  # 접수. 이때만 취소할 수 있다.
+        PROCESSING = "processing", "Processing"  # 삭제 처리 중
+        PARTIAL_FAILED = "partial_failed", "Partly failed"  # 일부 실패
+        COMPLETED = "completed", "Completed"  # 내부 삭제 완료
+        CANCELLED = "cancelled", "Cancelled"  # 취소
+
+    WAIT = timedelta(days=7)  # 요청하고 이 시간이 지나야 삭제를 시작할 수 있다.
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="deletion_requests",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.RECEIVED
+    )
+    requested_at = models.DateTimeField()
+    scheduled_at = models.DateTimeField()  # 삭제를 시작할 수 있는 가장 빠른 시각
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    # 처리한 관리자
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        constraints = [
+            # 취소하지 않은 요청은 회원마다 하나만
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=~Q(status="cancelled"),
+                name="deletion_request_open_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=[
+                        "received",
+                        "processing",
+                        "partial_failed",
+                        "completed",
+                        "cancelled",
+                    ]
+                ),
+                name="deletion_request_status_valid",
+            ),
+            # 7일이 지나기 전에는 삭제를 시작할 수 없다.
+            models.CheckConstraint(
+                condition=Q(scheduled_at__gte=F("requested_at") + timedelta(days=7)),
+                name="deletion_request_waits_seven_days",
+            ),
+            models.CheckConstraint(
+                condition=Q(started_at__isnull=True)
+                | Q(started_at__gte=F("scheduled_at")),
+                name="deletion_request_not_started_early",
+            ),
+            # 상태와 시각이 서로 맞아야 한다.
+            models.CheckConstraint(
+                condition=Q(status="cancelled", cancelled_at__isnull=False)
+                | (~Q(status="cancelled") & Q(cancelled_at__isnull=True)),
+                name="deletion_request_cancelled_at_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=["received", "cancelled"], started_at__isnull=True)
+                | (
+                    ~Q(status__in=["received", "cancelled"])
+                    & Q(started_at__isnull=False)
+                ),
+                name="deletion_request_started_at_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="completed", completed_at__isnull=False)
+                | (~Q(status="completed") & Q(completed_at__isnull=True)),
+                name="deletion_request_completed_at_valid",
+            ),
+            # 다음 단계의 시각이 앞 단계보다 빠를 수 없다.
+            models.CheckConstraint(
+                condition=Q(cancelled_at__isnull=True)
+                | Q(cancelled_at__gte=F("requested_at")),
+                name="deletion_request_cancelled_after_request",
+            ),
+            models.CheckConstraint(
+                condition=Q(completed_at__isnull=True)
+                | Q(completed_at__gte=F("started_at")),
+                name="deletion_request_completed_after_start",
+            ),
         ]

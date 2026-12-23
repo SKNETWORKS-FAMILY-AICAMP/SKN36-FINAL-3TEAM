@@ -1,21 +1,26 @@
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from inspect import getsource
 from io import StringIO
 from threading import Barrier, Event, Lock, Thread
 from unittest.mock import patch
 
 from allauth.usersessions.models import UserSession
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import F
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.settings import api_settings
 
+import accounts.urls
+import practice.urls
 from accounts import auth, consents, login_limits
 from accounts.checks import check_trusted_proxy_count
 from accounts.models import ConsentRecord, LoginAttempt
@@ -438,6 +443,20 @@ class LoginAtTheSameTimeTests(TransactionTestCase):
         self.assertEqual(self.make_job(WRONG)(), 401)  # 5번째
         self.assertEqual(self.make_job()(), 429)
 
+    def test_password_change_that_is_being_saved(self):
+        """비밀번호 변경이 저장되는 중이면 기다렸다가 새 비밀번호를 기준으로 판단한다."""
+        with ThreadPoolExecutor(1) as pool:
+            with transaction.atomic():
+                user = User.objects.select_for_update().get(pk=self.user.pk)
+                job = pool.submit(self.run_all, [self.make_job()])
+                time.sleep(0.4)
+                self.assertFalse(job.done())
+                user.set_password("other-pass-1")
+                user.save()
+            self.assertEqual(job.result(10), [401])
+        self.assertFalse(UserSession.objects.exists())
+        self.assertEqual(self.make_job("other-pass-1")(), 200)
+
     def test_two_devices_are_both_listed(self):
         """동시에 로그인해도 두 기기가 모두 세션 목록에 남는다."""
         results = self.run_all([self.make_job(ip=f"203.0.113.{n}") for n in (1, 2, 3)])
@@ -572,6 +591,64 @@ class SessionTests(ApiTestCase):
 
 
 @FAST_HASH
+class ChangedDuringLoginTests(ApiTestCase):
+    """비밀번호를 확인한 뒤 세션을 만들기 전에 회원 정보가 바뀐 경우"""
+
+    def test_login_is_refused(self):
+        users = User.objects.filter(pk=self.user.pk)
+        original = users.values().get()
+        changes = {
+            "비밀번호": {"password": make_password("other-pass-1")},
+            "이용 중지": {"is_active": False},
+            "관리자": {"is_staff": True, "email": "admin@example.com"},
+            "최고 관리자": {"is_superuser": True},
+            "회원 유형": {"member_type": "general"},
+        }
+        for name, fields in changes.items():
+
+            def check(request, fields=fields, **data):
+                user = authenticate(request, **data)
+                users.update(**fields)
+                return user
+
+            with self.subTest(name), patch("accounts.views.authenticate", check):
+                LoginAttempt.objects.all().delete()
+                browser = Browser()
+                self.assertError(browser.login(), 401, "INVALID_CREDENTIALS")
+                self.assertNotIn("sessionid", browser.client.cookies)
+                self.assertFalse(Session.objects.exists())
+                self.assertFalse(UserSession.objects.exists())
+                self.assertIsNone(users.get().last_login)
+                # 실패로 센다.
+                self.assertTrue(LoginAttempt.objects.get(finished=True).counts_for_id)
+            users.update(**original)
+        self.assertEqual(self.browser.login().status_code, 200)
+
+    def test_refused_login_keeps_the_current_session(self):
+        self.browser.login()
+        add_member("UP-TEST-002")
+
+        def check(request, **data):
+            user = authenticate(request, **data)
+            User.objects.filter(pk=user.pk).update(is_active=False)
+            return user
+
+        with patch("accounts.views.authenticate", check):
+            response = self.browser.login(username="UP-TEST-002")
+        self.assertError(response, 401, "INVALID_CREDENTIALS")
+        self.assertEqual(self.browser.get("/auth/session").json()["user"]["id"], str(self.user.pk))
+
+    def test_response_uses_the_latest_language(self):
+        def check(request, **data):
+            user = authenticate(request, **data)
+            User.objects.filter(pk=user.pk).update(language="ko")
+            return user
+
+        with patch("accounts.views.authenticate", check):
+            self.assertEqual(self.browser.login().json()["user"]["language"], "ko")
+
+
+@FAST_HASH
 class AccessTests(ApiTestCase):
     """api.md 2장의 표대로 상태마다 쓸 수 있는 API가 나뉘는지"""
 
@@ -621,6 +698,23 @@ class AccessTests(ApiTestCase):
         details = {"kinds": ["terms"]}
         self.assertError(self.browser.get("/me/consents"), 403, "CONSENT_REQUIRED", details)
         self.assertEqual(self.browser.get("/auth/session").json()["requiredConsents"], ["terms"])
+
+    def test_every_api_that_saves_checks_the_member_again(self):
+        """저장하는 회원 API를 새로 만들 때 auth.lock_request()를 빠뜨리면 실패한다."""
+        no_need = {
+            "LoginView",  # start_session()이 회원을 잠그고 다시 확인한다.
+            "LogoutView",  # 지금 세션만 지운다.
+            "GoogleSignupView",  # 아직 저장하지 않는다.
+            "DeletionEmailCodeView",  # 아직 저장하지 않는다.
+        }
+        missing = set()
+        for pattern in [*accounts.urls.urlpatterns, *practice.urls.urlpatterns]:
+            view = getattr(pattern.callback, "cls", None)
+            for name in ["post", "put", "patch", "delete"]:
+                method = getattr(view, name, None)
+                if method and "auth.lock_request(self)" not in getsource(method):
+                    missing.add(view.__name__)
+        self.assertEqual(missing, no_need)
 
     def test_api_without_a_permission_is_for_members_only(self):
         self.assertEqual(api_settings.DEFAULT_PERMISSION_CLASSES, [auth.Member])

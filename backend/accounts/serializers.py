@@ -7,10 +7,13 @@ from .models import ConsentVersion, User
 Kind = ConsentVersion.Kind
 
 
-class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
+class PasswordSerializer(serializers.Serializer):
     # 비밀번호는 앞뒤 공백도 그대로 확인한다. 너무 긴 값은 확인하는 데 오래 걸려 받지 않는다.
     password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class LoginSerializer(PasswordSerializer):
+    username = serializers.CharField(max_length=150)
 
 
 class SettingsSerializer(serializers.Serializer):
