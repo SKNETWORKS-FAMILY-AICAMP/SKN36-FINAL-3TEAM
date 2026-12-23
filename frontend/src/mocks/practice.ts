@@ -1,7 +1,7 @@
 import type { Motion } from '../types/content'
 import { levels, type AttemptList, type AttemptSummary, type Dashboard } from '../types/practice'
 
-// TODO(TEMP): 예시 동작과 연습 기록. 콘텐츠·기록 API가 만들어지면 필요 없음
+// TODO(TEMP): 예시 동작과 연습 기록. 콘텐츠 API를 연결하고 기본 설정을 실제 서버로 바꾸면 필요 없음
 export const mockMotions: Motion[] = [
   { motionId: 'mat-001', name: 'The Hundred', apparatus: 'mat' },
   { motionId: 'mat-002', name: 'Roll Up', apparatus: 'mat' },

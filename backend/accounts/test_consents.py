@@ -12,7 +12,7 @@ from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from accounts import consents
+from accounts import consents, deletion
 from accounts.models import ConsentRecord, ConsentVersion
 from config.api import ApiError
 
@@ -332,7 +332,7 @@ class ConsentAtTheSameTimeTests(TransactionTestCase):
         """앞 요청을 기다리는 동안 새 버전이 적용되면 예전 버전 동의를 거절한다."""
         start = timezone.now() + timedelta(seconds=1)
         add_version("terms", "v2", effective_at=start)
-        lock = lambda: consents.lock_user(self.user)
+        lock = lambda: deletion.lock_user(self.user)
         self.assertVersionChanged(self.run_together(lock, self.agree, start))
 
     def test_change_text_while_agreeing(self):

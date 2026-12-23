@@ -53,12 +53,12 @@ PostgreSQL은 모든 기능이 하나의 DB 구조를 같이 씁니다. 각자 �
 
 ## 3. 폴더 구조
 
-지금은 공통 설정인 `config/`와 회원 모델이 있는 `accounts/`가 있습니다. 나머지 3개는 🟡 구조안이며 아직 만들지 않았습니다.
+`config/`와 `accounts/`를 뺀 나머지 3개는 🟡 구조안입니다.
 
 ```text
 backend/
-├── config/      # 공통 설정 (초기 환경에 있음)
-├── accounts/    # 회원, 동의 (있음). 탈퇴는 추가 예정
+├── config/      # 공통 설정
+├── accounts/    # 회원, 동의, 탈퇴
 ├── practice/    # 연습 기록, 점수, 잔디
 ├── evaluation/  # STT, 평가, TTS
 └── contents/    # 교재, 검색, 챗봇, FAQ, 문의

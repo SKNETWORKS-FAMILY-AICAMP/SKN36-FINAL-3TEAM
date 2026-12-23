@@ -4,7 +4,7 @@ import { updateMockState, type MockState } from './state'
 
 // api.md 6장(탈퇴)과 같은 주소, 필드, 오류를 돌려줍니다. 이메일은 실제로 보내지 않습니다.
 
-// TODO(TEMP): 개발용 비밀번호와 이메일 코드. 회원·탈퇴 API가 만들어지면 삭제
+// TODO(TEMP): 개발용 비밀번호와 이메일 코드. 기본 설정을 실제 서버로 바꾸면 삭제
 export const MOCK_PASSWORD = 'pilates123'
 export const MOCK_EMAIL_CODE = '123456'
 

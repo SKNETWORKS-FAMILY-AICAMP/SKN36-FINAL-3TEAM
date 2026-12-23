@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from accounts import consents
+from accounts import consents, deletion
 from accounts.local_only import get_test_member, is_test_text, require_test_db
 from accounts.models import ConsentRecord
 from practice.models import Attempt, EvaluationResult
@@ -38,7 +38,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         require_test_db()
         user = get_test_member(USERNAME)
-        consents.lock_user(user)  # 동시에 두 번 실행해도 한 번만 만든다.
+        deletion.lock_user(user)  # 동시에 두 번 실행해도 한 번만 만든다.
         self.check_empty_member()
 
         # 만든 기록은 request_key로 알아본다. 하나라도 있으면 아무것도 하지 않는다.

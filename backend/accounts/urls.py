@@ -15,4 +15,8 @@ urlpatterns = [
     path("me/consents", views.MyConsentsView.as_view()),
     path("me/consents/recording_ai/withdraw", views.WithdrawRecordingView.as_view()),
     path("me/settings", views.SettingsView.as_view()),
+    path("me/deletion", views.DeletionView.as_view()),
+    path("me/deletion/email-code", views.DeletionEmailCodeView.as_view()),
+    path("me/deletion/reauth", views.DeletionReauthView.as_view()),
+    path("me/deletion/cancel", views.DeletionCancelView.as_view()),
 ]

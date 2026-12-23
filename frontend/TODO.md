@@ -21,19 +21,19 @@
 | `admin/mocks/server.ts` | 개발용 관리자 계정과 OTP 삭제 | 관리자 API가 만들어지면 |
 | `admin/router.tsx` | 개발용 화면 `/dev` 삭제 | 실제 관리자 로그인으로 모든 화면을 확인할 수 있으면 |
 | `admin/mocks/state.ts` | 예시 회원과 탈퇴 요청 정리 | 관리자 API가 만들어지면 |
-| `src/mocks/state.ts` | 계정별 언어, 동의, 탈퇴 상태의 브라우저 저장 삭제 | 회원 API가 만들어지면 |
-| `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 회원·탈퇴 API가 만들어지면 |
+| `src/mocks/state.ts` | 계정별 언어, 동의, 탈퇴 상태의 브라우저 저장 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
+| `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
 | `src/app/router.tsx` | 개발용 화면 `/dev`, `/dev/google` 삭제 | 실제 로그인으로 모든 화면을 확인할 수 있으면 |
-| `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 콘텐츠·기록 API가 만들어지면 |
+| `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 콘텐츠 API를 연결하고 개발 기본 설정을 실제 서버로 바꾸면 |
 
 ## TODO(INTEGRATION) 실제 API와 백엔드 연동
 
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
-| `src/services/api/client.ts` | Mock을 끄고 실제 서버로 로그인·권한 확인 | 회원 API가 만들어지면 |
+| `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | Google 로그인과 콘텐츠 API까지 만들어지면 |
 | `src/services/api/client.ts` | 녹음 파일(`FormData`)을 그대로 보내기 | 녹음 제출 API가 만들어지면 |
 | `src/services/api/auth.ts` | Google 로그인 주소와 필드 맞추기 | Google 로그인 서버가 만들어지면 |
-| `src/services/api/account.ts` | 언어, 녹음 동의 철회, 탈퇴를 실제 서버와 이메일로 확인 | 설정·탈퇴 API가 만들어지면 |
+| `src/services/api/account.ts` | Google 회원의 탈퇴 이메일 코드를 실제로 확인 | Google 로그인과 이메일 발송을 연결하면 |
 | `admin/adminApi.ts` | 관리자 로그인, OTP, 권한, 탈퇴 처리를 실제 서버로 확인 | 관리자 API가 만들어지면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |

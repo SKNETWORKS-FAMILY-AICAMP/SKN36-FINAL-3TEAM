@@ -1,7 +1,7 @@
-"""로그인, 동의, 설정 API (docs/policies/api.md 3장)"""
+"""로그인, 동의, 설정, 탈퇴 API (docs/policies/api.md 3장, 6장)"""
 
 from django.contrib.auth import authenticate
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.http import require_POST
 from rest_framework.permissions import AllowAny
@@ -10,12 +10,13 @@ from rest_framework.views import APIView
 
 from config.api import ApiError
 
-from . import auth, consents, login_limits
+from . import auth, consents, deletion, login_limits
 from .models import User
 from .serializers import (
     ConsentSerializer,
     CurrentConsentSerializer,
     LoginSerializer,
+    PasswordSerializer,
     SettingsSerializer,
 )
 
@@ -28,7 +29,15 @@ def read(serializer_class, data):
 
 
 def session_info(user):
-    """회원 상태. 로그인, 세션 확인, 언어 변경이 같은 모양을 보낸다."""
+    """회원 상태. 로그인, 세션 확인, 언어 변경, 탈퇴 취소가 같은 모양을 보낸다."""
+    if deletion.get_open_request(user):
+        # 탈퇴 중에는 탈퇴 중이라는 것만 알리고 회원 정보는 보내지 않는다.
+        return {
+            "user": None,
+            "deletionPending": True,
+            "requiredConsents": [],
+            "recordingConsentValid": False,
+        }
     valid = consents.get_valid_kinds(user)
     is_student = user.member_type == User.MemberType.STUDENT
     return {
@@ -39,7 +48,6 @@ def session_info(user):
             "loginMethod": "up" if is_student else "google",
             "language": user.language,
         },
-        # TODO(LATER): 탈퇴 API를 만들 때 실제 상태로 바꿈
         "deletionPending": False,
         "requiredConsents": consents.get_missing_kinds(user),
         "recordingConsentValid": consents.Kind.RECORDING_AI in valid,
@@ -71,16 +79,14 @@ class LoginView(APIView):
         user = authenticate(request._request, **data)
         # UP 회원만 허용한다. 비밀번호가 맞아도 Google 회원과 관리자는 같은 오류로 거절해
         # 어떤 계정인지 알 수 없게 한다.
-        success = (
-            user is not None
-            and user.member_type == User.MemberType.STUDENT
-            and not auth.is_admin(user)
-        )
-        login_limits.finish_attempt(attempt, success)
-        if not success:
+        member = None
+        if user and user.member_type == User.MemberType.STUDENT and not auth.is_admin(user):
+            # 확인하는 사이에 회원 정보가 바뀌었으면 None
+            member = auth.start_session(request._request, user)
+        login_limits.finish_attempt(attempt, member is not None)
+        if member is None:
             raise ApiError(401, "INVALID_CREDENTIALS")
-        auth.start_session(request._request, user)
-        return Response(session_info(user))
+        return Response(session_info(member))
 
 
 class LogoutView(APIView):
@@ -162,7 +168,8 @@ class ConsentsView(APIView):
 
     def post(self, request):
         data = read(ConsentSerializer, request.data)
-        consents.save_consents(request.user, data["language"], data["consents"])
+        with auth.lock_request(self):
+            consents.save_consents(request.user, data["language"], data["consents"])
         return Response({"items": consents.get_consent_status(request.user)})
 
 
@@ -181,7 +188,8 @@ class WithdrawRecordingView(APIView):
     permission_classes = [auth.Member]
 
     def post(self, request):
-        consents.withdraw_recording_consent(request.user)
+        with auth.lock_request(self):
+            consents.withdraw_recording_consent(request.user)
         return Response({"items": consents.get_consent_status(request.user)})
 
 
@@ -194,7 +202,74 @@ class SettingsView(APIView):
     permission_classes = [auth.BeforeConsent]
 
     def patch(self, request):
+        language = read(SettingsSerializer, request.data)["language"]
+        with auth.lock_request(self):
+            request.user.language = language
+            request.user.save(update_fields=["language"])
+        return Response(session_info(request.user))
+
+
+# ----- 탈퇴 -----
+
+
+class DeletionEmailCodeView(APIView):
+    """POST /me/deletion/email-code: Google 회원에게 이메일 코드 보내기"""
+
+    permission_classes = [auth.BeforeConsent]
+
+    def post(self, request):
+        if request.user.member_type == User.MemberType.STUDENT:
+            raise ApiError(409, "INVALID_STATE")
+        # TODO(LATER): Google 로그인과 이메일 발송을 연결하면 코드를 보냄
+        raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+
+
+class DeletionReauthView(APIView):
+    """POST /me/deletion/reauth: 탈퇴 전 본인 확인"""
+
+    permission_classes = [auth.BeforeConsent]
+
+    def post(self, request):
         user = request.user
-        user.language = read(SettingsSerializer, request.data)["language"]
-        user.save(update_fields=["language"])
-        return Response(session_info(user))
+        if user.member_type != User.MemberType.STUDENT:
+            # TODO(LATER): Google 로그인과 이메일 발송을 연결하면 6자리 코드를 확인
+            raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+        password = read(PasswordSerializer, request.data)["password"]
+        # 로그인과 횟수를 합쳐 센다. 따로 세면 여기서 비밀번호를 더 시도할 수 있다.
+        attempt = login_limits.begin_attempt(request._request, user.username)
+        success = user.check_password(password)
+        login_limits.finish_attempt(attempt, success)
+        if not success:
+            raise ApiError(401, "INVALID_CREDENTIALS")
+        with auth.lock_request(self):  # 확인하는 사이에 비밀번호나 권한이 바뀌었으면 거절
+            expires_at = deletion.save_reauth(request.session, user)
+        return Response({"reauthenticated": True, "expiresAt": expires_at})
+
+
+class DeletionView(APIView):
+    """/me/deletion: 탈퇴 상태(GET)와 탈퇴 요청(POST)"""
+
+    def get_permissions(self):
+        return [auth.LoggedIn() if self.request.method == "GET" else auth.BeforeConsent()]
+
+    def get(self, request):
+        # DRF의 Response는 None을 빈 응답으로 보내므로, 요청이 없을 때도 null을 보내게 한다.
+        return JsonResponse(deletion.describe(request.user), safe=False)
+
+    def post(self, request):
+        with auth.lock_request(self) as session:
+            user = request.user
+            deletion.request_deletion(user, session)
+        auth.end_session(request._request)  # 이 브라우저의 쿠키도 지운다.
+        return Response(deletion.describe(user), status=202)
+
+
+class DeletionCancelView(APIView):
+    """POST /me/deletion/cancel: 탈퇴 취소"""
+
+    permission_classes = [auth.LoggedIn]
+
+    def post(self, request):
+        with auth.lock_request(self):
+            deletion.cancel_deletion(request.user)
+        return Response(session_info(request.user))

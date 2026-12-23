@@ -30,7 +30,7 @@ export type MockState = MemberData & {
   failure: 'none' | 'server' | 'network'
 }
 
-// TODO(TEMP): 계정별 언어, 동의, 탈퇴 상태를 브라우저에 저장. 회원 API가 만들어지면 서버에 저장하고 삭제
+// TODO(TEMP): 계정별 언어, 동의, 탈퇴 상태를 브라우저에 저장. 기본 설정을 실제 서버로 바꾸면 삭제
 const STORAGE_KEY = 'mock-state'
 
 const newMember: MemberData = {
