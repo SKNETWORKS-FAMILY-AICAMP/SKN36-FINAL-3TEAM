@@ -126,6 +126,8 @@ django-allauth 설정:
 
 ### `accounts_consentversion`
 
+두 동의 테이블의 코드는 `backend/accounts/models.py`, 저장·철회 함수는 `backend/accounts/consents.py`에 있습니다.
+
 | 칸 | 내용 |
 |---|---|
 | `kind` | `terms` 이용약관 / `privacy` 개인정보 / `recording_ai` 녹음·외부 AI |
@@ -134,7 +136,7 @@ django-allauth 설정:
 | `change_type` | `wording` 단순 문구 변경 / `material` 업체·목적 등 중요한 변경. 첫 버전은 `material` |
 | `effective_at` | 적용 시작 시각 |
 
-이미 쓴 문구는 고치지 않고 새 버전을 추가합니다.
+이미 쓴 문구는 고치지 않고 새 버전을 추가합니다. 저장한 문구를 고치거나, 빈 문구를 저장하는 것은 DB가 거절합니다.
 
 ### `accounts_consentrecord`
 
@@ -207,6 +209,8 @@ django-allauth 설정:
 | Feedback only: 분석 완료 | 파일을 지우고 `deleted_at` 기록 |
 | Save, Feedback only: 보류, 분석 실패 | `temp`로 두고 처음 보류·실패한 때부터 24시간 뒤 삭제 (✅) |
 | 동의 철회, 탈퇴로 중단 | Save를 골랐어도 `original`로 옮기지 않음. 삭제 시점은 [security.md](security.md) 4장, 7장을 따름 |
+
+AWS 권한을 받기 전에는 녹음을 로컬에 저장하고, 받은 뒤 S3로 연결합니다. (✅) 로컬에는 테스트 녹음만 저장하고 GitHub에 올리지 않습니다.
 
 S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 
@@ -344,6 +348,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 5 | `profile` | 이메일, 이름, Google 연결 정보, 세션, OTP |
 
 - `recording`이 `success`가 되기 전에는 `practice`를 지우지 않고 `pending`으로 둡니다. 파일 위치가 연습 기록에 있기 때문입니다.
+- 연습 기록은 S3 파일 삭제 확인 → `practice_recording` 줄 삭제 → `practice_attempt` 줄 삭제 순서로 지웁니다. 녹음 줄이 남아 있으면 연습 줄을 지울 수 없습니다(`PROTECT`). 전사문과 평가 결과는 연습 줄과 함께 지워집니다(`CASCADE`).
 - 모든 항목이 `success`일 때만 요청을 `completed`로 바꿉니다. (✅)
 
 ### 탈퇴 후 남는 데이터
@@ -392,6 +397,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 관리자 이메일 없음 | `is_staff`가 참이면 `email` 필수 |
 | 관리자 이메일 중복 | `is_staff`가 참이면 이메일 중복 금지 (대소문자 구분 없음) |
 | 회원 줄 삭제 | 연결된 기록이 있으면 거절 (`PROTECT`) |
+| 녹음 줄이 남은 연습 줄 삭제 | 거절 (`PROTECT`) |
 
 ## 9. 만드는 순서
 

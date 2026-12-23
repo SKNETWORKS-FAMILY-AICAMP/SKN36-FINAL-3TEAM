@@ -59,6 +59,26 @@ uv run python backend/manage.py migrate
 
 `InconsistentMigrationHistory` 오류가 나면 회원 모델 없이 `migrate`한 DB입니다. 기존 DB를 지우지 말고, 새 이름으로 빈 DB를 만들어 `.env`의 `POSTGRES_DB`를 바꿉니다.
 
+### 5. 테스트 회원 만들기 (선택)
+
+```powershell
+uv run python backend/manage.py create_test_data
+```
+
+가짜 회원 2명과 테스트용 동의 문구를 만들고, 비밀번호를 처음 만들 때 한 번만 보여 줍니다. 이미 있는 회원과 동의 문구는 바꾸지 않습니다.
+
+아래 세 조건을 모두 만족할 때만 실행됩니다.
+
+- `DJANGO_DEBUG=True`
+- `POSTGRES_HOST`가 내 컴퓨터(`127.0.0.1` 또는 `localhost`)
+- `TEST_DATA_DB`가 `POSTGRES_DB`와 같음. **실제 회원이 없는 테스트 전용 DB일 때만** `backend/.env`에 적습니다.
+
+`이미 있어서 그대로 둠`이 나온 아이디는 실제 회원일 수 있습니다. **비밀번호를 재설정하지 않습니다.** 테스트 회원이 필요하거나 비밀번호를 잊었으면, 새 이름으로 빈 DB를 만들어 `.env`의 `POSTGRES_DB`와 `TEST_DATA_DB`를 바꾸고 `migrate`부터 다시 합니다. 도커를 쓰면 빈 DB는 이렇게 만듭니다.
+
+```powershell
+docker exec pilates-db createdb -U pilates_app pilates_local_test
+```
+
 ## 서버 실행
 
 ```powershell
@@ -70,7 +90,7 @@ dev를 새로 받았을 때는 먼저 `uv sync`와 `migrate`를 실행합니다.
 ## 테스트
 
 ```powershell
-uv run python backend/manage.py test accounts
+uv run python backend/manage.py test backend
 ```
 
 임시 DB(`test_pilates_dev`)를 만들어 쓰고 지웁니다. 개발 DB의 데이터는 바뀌지 않습니다.

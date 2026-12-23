@@ -89,7 +89,7 @@ UP ID/PW 로그인과 관리자 로그인은 직접 만든 API만 사용합니�
 | `CSRF_COOKIE_HTTPONLY` | `False` (기본값) | 화면이 토큰을 읽어 보내야 함 |
 | `CSRF_TRUSTED_ORIGINS` | 회원·관리자 웹 주소만 | 허용할 주소. `*` 금지 |
 
-- 화면은 `csrftoken` 쿠키 값을 `X-CSRFToken` 헤더에 넣어 보냅니다. 로그인 요청도 같습니다.
+- 화면은 `csrftoken` 쿠키 값을 `X-CSRFToken` 헤더에 넣어 보냅니다. 로그인처럼 로그인 전에 보내는 요청도 같습니다. (✅)
 - API에 `csrf_exempt`를 쓰지 않습니다.
 - 조회(GET) 요청으로 데이터를 바꾸지 않습니다.
 - 로그아웃하면 서버의 세션도 지웁니다.

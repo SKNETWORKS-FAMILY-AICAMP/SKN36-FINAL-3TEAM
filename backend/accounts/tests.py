@@ -1,4 +1,8 @@
 import importlib
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
@@ -8,6 +12,20 @@ from django.urls import clear_url_caches
 from config import urls
 
 User = get_user_model()
+
+# 실제 교재가 아니라 테스트용으로 직접 쓴 문장
+SAMPLE_CORPUS = {
+    "manual_title": "Sample Manual",
+    "chunks": [
+        {
+            "motion_name": "Sample Stretch",
+            "section": "Caution",
+            "pdf_page": 7,
+            "printed_page": 7,
+            "text": "This is a sample sentence for tests.",
+        }
+    ],
+}
 
 
 class UserModelTests(TestCase):
@@ -125,21 +143,43 @@ class DevelopmentOnlyUrlTests(SimpleTestCase):
         importlib.reload(urls)
         clear_url_caches()
 
-    def post_chat(self):
-        return Client().post(
-            "/api/chat/", {"question": "Hi"}, content_type="application/json"
-        )
+    def post_chat(self, question="Hi", corpus=None):
+        """실제 교재 파일이 있어도 쓰지 않고, corpus를 임시 파일로 만들어 검색한다."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chunks.json"
+            if corpus is not None:
+                path.write_text(json.dumps(corpus), encoding="utf-8")
+            with patch("contents.reformer_search.CORPUS_PATH", path):
+                return Client().post(
+                    "/api/chat/", {"question": question}, content_type="application/json"
+                )
 
     @override_settings(DEBUG=True)
     def test_open_in_development(self):
         self.reload_urls()
-        self.assertEqual(self.post_chat().status_code, 200)
+        response = self.post_chat("Sample Stretch caution", SAMPLE_CORPUS)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "answer": "Caution\nThis is a sample sentence for tests.",
+                "sources": ["Sample Manual · Sample Stretch · Caution · p. 7"],
+            },
+        )
         self.assertEqual(Client().get("/admin/login/").status_code, 200)
+
+    @override_settings(DEBUG=True)
+    def test_chat_without_search_data(self):
+        self.reload_urls()
+        response = self.post_chat()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(set(response.json()), {"error"})
 
     @override_settings(DEBUG=False)
     def test_chat_is_closed_in_production(self):
         self.reload_urls()
-        self.assertEqual(self.post_chat().status_code, 404)
+        response = self.post_chat("Sample Stretch caution", SAMPLE_CORPUS)
+        self.assertEqual(response.status_code, 404)
 
     @override_settings(DEBUG=False)
     def test_admin_is_closed_in_production(self):

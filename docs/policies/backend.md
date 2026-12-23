@@ -32,7 +32,7 @@ United Pilates AI 회원 웹과 관리자 웹이 함께 쓰는 서버의 개발 
 | 프레임워크 | Django | ✅ |
 | 버전 | Python 3.13, Django 5.2.20 (5.2 LTS, 2028년 4월까지 보안 지원) | ✅ 초기 환경 |
 | 패키지 관리 | uv. `pyproject.toml`과 `uv.lock`은 저장소 루트에 둠 | ✅ 초기 환경 |
-| API 도구 | 지금 테스트 API는 Django 기본 기능으로 만듦. Django REST Framework(DRF)는 도입 후보 | 🟡 |
+| API 도구 | 정식 API는 Django REST Framework(DRF). 공통 설정은 `config/api.py`. 챗봇 테스트 API(`/api/chat/`)는 Django 기본 기능 그대로 유지 | ✅ |
 | PostgreSQL | 회원, 동의, 연습 기록, 평가 결과, FAQ, 문의 | ✅ |
 | Neo4j | 교재, 동작, 큐잉, 검색 | ✅ |
 | S3 | 저장을 선택한 녹음 원본은 보관, 분석용 파일은 잠깐만 저장 (7장) | ✅ 보관, 🟡 임시 저장 |
@@ -58,7 +58,7 @@ PostgreSQL은 모든 기능이 하나의 DB 구조를 같이 씁니다. 각자 �
 ```text
 backend/
 ├── config/      # 공통 설정 (초기 환경에 있음)
-├── accounts/    # 회원 (있음). 동의, 탈퇴는 추가 예정
+├── accounts/    # 회원, 동의 (있음). 탈퇴는 추가 예정
 ├── practice/    # 연습 기록, 점수, 잔디
 ├── evaluation/  # STT, 평가, TTS
 └── contents/    # 교재, 검색, 챗봇, FAQ, 문의
@@ -135,10 +135,10 @@ ID 형식 (🟡)
 | WeChat, WhatsApp, LINE | 나중에 추가 | LATER |
 | 수강생 코드 | 만들지 않음 | LATER |
 | 로그인 유지 | 자동 로그인. 90일 동안 안 쓰거나 로그인한 지 1년이 지나면 만료 | ✅ |
-| 로그인 유지 방식 | Django 세션 쿠키. 화면 코드에서 읽을 수 없게 설정 | 🟡 |
+| 로그인 유지 방식 | Django 기본 인증과 세션 쿠키. 화면 코드에서 읽을 수 없게 설정 | ✅ |
 | Google 연결 도구 | django-allauth | 🟡 |
 | 비밀번호 | Django 기본 방식인 해시로 저장. 원래 비밀번호로 되돌릴 수 없음 | ✅ |
-| CSRF 보호 | 저장·수정·삭제 요청에는 CSRF 토큰을 함께 보냄. 끄지 않음 | 🟡 |
+| CSRF 보호 | 저장·수정·삭제 요청에는 CSRF 토큰을 함께 보냄. 로그인 전 요청도 같음. 끄지 않음 | ✅ |
 | 회원·관리자 로그인 | 서로 따로 유지. 회원으로 로그인해도 관리자 API는 못 씀 | 🟡 |
 | UP·Google 계정 연결 | 이메일이 같아도 별도 계정. 자동으로 합치지 않음 | 🟡 |
 | UP 계정 등록 | 기관이 준 계정 목록을 서버 명령으로 한 번에 등록 | 🟡 |
@@ -401,7 +401,7 @@ United Pilates 승인이 필요한 항목은 [security.md](security.md) 9장에 
 - [ ] Save를 골라도 보류·실패한 녹음은 처음 보류·실패한 때부터 24시간 뒤 삭제된다. 다시 실패해도 늘지 않는다.
 - [ ] 비밀 키와 실제 수강생 정보가 없다.
 - [ ] 응답 형식이 바뀌었다면 api.md를 고치고 담당자에게 알렸다.
-- [ ] `python manage.py test`가 성공한다.
+- [ ] 저장소 루트에서 `uv run python backend/manage.py test backend`가 성공한다.
 
 ## 관련 문서
 
