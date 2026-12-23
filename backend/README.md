@@ -79,6 +79,26 @@ uv run python backend/manage.py create_test_data
 docker exec pilates-db createdb -U pilates_app pilates_local_test
 ```
 
+## 화면과 연결
+
+테스트 회원을 만든 뒤 `frontend/.env.development.local` 파일에 아래 한 줄을 적고 프론트엔드 개발 서버를 다시 켭니다. 이 파일은 GitHub에 올라가지 않습니다.
+
+```text
+VITE_USE_MOCK=false
+```
+
+- `http://localhost:5173/login`에서 테스트 회원으로 로그인합니다. 처음에는 약관 동의 화면이 나옵니다.
+- 실제로 연결된 것은 로그인, 로그아웃, 동의, 언어 변경입니다. 마이페이지와 연습 화면은 API를 만들기 전이라 "준비 중"으로 나옵니다.
+- 5번 틀리면 5분 동안 로그인할 수 없습니다.
+- 가짜 서버로 돌아가려면 그 줄을 지웁니다.
+
+만료된 기록은 저절로 모두 지워지지 않습니다. 운영에서는 아래 명령을 예약해 실행합니다. 로컬에서는 필요 없습니다.
+
+| 명령 | 지우는 것 | 주기 |
+|---|---|---|
+| `uv run python backend/manage.py clear_login_attempts` | 1시간이 지난 로그인 시도 기록 | 1시간마다 |
+| `uv run python backend/manage.py clearsessions` | 만료된 세션 | 하루에 한 번 |
+
 ## 서버 실행
 
 ```powershell

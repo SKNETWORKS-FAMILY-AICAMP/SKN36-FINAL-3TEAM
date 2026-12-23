@@ -122,6 +122,17 @@ django-allauth 설정:
 
 로그인 실패처럼 관리자를 알 수 없으면 `admin`을 비웁니다. 보관 기간은 90일입니다. (🟡)
 
+### `accounts_loginattempt`
+
+로그인 실패 횟수를 세는 데만 씁니다. (🟡) 기준은 [security.md](security.md) 1장에 있습니다.
+
+| 칸 | 내용 |
+|---|---|
+| `id_key`, `ip_key` | 로그인 ID와 접속 IP를 HMAC으로 바꾼 값. 원래 값은 저장하지 않음 |
+| `finished` | 비밀번호 확인이 끝났는지 |
+| `counts_for_id` | ID 횟수에 넣는지. 로그인에 성공하면 그 전의 실패는 뺌 |
+| `created_at` | 시도한 시각. 1시간이 지난 줄은 로그인 요청이 오거나 정리 명령을 실행할 때 지움 |
+
 ## 4. 동의
 
 ### `accounts_consentversion`

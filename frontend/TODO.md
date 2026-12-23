@@ -14,6 +14,7 @@
 | `src/styles/tokens.css` | RingRing 캐릭터 색 교체 | 캐릭터 색이 확정되면 |
 | `src/styles/tokens.css` | 글꼴 교체 | 글꼴이 확정되면 |
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
+| `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제 | 기록·콘텐츠 API를 연결하면 |
 | `src/mocks/server.ts` | 가짜 약관 문구 정리 | 승인된 문구를 서버가 보내면 |
 | `src/components/motionPicture.ts` | 동작 그림(`src/assets/mat.svg`, `studio.svg`)을 동작 사진으로 교체 | 사용이 허락된 사진을 받으면 |
 | `admin/mocks/server.ts` | 개발용 관리자 계정과 OTP 삭제 | 관리자 API가 만들어지면 |

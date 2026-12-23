@@ -145,3 +145,22 @@ it('서버 오류와 연결 끊김을 다르게 안내한다', async () => {
     expect(screen.queryByText(serverText)).toBeNull()
   }
 })
+
+it('아직 없는 API면 오류 대신 준비 중을 보여 주고, 다른 오류는 그대로 안내한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/practice')
+  const { ApiError } = await import('../services/api/client')
+  const { router } = await import('./router')
+  const load = vi.spyOn(await import('../services/api/practice'), 'getDashboard')
+
+  load.mockRejectedValue(new ApiError('NOT_FOUND', 404))
+  await act(() => router.navigate('/my'))
+  await screen.findByText('This page is coming soon')
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  await act(() => router.navigate('/practice'))
+  load.mockRejectedValue(new ApiError('SERVER_ERROR', 500))
+  await act(() => router.navigate('/my'))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('This page is coming soon')).toBeNull()
+})

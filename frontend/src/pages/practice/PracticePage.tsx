@@ -17,7 +17,7 @@ export default function PracticePage() {
 
   function renderMotions() {
     if (motions.status === 'loading') return <LoadingView />
-    if (motions.status === 'error') return <LoadError code={motions.code} onRetry={motions.reload} />
+    if (motions.status === 'error') return <LoadError preparing code={motions.code} onRetry={motions.reload} />
 
     const items = motions.data.filter(({ apparatus }) => apparatus === selected)
     if (items.length === 0) return <MessageView kind="empty" title={t('practice.empty')} />

@@ -36,6 +36,31 @@ def get_missing_kinds(user):
     return [kind.value for kind in REQUIRED_KINDS if kind not in valid]
 
 
+def get_consent_status(user):
+    """종류마다 회원의 마지막 동의와 지금 유효한지. GET /me/consents의 응답이 된다."""
+    now = timezone.now()
+    current = get_current_versions(now)
+    valid = get_valid_kinds(user, now)
+    records = ConsentRecord.objects.filter(user=user).select_related("consent_version")
+    # 오래된 것부터 넣으므로 종류마다 마지막 동의가 남는다.
+    latest = {record.consent_version.kind: record for record in records.order_by("id")}
+
+    items = []
+    for kind in Kind.values:
+        record = latest.get(kind)
+        items.append(
+            {
+                "kind": kind,
+                "valid": kind in valid,
+                "agreedVersion": record.consent_version.version if record else None,
+                "currentVersion": current[kind].version if kind in current else None,
+                "agreedAt": record.agreed_at if record else None,
+                "withdrawnAt": record.withdrawn_at if record else None,
+            }
+        )
+    return items
+
+
 def lock_user(user):
     """같은 회원의 동의와 철회가 동시에 오면 하나씩 처리한다."""
     User.objects.select_for_update().get(pk=user.pk)

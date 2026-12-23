@@ -32,7 +32,7 @@ export default function RecordPage() {
 
   function renderContent() {
     if (motions.status === 'loading') return <LoadingView />
-    if (motions.status === 'error') return <LoadError code={motions.code} onRetry={motions.reload} />
+    if (motions.status === 'error') return <LoadError preparing code={motions.code} onRetry={motions.reload} />
 
     const motion = motions.data.find((item) => item.motionId === motionId)
     if (!motion) {

@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,6 +21,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 로컬 개발 값은 backend/.env에서 읽는다. 이미 설정된 환경변수가 있으면 그 값을 우선한다.
 load_dotenv(BASE_DIR / '.env')
+
+
+def read_count(name):
+    """0 이상의 정수인 환경변수. 없으면 0"""
+    value = os.environ.get(name, '0')
+    if not (value.isascii() and value.isdigit()):
+        raise ImproperlyConfigured(f'{name} must be a whole number, 0 or more.')
+    return int(value)
 
 
 # Quick-start development settings - unsuitable for production
@@ -106,7 +115,21 @@ TEST_DATA_DB = os.environ.get('TEST_DATA_DB', '')
 AUTH_USER_MODEL = 'accounts.User'
 
 
+# 세션과 CSRF 쿠키 (docs/policies/security.md 1장)
+# 만료 시각은 DB의 세션에 저장되고 서버가 확인한다. 요청할 때마다 90일 뒤로 늘어난다.
+# 로그인한 지 1년이 지났는지는 accounts/auth.py에서 확인한다.
+SESSION_COOKIE_AGE = 90 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+# 운영에서는 HTTPS로만 쿠키를 보낸다.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+
 # django-allauth
+# 서버 앞에 있는 프록시(로드밸런서 등) 수. 접속 IP를 확인할 때 쓴다.
+# 실제보다 크면 IP를 속일 수 있고, 작으면 모든 회원이 같은 IP로 보인다.
+# 0 이상의 정수가 아니면 서버를 시작하지 않는다.
+ALLAUTH_TRUSTED_PROXY_COUNT = read_count('TRUSTED_PROXY_COUNT')
 # ACCOUNT_UNIQUE_EMAIL은 마이그레이션할 때의 값에 따라 DB 제약이 달라진다.
 # 사람마다 달라지지 않게 .env로 빼지 않고, 첫 마이그레이션 이후에는 바꾸지 않는다.
 ACCOUNT_UNIQUE_EMAIL = False
@@ -118,10 +141,10 @@ SOCIALACCOUNT_STORE_TOKENS = False
 
 
 # Django REST Framework
-# 기본은 "로그인 필요". 로그인 전에 쓰는 API만 permission_classes로 연다.
+# 기본은 "로그인하고 약관에 동의한 회원". 다른 권한은 permission_classes에 적는다.
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': ['config.api.SessionAuthentication'],
-    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['accounts.auth.MemberAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['accounts.auth.Member'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
     'EXCEPTION_HANDLER': 'config.api.exception_handler',

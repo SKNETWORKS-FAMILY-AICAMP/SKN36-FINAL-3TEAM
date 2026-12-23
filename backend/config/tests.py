@@ -12,6 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.auth import LoggedIn
 from config.api import ApiError
 from config.urls import handler500  # noqa: F401  아래 시험용 주소에서도 같은 500 처리를 쓴다.
 
@@ -27,7 +28,9 @@ class LanguageSerializer(serializers.Serializer):
 
 
 class PrivateView(APIView):
-    """권한을 따로 적지 않은 API"""
+    """로그인한 회원이 쓰는 API"""
+
+    permission_classes = [LoggedIn]
 
     def get(self, request):
         return Response({"id": str(request.user.pk)})
@@ -98,7 +101,7 @@ class ApiTests(TestCase):
 
     # ----- 로그인 확인 -----
 
-    def test_login_is_required_by_default(self):
+    def test_login_is_required(self):
         response = self.client.get("/api/v1/test/private")
         self.assertError(response, 401, "AUTH_REQUIRED")
 

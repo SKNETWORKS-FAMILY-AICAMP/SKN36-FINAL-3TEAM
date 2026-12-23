@@ -127,8 +127,17 @@
 
 - 로그인 전 요청에도 CSRF를 검사합니다. API에서 `authentication_classes`를 비우면 이 검사가 빠지므로 비우지 않습니다.
 - 로그인하지 않은 요청에는 403이 아니라 401을 보냅니다.
-- 기본 권한은 "로그인 필요"입니다. "누구나" 쓰는 API만 `permission_classes`로 엽니다. 탈퇴 중, 약관 동의 확인은 로그인 API와 함께 추가합니다.
+- 기본 권한은 "회원"입니다. 다른 권한이 필요한 API만 `permission_classes`에 적습니다. 아래 표의 이름은 `backend/accounts/auth.py`에 있습니다.
 - 오류는 `ApiError(409, "INVALID_STATE")`처럼 보내면 1장의 형식이 됩니다.
+
+| 권한 | 적을 이름 |
+|---|---|
+| 누구나 | `AllowAny` (DRF) |
+| 로그인 | `LoggedIn` |
+| 동의 전 가능 | `BeforeConsent` |
+| 회원 | 적지 않음 (`Member`) |
+
+탈퇴 중 확인은 탈퇴 API와 함께 추가합니다. 관리자 권한은 관리자 로그인과 함께 추가합니다.
 
 ## 3. 로그인, 동의, 설정
 
@@ -191,7 +200,8 @@
 | `password` | string |
 
 - 응답: 200, 회원 상태
-- 오류: 401 `INVALID_CREDENTIALS` (관리자 계정과 쓸 수 없는 계정도 같음), 429 `RATE_LIMITED`
+- `username`은 150자, `password`는 128자까지 받습니다. (🟡)
+- 오류: 401 `INVALID_CREDENTIALS` (Google 회원, 관리자, 쓸 수 없는 계정도 같음), 429 `RATE_LIMITED`. 429에는 다시 시도할 수 있을 때까지의 초를 `Retry-After` 헤더로 보냅니다. 서버가 접속 IP를 알 수 없으면 503 `TEMPORARILY_UNAVAILABLE`입니다.
 
 ### Google 로그인과 가입
 
@@ -230,7 +240,7 @@
 { "pending": true, "displayName": "Sample", "email": "sample@example.com" }
 ```
 
-가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. ⬜ 가입 대기를 유지할 시간은 협의합니다.
+가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. Google 로그인을 연결하기 전에는 항상 이 응답이고, `POST /auth/google/start`는 `/login?error=google`로 이동합니다. ⬜ 가입 대기를 유지할 시간은 협의합니다.
 
 `/signup/terms` 화면은 아래 순서로 확인합니다. **401만 보고 Google 신규 가입으로 판단하지 않습니다.**
 
@@ -270,6 +280,8 @@
 }
 ```
 
+- 오류: 503 `TEMPORARILY_UNAVAILABLE` (약관이나 개인정보 문구, 또는 `kind`로 고른 문구가 등록되지 않음) (🟡)
+
 ### `POST /consents`
 
 약관 첫 동의, 재동의, 녹음 동의에 모두 씁니다. 여러 동의를 배열로 한 번에 보냅니다. (🟡 팀 확인 필요)
@@ -281,6 +293,7 @@
 
 - 응답: 200, 내 동의 상태. 동의 시각은 서버가 정합니다.
 - 서버는 배열 전체를 먼저 확인하고 한 번에 저장합니다. 하나라도 잘못됐으면 아무것도 저장하지 않습니다. (🟡)
+- `agreed`는 `true`만 받습니다. 같은 `kind`가 두 번 있으면 400입니다. (🟡)
 - 오류: 409 `CONSENT_VERSION_CHANGED`. 예전 버전은 저장하지 않습니다.
 
 ### `GET /me/consents`
@@ -302,7 +315,7 @@
 }
 ```
 
-동의한 적이 없으면 `agreedVersion`, `agreedAt`, `withdrawnAt`이 `null`입니다.
+동의한 적이 없으면 `agreedVersion`, `agreedAt`, `withdrawnAt`이 `null`입니다. 등록된 문구가 없으면 `currentVersion`도 `null`입니다.
 
 ### `POST /me/consents/recording_ai/withdraw`
 

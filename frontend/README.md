@@ -1,6 +1,6 @@
 # United Pilates AI 회원 웹과 관리자 웹
 
-실행 방법은 [저장소 README](../README.md), 개발 기준은 [frontend.md](../docs/policies/frontend.md), 실제 API를 연결하는 방법은 [HANDOVER.md](HANDOVER.md)를 봅니다.
+실행 방법은 [저장소 README](../README.md), 개발 기준은 [frontend.md](../docs/policies/frontend.md), 실제 백엔드에 연결하는 방법은 [backend/README.md](../backend/README.md)를 봅니다.
 
 ## 폴더
 
@@ -31,7 +31,7 @@
 
 - `npm run dev`는 기본으로 가짜 서버(Mock)를 씁니다. 회원 화면을 보려면 `/dev`에서 **로그인됨**을 누르거나 테스트 계정으로 로그인합니다.
 - 챗봇은 Mock이 아니라 실제 백엔드에 요청합니다.
-- 실제 백엔드에 연결하려면 `frontend/.env.development.local` 파일에 `VITE_USE_MOCK=false`를 적고 다시 실행합니다. 회원 API가 만들어진 뒤에 쓸 수 있습니다.
+- 실제 백엔드에 연결하려면 `frontend/.env.development.local` 파일에 `VITE_USE_MOCK=false`를 적고 다시 실행합니다. 로그인, 동의, 언어 변경만 연결되어 있습니다.
 - 실제 백엔드에 연결하면 가짜 Google 화면(`/dev/google`)은 열리지 않습니다.
 - 빌드 결과에는 Mock이 들어가지 않습니다.
 - 새 API는 `services/api`에 함수를 만들고, 같은 응답을 `mocks/server.ts`에 추가합니다.
@@ -39,14 +39,14 @@
 
 ### 실제 API와 Mock 상태
 
-지금 회원 화면과 관리자 화면은 모두 Mock으로 움직입니다. 실제 서버와 연결해 확인한 기능은 "실제 API" 칸을 "확인함"으로 바꿉니다.
+기본은 회원 화면과 관리자 화면 모두 Mock입니다. 실제 서버와 연결해 확인한 기능은 "실제 API" 칸을 "확인함"으로 바꿉니다.
 
 | 기능 | 화면 | 지금 쓰는 응답 | 실제 API |
 |---|---|---|---|
-| 로그인, 로그아웃, 로그인 유지 | 있음 | Mock | 없음 |
+| 로그인, 로그아웃, 로그인 유지 | 있음 | Mock | 확인함 |
 | Google 로그인과 가입 | 있음 | Mock (`/dev/google`) | 없음 |
-| 약관·녹음 동의와 철회 | 있음 | Mock | 없음 |
-| 회원별 언어 저장 | 있음 | Mock | 없음 |
+| 약관·녹음 동의와 철회 | 있음 | Mock | 약관만 확인함 |
+| 회원별 언어 저장 | 있음 | Mock | 확인함 |
 | 탈퇴 본인 확인(비밀번호, 이메일 코드) | 있음 | Mock, 이메일은 보내지 않음 | 없음 |
 | 탈퇴 요청과 취소 | 있음 | Mock, 실제 데이터는 지우지 않음 | 없음 |
 | 마이페이지, 연습 기록, 동작 목록 | 있음 | Mock | 없음 |
