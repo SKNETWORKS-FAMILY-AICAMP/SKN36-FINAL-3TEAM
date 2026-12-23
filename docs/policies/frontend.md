@@ -284,6 +284,14 @@ LATER: WeChat·WhatsApp·LINE 로그인, 수강생 코드, 최근 30일 점수�
 - AI 평가 위치와 AWS 배포 환경은 backend.md를 따릅니다.
 - Django 설정과 DB 마이그레이션·충돌 처리 규칙은 backend.md 및 database.md에서 관리합니다.
 - 프론트엔드에서 필요한 연결 규격은 api.md를 기준으로 하고, 서버·DB 내부 규칙을 이 문서에서 중복 정의하지 않습니다.
+- 나중에 고칠 코드에는 아래 주석을 남깁니다. (✅)
+
+| 주석 | 쓰는 곳 |
+|---|---|
+| `TODO(TEMP)` | 임시로 만든 것 |
+| `TODO(INTEGRATION)` | 실제 API와 연동할 것 |
+| `TODO(PENDING)` | 협의나 승인이 필요한 것 |
+| `TODO(LATER)` | 나중에 만들 것 |
 
 ## 11. PR 전 확인
 
