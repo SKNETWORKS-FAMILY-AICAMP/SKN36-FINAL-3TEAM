@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
     'allauth.usersessions',
+    'rest_framework',
 ]
 
 MIDDLEWARE = [
@@ -97,6 +98,9 @@ DATABASES = {
     }
 }
 
+# 테스트 데이터를 만들어도 되는 DB 이름. 비어 있으면 create_test_data를 실행할 수 없다.
+TEST_DATA_DB = os.environ.get('TEST_DATA_DB', '')
+
 
 # 회원 모델. 첫 마이그레이션 이후에는 바꾸지 않는다.
 AUTH_USER_MODEL = 'accounts.User'
@@ -111,6 +115,17 @@ SOCIALACCOUNT_ONLY = True
 SOCIALACCOUNT_AUTO_SIGNUP = False
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
 SOCIALACCOUNT_STORE_TOKENS = False
+
+
+# Django REST Framework
+# 기본은 "로그인 필요". 로그인 전에 쓰는 API만 permission_classes로 연다.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['config.api.SessionAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
+    'EXCEPTION_HANDLER': 'config.api.exception_handler',
+}
 
 
 # Password validation
