@@ -10,7 +10,6 @@ import { LoadingView, MessageView } from '../../components/StatusView'
 import { useDateFormat } from '../../components/format'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { getErrorCode } from '../../services/api/client'
-import { getMotions } from '../../services/api/content'
 import { getAttempts } from '../../services/api/practice'
 import { useLoad } from '../../services/useLoad'
 import type { Motion } from '../../types/content'
@@ -18,25 +17,23 @@ import type { AttemptList, AttemptSummary } from '../../types/practice'
 import styles from './HistoryPage.module.css'
 import PlayButton from './PlayButton'
 import { useAttemptText } from './attemptText'
+import { useMotions } from './useMotions'
 import { useRecordingPlayer } from './useRecordingPlayer'
 
 const PAGE_SIZE = 20
 
-// TODO(INTEGRATION): 콘텐츠를 불러오지 못해도 회원 기록은 보이도록 오류를 나눠서 처리
-async function loadHistory() {
-  const [list, motions] = await Promise.all([getAttempts(1, PAGE_SIZE), getMotions()])
-  return { list, motions }
-}
+const loadHistory = () => getAttempts(1, PAGE_SIZE)
 
 export default function HistoryPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const history = useLoad(loadHistory)
+  const motions = useMotions()
 
   function renderContent() {
     if (history.status === 'loading') return <LoadingView />
-    if (history.status === 'error') return <LoadError preparing code={history.code} onRetry={history.reload} />
-    if (history.data.list.total === 0) {
+    if (history.status === 'error') return <LoadError code={history.code} onRetry={history.reload} />
+    if (history.data.total === 0) {
       return (
         <MessageView
           kind="empty"
@@ -46,7 +43,7 @@ export default function HistoryPage() {
         />
       )
     }
-    return <AttemptCards first={history.data.list} motions={history.data.motions} />
+    return <AttemptCards first={history.data} motions={motions.items} />
   }
 
   return (
@@ -57,7 +54,7 @@ export default function HistoryPage() {
   )
 }
 
-function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[] }) {
+function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[] | null }) {
   const { t } = useTranslation()
   const toText = useAttemptText(motions)
   const toDate = useDateFormat()

@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import LoadError from '../../components/LoadError'
 import { LoadingView } from '../../components/StatusView'
 import { formatScore, getSydneyHour } from '../../components/format'
-import { getMotions } from '../../services/api/content'
 import { getAttempts, getDashboard } from '../../services/api/practice'
 import { useLoad } from '../../services/useLoad'
 import { useSession } from '../../session/context'
@@ -11,11 +10,11 @@ import ActivityGrid from './ActivityGrid'
 import styles from './MyPage.module.css'
 import RecentAttempts from './RecentAttempts'
 import ResumeCard from './ResumeCard'
+import { useMotions } from './useMotions'
 
-// TODO(INTEGRATION): 콘텐츠를 불러오지 못해도 회원 기록은 보이도록 오류를 나눠서 처리
 async function loadMyPage() {
-  const [dashboard, attempts, motions] = await Promise.all([getDashboard(), getAttempts(1, 3), getMotions()])
-  return { dashboard, attempts: attempts.items, motions, hour: getSydneyHour(new Date()) }
+  const [dashboard, attempts] = await Promise.all([getDashboard(), getAttempts(1, 3)])
+  return { dashboard, attempts: attempts.items, hour: getSydneyHour(new Date()) }
 }
 
 function getGreetingKey(hour: number) {
@@ -27,12 +26,13 @@ export default function MyPage() {
   const { t } = useTranslation()
   const { state } = useSession()
   const page = useLoad(loadMyPage)
+  const motions = useMotions()
   const name = state.status === 'member' ? state.info.user?.displayName : undefined
 
   if (page.status === 'loading') return <LoadingView />
-  if (page.status === 'error') return <LoadError preparing code={page.code} onRetry={page.reload} />
+  if (page.status === 'error') return <LoadError code={page.code} onRetry={page.reload} />
 
-  const { dashboard, attempts, motions, hour } = page.data
+  const { dashboard, attempts, hour } = page.data
   const scores = [
     { key: 'latest', label: t('my.latest'), value: dashboard.latestScore },
     { key: 'average', label: t('my.average'), value: dashboard.recentFiveAverage },
@@ -78,7 +78,7 @@ export default function MyPage() {
             <h2>{t('my.history')}</h2>
             {attempts.length > 0 && <Link to="/my/history">{t('my.seeAll')} ›</Link>}
           </div>
-          <RecentAttempts attempts={attempts} motions={motions} />
+          <RecentAttempts attempts={attempts} motions={motions.items} />
         </section>
       </div>
     </>

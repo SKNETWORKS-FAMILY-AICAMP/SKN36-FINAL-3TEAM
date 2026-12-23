@@ -142,6 +142,7 @@
     "greetingDescription": "准备好练习英语口令了吗？",
     "resume": "继续练习",
     "resumeAction": "继续",
+    "resumeUnavailable": "无法加载动作信息，请稍后再试。",
     "first": "开始第一次练习",
     "firstDescription": "选择动作并录制您的英语口令。",
     "firstAction": "选择动作",

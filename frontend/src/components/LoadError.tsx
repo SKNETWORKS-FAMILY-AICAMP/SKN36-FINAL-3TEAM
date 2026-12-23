@@ -15,7 +15,7 @@ type LoadErrorProps = {
 /** 화면에 필요한 값을 불러오지 못했을 때 */
 export default function LoadError({ code, title, onRetry, preparing = false }: LoadErrorProps) {
   const { t } = useTranslation()
-  // TODO(TEMP): 기록·콘텐츠 API가 없는 동안의 안내. API를 연결한 화면부터 preparing을 빼고, 모두 빼면 삭제
+  // TODO(TEMP): 콘텐츠 API가 없는 동안의 안내. API를 연결한 화면부터 preparing을 빼고, 모두 빼면 삭제
   if (preparing && code === 'NOT_FOUND') {
     return (
       <MessageView

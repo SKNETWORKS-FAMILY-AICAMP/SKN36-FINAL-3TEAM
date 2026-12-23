@@ -142,6 +142,7 @@
     "greetingDescription": "Ready to practise your English cueing?",
     "resume": "Continue practice",
     "resumeAction": "Continue",
+    "resumeUnavailable": "We couldn't load this movement. Please try again later.",
     "first": "Start your first practice",
     "firstDescription": "Choose a movement and record your English cueing.",
     "firstAction": "Choose a movement",
