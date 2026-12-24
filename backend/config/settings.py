@@ -23,9 +23,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
-def read_count(name):
-    """0 이상의 정수인 환경변수. 없으면 0"""
-    value = os.environ.get(name, '0')
+def read_count(name, default='0'):
+    """0 이상의 정수인 환경변수. 없으면 default"""
+    value = os.environ.get(name, default)
     if not (value.isascii() and value.isdigit()):
         raise ImproperlyConfigured(f'{name} must be a whole number, 0 or more.')
     return int(value)
@@ -46,7 +46,21 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # 값이 없으면 꺼진다. 로컬에서는 .env에 DJANGO_DEBUG=True를 적는다.
 DEBUG = os.environ.get('DJANGO_DEBUG', '').lower() == 'true'
 
-ALLOWED_HOSTS = []
+# 이 서버로 들어올 수 있는 주소. 비우면 개발에서는 내 컴퓨터만 되고, 운영에서는 모든 요청을 거절한다.
+ALLOWED_HOSTS = read_list('ALLOWED_HOSTS')
+if any('*' in host or host.startswith('.') for host in ALLOWED_HOSTS):
+    raise ImproperlyConfigured('ALLOWED_HOSTS must list exact addresses. "*" and ".example.com" are not allowed.')
+
+
+# HTTPS (docs/policies/security.md 8장)
+# 운영에서는 항상 HTTPS로 옮긴다. 개발 서버는 http라서 켜지 않는다.
+SECURE_SSL_REDIRECT = not DEBUG
+# 앞단 서버(로드밸런서 등)가 HTTPS를 풀고 http로 넘기면, 원래 HTTPS였는지를 이 헤더로 안다.
+# 앞단 서버가 헤더를 항상 새로 덮어쓸 때만 켠다. 아니면 누구나 HTTPS인 척할 수 있다.
+if os.environ.get('TRUST_PROTO_HEADER', '').lower() == 'true':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# 브라우저가 이 시간(초) 동안 HTTPS로만 접속한다. 되돌리기 어려워 짧게 시작한다.
+SECURE_HSTS_SECONDS = 0 if DEBUG else read_count('HSTS_SECONDS', '3600')
 
 
 # Application definition
@@ -70,6 +84,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'config.views.health_check',  # 주소와 HTTPS를 확인하기 전에 답해야 해서 맨 앞에 둔다.
     'django.middleware.security.SecurityMiddleware',
     'config.sessions.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -104,6 +119,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# DB 인증서를 확인할 파일. 개발은 비워 둔다.
+# 운영은 항상 verify-full이다. 암호화하고, 접속한 곳이 진짜 우리 DB인지도 확인한다. 파일이 없으면 DB에 연결하지 않는다.
+POSTGRES_SSLROOTCERT = os.environ.get('POSTGRES_SSLROOTCERT', '')
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -112,8 +131,11 @@ DATABASES = {
         'PASSWORD': os.environ['POSTGRES_PASSWORD'],
         'HOST': os.environ['POSTGRES_HOST'],
         'PORT': os.environ['POSTGRES_PORT'],
+        'OPTIONS': {},
     }
 }
+if POSTGRES_SSLROOTCERT or not DEBUG:
+    DATABASES['default']['OPTIONS'] = {'sslmode': 'verify-full', 'sslrootcert': POSTGRES_SSLROOTCERT}
 
 # 테스트 데이터를 만들어도 되는 DB 이름. 비어 있으면 create_test_data를 실행할 수 없다.
 TEST_DATA_DB = os.environ.get('TEST_DATA_DB', '')

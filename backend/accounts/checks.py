@@ -1,10 +1,18 @@
+import os
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
+from django.core.checks.security.base import check_secret_key
+from django.core.exceptions import ValidationError
+from django.core.validators import DomainNameValidator
 
 from . import google, mailer
 from .admin_otp import KeyUnavailable, get_cipher
+
+POSTGRES_VALUES = ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT"]
+CALLBACK_PATH = "/api/v1/auth/google/callback"
 
 
 @register(Tags.security, deploy=True)
@@ -62,9 +70,12 @@ def check_google(app_configs, **kwargs):
     names = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_CALLBACK_URL"]
     if not any(getattr(settings, name) for name in names):
         return []
-    url = urlsplit(settings.GOOGLE_CALLBACK_URL)
+    try:
+        url = urlsplit(settings.GOOGLE_CALLBACK_URL)
+    except ValueError:  # "https://[" 같은 값. 다른 명령까지 멈추지 않게 경고로 알린다.
+        url = urlsplit("")
     is_safe = url.scheme == "https" or (settings.DEBUG and url.scheme == "http")
-    if google.is_ready() and is_safe and url.path == "/api/v1/auth/google/callback":
+    if google.is_ready() and is_safe and url.path == CALLBACK_PATH:
         return []
     return [
         Warning(
@@ -87,3 +98,74 @@ def check_email(app_configs, **kwargs):
             id="accounts.W004",
         )
     ]
+
+
+def is_strong_key():
+    """Django 기본 검사(50자 이상, 다른 글자 5개 이상)에 더해, 같은 묶음의 반복이나 순서대로 이어진 글자를 찾는다.
+
+    이어진 세 글자의 간격을 모아 종류를 센다. 무작위로 만든 50자는 30가지를 넘고, "abcde" 반복은 3가지뿐이다.
+    """
+    key = settings.SECRET_KEY
+    steps = [ord(after) - ord(before) for before, after in zip(key, key[1:], strict=False)]
+    return not check_secret_key(None) and len(set(zip(steps, steps[1:], strict=False))) >= 30
+
+
+def is_real_callback():
+    """ALLOWED_HOSTS에 적은 실제 도메인으로 만든 주소와 한 글자도 다르지 않아야 한다.
+
+    그래서 계정 정보(user@), 포트, ?, #, 공백, 끝의 / 같은 것이 붙으면 모두 틀린 값이다.
+    localhost와 IP는 ALLOWED_HOSTS에 있어도 받지 않는다.
+    """
+    for host in settings.ALLOWED_HOSTS:
+        if settings.GOOGLE_CALLBACK_URL == f"https://{host}{CALLBACK_PATH}":
+            try:
+                DomainNameValidator(accept_idna=False)(host)
+            except ValidationError:
+                return False
+            return True
+    return False
+
+
+@register(Tags.security, deploy=True)
+def check_required_values(app_configs, **kwargs):
+    """운영에 꼭 필요한 값이 빠졌거나 틀렸으면 배포를 멈춘다. 이름만 보여 주고 값은 보여 주지 않는다.
+
+    manage.py check --deploy를 실행할 때만 확인한다. 서버를 켤 때는 확인하지 않는다.
+    """
+    # TODO(INTEGRATION): S3를 연결하면 녹음 저장에 필요한 값도 추가
+    values = {
+        "DJANGO_DEBUG=False": not settings.DEBUG,
+        "DJANGO_SECRET_KEY(무작위로 만든 50자 이상)": is_strong_key(),
+        "ALLOWED_HOSTS": settings.ALLOWED_HOSTS,
+        # 프록시가 정말 없으면 0이라고 적는다. 적지 않은 것과 구분한다.
+        **{name: os.environ.get(name) for name in ["TRUSTED_PROXY_COUNT", *POSTGRES_VALUES]},
+        "POSTGRES_SSLROOTCERT(있는 파일)": Path(settings.POSTGRES_SSLROOTCERT).is_file(),
+        "GOOGLE_CLIENT_ID": settings.GOOGLE_CLIENT_ID,
+        "GOOGLE_CLIENT_SECRET": settings.GOOGLE_CLIENT_SECRET,
+        "GOOGLE_CALLBACK_URL(ALLOWED_HOSTS의 https 주소)": is_real_callback(),
+        # 형식이 틀리면 위의 검사가 경고한다. 경고만으로는 배포가 멈추지 않는다.
+        "OTP_ENCRYPTION_KEYS": settings.OTP_ENCRYPTION_KEYS and not check_otp_keys(None),
+        "EMAIL_SENDER=smtp": settings.EMAIL_SENDER == "smtp",
+        "EMAIL_HOST": settings.EMAIL_HOST,
+        "EMAIL_HOST_USER": settings.EMAIL_HOST_USER,
+        "EMAIL_HOST_PASSWORD": settings.EMAIL_HOST_PASSWORD,
+        "EMAIL_FROM": settings.DEFAULT_FROM_EMAIL,
+    }
+    errors = []
+    if missing := [name for name, value in values.items() if not value]:
+        errors.append(
+            Error(
+                f"운영에 필요한 환경변수가 없거나 틀렸습니다: {', '.join(missing)}",
+                hint="backend/README.md의 '운영 설정'을 보고 서버의 환경변수에 적으세요.",
+                id="accounts.E002",
+            )
+        )
+    if settings.ALLAUTH_TRUSTED_PROXY_COUNT > 0 and not settings.SECURE_PROXY_SSL_HEADER:
+        errors.append(
+            Error(
+                "프록시가 있는데 TRUST_PROTO_HEADER가 True가 아닙니다. HTTPS로 끝없이 옮겨져 접속할 수 없습니다.",
+                hint="앞단 서버가 X-Forwarded-Proto를 항상 새로 덮어쓰는지 확인한 뒤 True로 적으세요.",
+                id="accounts.E003",
+            )
+        )
+    return errors

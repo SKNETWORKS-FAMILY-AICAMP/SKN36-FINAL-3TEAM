@@ -597,10 +597,14 @@ dependencies = [
     { name = "django-allauth", extra = ["socialaccount"] },
     { name = "django-otp" },
     { name = "djangorestframework" },
-    { name = "pdfplumber" },
     { name = "psycopg", extra = ["binary"] },
     { name = "python-dotenv" },
     { name = "segno" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pdfplumber" },
 ]
 
 [package.metadata]
@@ -610,11 +614,13 @@ requires-dist = [
     { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.23.2,<66" },
     { name = "django-otp", specifier = ">=1.8.1,<2" },
     { name = "djangorestframework", specifier = ">=3.18,<4" },
-    { name = "pdfplumber", specifier = "==0.11.9" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
     { name = "python-dotenv", specifier = ">=1.2,<2" },
     { name = "segno", specifier = ">=1.6.6,<2" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pdfplumber", specifier = "==0.11.9" }]
 
 [[package]]
 name = "sqlparse"

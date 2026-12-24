@@ -1,0 +1,75 @@
+# 운영과 같은 방법(--no-dev)으로 설치했을 때 서버가 켜지고, 배포 전 검사가 제대로 동작하는지 확인한다.
+# 실제 서버, DB, AWS에는 연결하지 않는다. 아래 값은 모두 여기서만 쓰는 가짜 값이다. GitHub Secrets도 쓰지 않는다.
+name: Production install
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    env:
+      UV_PYTHON: "3.13"
+      UV_NO_DEV: "1"
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_DEBUG: "False"
+      ALLOWED_HOSTS: app.example.com
+      TRUSTED_PROXY_COUNT: "2"
+      TRUST_PROTO_HEADER: "True"
+      POSTGRES_DB: none
+      POSTGRES_USER: none
+      POSTGRES_PASSWORD: ci-only
+      POSTGRES_HOST: db.example.com
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+      GOOGLE_CLIENT_ID: ci-only
+      GOOGLE_CLIENT_SECRET: ci-only
+      GOOGLE_CALLBACK_URL: https://app.example.com/api/v1/auth/google/callback
+      EMAIL_SENDER: smtp
+      EMAIL_HOST: smtp.example.com
+      EMAIL_HOST_USER: ci-only
+      EMAIL_HOST_PASSWORD: ci-only
+      EMAIL_FROM: no-reply@example.com
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          enable-cache: true
+      - name: Install without dev packages
+        run: uv sync --locked
+      - name: PDF packages are not installed
+        run: |
+          uv run --locked python -c "
+          from importlib.util import find_spec
+          found = [name for name in ['pdfplumber', 'pdfminer', 'pypdfium2', 'PIL'] if find_spec(name)]
+          assert not found, found
+          "
+      - name: Server starts
+        working-directory: backend
+        run: DJANGO_SECRET_KEY=$(openssl rand -hex 40) uv run --locked python -c "import config.wsgi"
+      - name: Deploy check passes
+        run: |
+          export DJANGO_SECRET_KEY=$(openssl rand -hex 40)
+          export OTP_ENCRYPTION_KEYS=$(uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          uv run --locked python backend/manage.py check --deploy
+      - name: Deploy check fails without a required value
+        run: |
+          export DJANGO_SECRET_KEY=$(openssl rand -hex 40)
+          export OTP_ENCRYPTION_KEYS=$(uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          if ALLOWED_HOSTS= uv run --locked python backend/manage.py check --deploy > result.txt 2>&1; then exit 1; fi
+          grep accounts.E002 result.txt
