@@ -34,9 +34,9 @@ export default function DeletionsPage() {
           {items.map((deletion) => (
             <li key={deletion.requestId}>
               <Link to={`/deletions/${encodeURIComponent(deletion.requestId)}`}>{getMemberName(deletion)}</Link>
-              <p className={styles.badge} data-alert={deletion.canStart || deletion.status === 'partial_failed'}>
+              <p className={styles.badge} data-alert={deletion.isDue || deletion.status === 'partial_failed'}>
                 {deletionStatusText[deletion.status]}
-                {deletion.canStart && ' · 처리할 요청'}
+                {deletion.isDue && ' · 처리할 요청'}
               </p>
               <p>요청 {formatDateTime(deletion.requestedAt)}</p>
             </li>

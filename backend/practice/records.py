@@ -1,13 +1,15 @@
 """연습 기록 조회와 점수·잔디 계산 (docs/policies/database.md 6장)
 
-모든 함수는 로그인한 회원을 받아 그 회원의 기록만 조회한다.
+회원에게 보내는 함수는 로그인한 회원을 받아 그 회원의 기록만 조회한다.
+여러 회원을 받는 함수는 관리자의 회원 조회에도 쓴다. (accounts/admin_members.py)
 """
 
+from collections import defaultdict
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Max
-from django.db.models.functions import TruncDate
+from django.db.models import Count, Max, Window
+from django.db.models.functions import RowNumber, TruncDate
 from django.utils import timezone
 
 from .models import Attempt, Recording
@@ -38,19 +40,44 @@ def get_dashboard(user):
 
 
 def get_scores(user):
-    """점수는 완료된 기록만 쓴다."""
-    completed = recent_attempts(user).filter(
-        status=Attempt.Status.COMPLETED, result__isnull=False
+    return get_scores_by_member([user])[user.pk]
+
+
+def get_scores_by_member(users):
+    """{회원 번호: 점수}. 점수는 완료된 기록만 쓴다. 회원이 몇 명이든 조회는 2번이다."""
+    completed = Attempt.objects.filter(
+        user__in=users, status=Attempt.Status.COMPLETED, result__isnull=False
     )
-    recent = list(completed.values_list("result__overall_score", flat=True)[:5])
+    best = dict(
+        completed.values_list("user").annotate(Max("result__overall_score"))
+    )
+    newest_first = Window(
+        RowNumber(), partition_by="user", order_by=["-created_at", "-id"]
+    )
+    recent = defaultdict(list)
+    rows = completed.annotate(place=newest_first).filter(place__lte=5).order_by("user", "place")
+    for user_id, score in rows.values_list("user", "result__overall_score"):
+        recent[user_id].append(score)
+    return {user.pk: describe_scores(best.get(user.pk), recent[user.pk]) for user in users}
+
+
+def describe_scores(best, recent):
+    """recent는 가장 최근 기록부터 5개까지의 점수"""
     count = len(recent)
     return {
-        "highestScore": completed.aggregate(best=Max("result__overall_score"))["best"],
+        "highestScore": best,
         "latestScore": recent[0] if recent else None,
         # 0.5는 올린다. 파이썬의 round()는 82.5를 82로 만들어 쓰지 않는다.
         "recentFiveAverage": (2 * sum(recent) + count) // (2 * count) if recent else None,
         "recentFiveCount": count,
     }
+
+
+def count_attempts(users):
+    """{회원 번호: 제출 횟수}. 상태와 상관없이 세고, 제출한 적이 없으면 빠진다."""
+    return dict(
+        Attempt.objects.filter(user__in=users).values_list("user").annotate(Count("id"))
+    )
 
 
 def get_activity(user):

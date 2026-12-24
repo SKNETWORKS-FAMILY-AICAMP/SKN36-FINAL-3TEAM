@@ -3,16 +3,12 @@
 권한을 적지 않았으므로 로그인하고 약관에 동의한 회원만 쓸 수 있다.
 """
 
-from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.api import PageSerializer
+
 from . import records
-
-
-class PageSerializer(serializers.Serializer):
-    page = serializers.IntegerField(default=1, min_value=1, max_value=1_000_000)
-    pageSize = serializers.IntegerField(default=20, min_value=1, max_value=100)
 
 
 class DashboardView(APIView):

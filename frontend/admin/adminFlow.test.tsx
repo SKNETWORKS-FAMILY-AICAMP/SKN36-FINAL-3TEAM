@@ -125,7 +125,7 @@ it('이용하던 중에도 요청마다 자동인지 직접 누른 것인지 구
   await screen.findByText('가입일')
   act(() => window.history.back())
   await screen.findByText('45명')
-  expect(isLastAutomatic('/admin/members?')).toBe(false)
+  expect(isLastAutomatic('/admin/members/search')).toBe(false)
 })
 
 it('다른 화면을 새로고침한 뒤 메뉴를 누르면 직접 이용한 것으로 친다', async () => {
@@ -276,4 +276,58 @@ it('실제 서버에 연결하면 개발 환경에서도 삭제를 요청할 수
   }
   expect(server).not.toHaveBeenCalled()
   expect(network.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+})
+
+it('검색어를 주소에 남기지 않고, 다른 관리자로 바뀌면 이전 검색어를 쓰지 않는다', async () => {
+  await signIn()
+  type('keyword', 'member45@')
+  await pressButton('검색')
+  await screen.findByText('1명')
+  expect(server.mock.calls.at(-1)?.slice(0, 3)).toEqual([
+    'POST', '/admin/members/search', { keyword: 'member45@', memberType: null, page: 1, pageSize: 20 },
+  ])
+  expect(server.mock.calls.map(([, url]) => url).join() + window.location.href).not.toContain('member45')
+
+  // 같은 화면을 다른 관리자가 다시 연 것과 같습니다.
+  server.mockImplementation(async (method, path, ...rest) =>
+    path === '/admin/auth/session'
+      ? Response.json({ admin: { id: '2', displayName: 'Other' }, expiresAt: new Date(Date.now() + 60 * MINUTE).toISOString() })
+      : mockFetch(method, path, ...rest))
+  const saved: unknown = window.history.state
+  cleanup()
+  vi.resetModules()
+  window.history.replaceState(saved, '', '/members')
+  const { setMockFetch } = await import('../src/services/api/client')
+  setMockFetch(server)
+  const { router } = await import('./router')
+  render(<RouterProvider router={router} />)
+  await screen.findByText('45명')
+  expect(document.querySelector<HTMLInputElement>('input[name="keyword"]')!.value).toBe('')
+})
+
+it('삭제 처리 버튼을 눌러도 서버가 승인 전이라고 거절하면 그대로 안내한다', async () => {
+  await signIn()
+  server.mockImplementation(async (method, path, ...rest) =>
+    path.endsWith('/start')
+      ? Response.json({ code: 'INVALID_STATE', message: '', details: { reason: 'not_approved' } }, { status: 409 })
+      : mockFetch(method, path, ...rest))
+  await openPage('/deletions/1')
+  await pressButton('삭제 시작')
+  press(screen.getByRole('checkbox'))
+  press(screen.getAllByRole('button', { name: '삭제 시작' }).at(-1)!)
+  await screen.findByText('삭제·보관 기준이 승인되기 전에는 처리할 수 없어요.')
+  expect(screen.queryByText(/삭제하고 있어요/)).toBeNull()
+})
+
+it('7일이 지났어도 서버가 시작할 수 없다고 하면 처리할 요청으로만 표시하고 버튼은 막는다', async () => {
+  await signIn()
+  server.mockImplementation(async (method, path, ...rest) => {
+    const response = await mockFetch(method, path, ...rest)
+    if (!path.startsWith('/admin/deletions/1')) return response
+    return Response.json({ ...(await response.json()), canStart: false })
+  })
+  await openPage('/deletions/1')
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name: '삭제 시작' })
+  expect(button.disabled).toBe(true)
+  expect(screen.queryByText(/7일이 지나야/)).toBeNull()
 })

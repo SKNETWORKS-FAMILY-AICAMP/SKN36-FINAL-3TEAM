@@ -312,7 +312,8 @@ class AdminOtp(Device):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user"], name="admin_otp_user_unique"),
-            # 암호문(Fernet)은 항상 gAAAAA로 시작한다. 암호화하지 않은 값은 저장되지 않는다.
+            # 암호화를 빠뜨린 값을 막는 형식 검사다. 암호문(Fernet)은 항상 gAAAAA로 시작한다.
+            # 앞 글자만 보므로 진짜 암호문인지는 알 수 없다. 그 확인은 admin_otp.decrypt()가 한다.
             models.CheckConstraint(
                 condition=Q(secret__startswith="gAAAAA"), name="admin_otp_secret_encrypted"
             ),

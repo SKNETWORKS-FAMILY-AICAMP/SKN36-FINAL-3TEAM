@@ -57,6 +57,7 @@ const invalidStateText: Record<string, string> = {
   already_started: '이미 삭제를 시작한 요청이에요.',
   cancelled: '회원이 탈퇴를 취소했어요.',
   nothing_to_retry: '다시 처리할 항목이 없어요.',
+  not_approved: '삭제·보관 기준이 승인되기 전에는 처리할 수 없어요.',
 }
 
 /** INVALID_STATE 오류의 이유 */

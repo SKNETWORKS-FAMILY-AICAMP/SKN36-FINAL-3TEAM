@@ -2,8 +2,6 @@ import { getErrorCode, request } from '../src/services/api/client'
 import { markActive } from './session/activity'
 import type { AdminSession, Deletion, DeletionStatus, DeletionSummary, Member, MemberType, Page } from './types'
 
-// TODO(INTEGRATION): 관리자 회원·탈퇴 API가 만들어지면 실제 서버에서 회원 조회와 탈퇴 요청 확인
-
 export const PAGE_SIZE = 20
 
 /**
@@ -50,10 +48,9 @@ export function logout() {
 export type MemberFilter = { keyword: string; memberType: MemberType | null; page: number }
 
 export function getMembers({ keyword, memberType, page }: MemberFilter, automatic: boolean) {
-  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
-  if (keyword) query.set('keyword', keyword)
-  if (memberType) query.set('memberType', memberType)
-  return get<Page<Member>>(`/admin/members?${query}`, automatic)
+  // 이메일과 UP ID가 주소와 접속 로그에 남지 않게 본문으로 보냅니다.
+  const body = { keyword, memberType, page, pageSize: PAGE_SIZE }
+  return send<Page<Member>>('POST', '/admin/members/search', body, automatic)
 }
 
 export function getMember(userId: string, automatic: boolean) {

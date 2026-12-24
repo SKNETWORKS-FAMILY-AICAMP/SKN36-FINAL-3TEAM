@@ -125,7 +125,7 @@ django-allauth 설정:
 | 칸 | 내용 |
 |---|---|
 | `admin` | 관리자의 내부 번호. 서버 명령으로 한 일은 비움 |
-| `action` | `login`, `login_failed`, `otp_failed`, `otp_locked`, `otp_register`, `otp_reset`, `member_view`, `permission_change`, `content_update`, `content_delete`, `deletion_start` 등 |
+| `action` | `login`, `login_failed`, `otp_failed`, `otp_locked`, `otp_register`, `otp_reset`, `member_view`, `member_search`, `permission_change`, `content_update`, `content_delete`, `deletion_list`, `deletion_view`, `deletion_start`, `deletion_retry` 등 |
 | `target_type`, `target_id` | 대상 종류와 번호. 이름, 이메일, 바뀐 내용 전체는 적지 않음 |
 | `result` | `success` / `failed` |
 | `ip` | 접속 IP |

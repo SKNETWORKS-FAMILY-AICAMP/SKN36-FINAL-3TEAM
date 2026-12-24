@@ -139,7 +139,7 @@
 | 동의 전 가능 | `BeforeConsent` |
 | 회원 | 적지 않음 (`Member`) |
 
-관리자 API는 `APIView` 대신 `backend/accounts/admin_auth.py`의 `AdminView`로 만들고, 주소는 `/admin/`으로 시작합니다. 권한을 적지 않으면 OTP까지 통과한 관리자만 쓸 수 있고, 응답하기 직전에 권한을 다시 확인합니다. 한 일은 `admin_log.write()`로 남깁니다.
+관리자 API는 `APIView` 대신 `backend/accounts/admin_auth.py`의 `AdminView`로 만들고, 주소는 `/admin/`으로 시작합니다. 권한을 적지 않으면 OTP까지 통과한 관리자만 쓸 수 있고, 응답하기 직전에 권한을 다시 확인합니다. 저장하는 API는 `with admin_auth.lock_request(self):` 안에서 저장하고, 조회한 것도 `admin_auth.save_log()`로 활동 기록에 남깁니다. 기록하지 못하면 내용을 보내지 않습니다.
 
 ## 3. 로그인, 동의, 설정
 
@@ -701,7 +701,7 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | POST | `/admin/auth/otp` | OTP 확인 | 비밀번호를 통과한 관리자 |
 | GET | `/admin/auth/session` | 로그인 상태 | 관리자 |
 | POST | `/admin/auth/logout` | 로그아웃. 204 | 비밀번호를 통과한 관리자 |
-| GET | `/admin/members` | 회원 목록, 검색 | 관리자 |
+| POST | `/admin/members/search` | 회원 목록, 검색 | 관리자 |
 | GET | `/admin/members/{userId}` | 회원 상세 | 관리자 |
 | GET | `/admin/deletions` | 탈퇴 요청 목록 | 관리자 |
 | GET | `/admin/deletions/{requestId}` | 탈퇴 요청 상세 | 관리자 |
@@ -726,11 +726,13 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 
 `expiresAt`은 최대 로그인 시간이 끝나는 시각입니다. `code`는 앞자리 0이 사라지지 않게 문자열로 보냅니다.
 
-### `GET /admin/members`
+### `POST /admin/members/search`
 
-| 요청(query) | 타입 |
+이메일과 UP ID가 주소와 접속 로그에 남지 않게 검색 조건을 본문으로 받습니다. 저장하는 것은 없습니다. (🟡 주소와 방식)
+
+| 요청 필드 | 타입 |
 |---|---|
-| `keyword` | string, 선택. 이메일이나 UP ID의 일부 |
+| `keyword` | string, 선택. 이메일이나 UP ID의 일부. 대소문자와 앞뒤 공백은 구분하지 않음. 254자까지 |
 | `memberType` | string, 선택. `student` / `general` |
 | `page`, `pageSize` | number, 선택 |
 
@@ -761,17 +763,21 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 - `upId`는 UP가 발급한 ID입니다. Google 회원은 `null`입니다. (✅ 표시·검색)
 - UP 회원은 `email`이 `null`일 수 있습니다. 이때 화면은 `upId`로 회원을 구분합니다.
 - `deletionStatus`는 탈퇴 요청이 없으면 `null`, 있으면 아래 `status`와 같은 값입니다.
-- **검색한 이메일과 UP ID가 주소에 들어갑니다. 서버와 앞단 서버의 로그에 `?` 뒤를 남기지 않습니다.**
+- 최근에 가입한 회원부터 보냅니다. 조건에 맞는 회원이 없으면 200과 빈 `items`를 보냅니다. (🟡 순서)
+- 관리자 계정과 권한을 해제한 예전 관리자 계정은 목록과 상세에 나오지 않습니다.
+- 점수와 횟수는 마이페이지와 같은 방법으로 계산합니다 ([database.md](database.md) 6장).
+- 탈퇴가 끝난 회원의 `upId`는 `null`입니다. ID를 서버가 임의의 값으로 바꾸기 때문입니다.
+- 서버와 앞단 서버는 요청 본문을 로그에 남기지 않습니다. 활동 기록에도 검색어를 적지 않습니다.
 
 ### `GET /admin/members/{userId}`
 
 - 요청 필드: 없음
 - 응답: 200, 목록의 한 항목과 같은 모양
-- 오류: 404 `NOT_FOUND`
+- 오류: 404 `NOT_FOUND`. 없는 번호와 관리자 계정의 번호가 같습니다.
 
 ### `GET /admin/deletions`, `GET /admin/deletions/{requestId}`
 
-목록 요청(query)은 `status`(string, 선택), `page`, `pageSize`입니다. 목록은 1장의 모양이고, 한 항목은 아래에서 `items`를 뺀 것입니다. 상세 응답 200
+목록 요청(query)은 `status`(string, 선택), `page`, `pageSize`입니다. 목록은 1장의 모양이고 취소한 요청도 넣어 최근 요청부터 보냅니다. (🟡 순서) 한 항목은 아래에서 `items`를 뺀 것입니다. 상세 응답 200
 
 ```json
 {
@@ -784,6 +790,7 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
   "scheduledAt": "2026-12-29T04:00:00Z",
   "startedAt": "2026-12-30T01:00:00Z",
   "completedAt": null,
+  "isDue": false,
   "canStart": false,
   "items": [
     { "item": "recording", "status": "failed", "tryCount": 1, "processedAt": "2026-12-30T01:00:05Z" },
@@ -797,11 +804,14 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | `status` | `received` / `processing` / `partial_failed` / `completed` / `cancelled` |
 | `items[].status` | `pending` / `success` / `failed` |
 | `items[].item` | [database.md](database.md) 7장의 항목 |
-| `canStart` | boolean. 지금 삭제를 시작할 수 있는지 |
+| `isDue` | boolean. 접수 상태이고 7일이 지났는지. "처리할 요청"으로 표시할 때만 씀 (🟡) |
+| `canStart` | boolean. 지금 삭제를 시작할 수 있는지. `isDue`가 `true`이고 삭제·보관 기준이 승인됐을 때만 `true`. **승인 전에는 항상 `false`** |
 
 `completed`는 "내부 삭제 완료"로만 표시합니다.
 
 ### `POST /admin/deletions/{requestId}/start`, `/retry`
+
+**삭제·보관 기준이 승인되기 전에는 상태와 상관없이 항상 409 `INVALID_STATE`, `details.reason`은 `not_approved`입니다.** (✅ 거절, 🟡 이유 값) 시도한 것만 활동 기록에 남기고 아무 데이터도 바꾸지 않습니다. `items`도 그전에는 항상 빈 배열입니다. 아래는 승인된 뒤의 형식입니다.
 
 - 요청 필드: 없음
 - 응답: 202, 위 상세와 같은 모양. 진행 상태는 상세를 다시 조회합니다.
