@@ -134,6 +134,13 @@
     "intermediateHint": "仅关键词",
     "advancedHint": "无提示"
   },
+  "criterion": {
+    "completeness": "提示完整度",
+    "accuracy": "准确性与专业知识",
+    "structure": "结构与流畅度",
+    "teaching": "提示多样性与教学能力",
+    "naturalness": "自然度与清晰度"
+  },
   "apparatus": {
     "mat": "垫上",
     "reformer": "核心床"

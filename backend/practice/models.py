@@ -67,7 +67,7 @@ class Attempt(models.Model):
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.QUEUED
     )
-    # TODO(PENDING): 최대 횟수가 확정되면 DB 제약을 추가. 지금은 0 이상만 확인
+    # TODO(PENDING): 최대 횟수(파일럿 제안, rubric.py)가 확정되면 DB 제약을 추가. 지금은 0 이상만 확인
     retry_count = models.PositiveSmallIntegerField(default=0)
     run_no = models.PositiveIntegerField(default=1)
     rubric_version = models.CharField(max_length=50)
@@ -143,7 +143,7 @@ class EvaluationResult(models.Model):
     )
     run_no = models.PositiveIntegerField()  # 결과를 만든 실행 번호
     overall_score = models.PositiveSmallIntegerField()
-    # TODO(PENDING): 평가 항목의 이름과 개수가 확정되면 저장 함수에서 확인
+    # 항목은 버전마다 다르다. 저장할 때 attempts.py가 rubric.py의 항목과 같은지 확인한다.
     criteria = models.JSONField()
     correction = models.TextField()
     rubric_version = models.CharField(max_length=50)

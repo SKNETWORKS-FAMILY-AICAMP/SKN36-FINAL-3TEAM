@@ -21,7 +21,7 @@ from accounts import auth, consents, deletion
 from accounts.models import ConsentRecord, DeletionRequest, User
 from accounts.test_consents import add_version
 from config.api import ApiError
-from practice import attempts, recordings, storage
+from practice import attempts, recordings, rubric, storage
 from practice.models import Attempt, EvaluationResult, Recording
 from practice.test_recordings import RecordingTestCase, upload
 from practice.tests import API, PracticeTestCase
@@ -36,6 +36,15 @@ RESULT = {
     "evaluation_model": "test-only",
     "prompt_version": "test-only",
 }
+# 새 버전. 종합 점수는 서버가 계산하므로 넣지 않는다. 80, 100, 85, 70, 100점은 87.25점이다.
+SCORES = {"completeness": 80, "accuracy": 100, "structure": 85, "teaching": 70, "naturalness": 100}
+NEW_RESULT = {
+    "criteria": [{"key": key, "score": score, "reason": "Sample"} for key, score in SCORES.items()],
+    "correction": "Exhale as you press the carriage out, keeping a slight bend in your knees.",
+    "rubric_version": "v0.5-test",
+    "evaluation_model": "test-only",
+    "prompt_version": "test-only",
+}
 VALUES = {
     "motion_id": "reformer-001",  # Footwork (Parallel Heels)
     "level": "beginner",
@@ -44,7 +53,7 @@ VALUES = {
     "rubric_version": "v0.1-test",
 }
 
-RETRY = {"rubric_version": "v0.2-test", "max_retries": 2}  # 횟수는 시험용. 실제 값은 정하지 않았다.
+RETRY = {"rubric_version": "v0.5-test", "max_retries": 2}  # 횟수는 시험용. 실제 값은 정하지 않았다.
 
 
 class SubmitView(APIView):
@@ -154,7 +163,10 @@ class WholeFlowTests(AttemptTestCase):
         self.assertEqual(Recording.objects.get().expires_at, first)  # 또 실패해도 늘지 않는다.
         self.retry(attempt, 2)
         attempts.start(attempt.pk, 3)
-        self.assertEqual(self.save(attempt, run_no=3, rubric_version="v0.2-test"), "saved")
+        # 다시 분석은 새 버전으로 한다. 예전 버전의 결과는 받지 않는다.
+        with self.assertRaises(attempts.InvalidResult):
+            self.save(attempt, run_no=3)
+        self.assertEqual(self.run_now(attempts.save_result, attempt.pk, 3, "completed", NEW_RESULT), "saved")
         self.assertState(attempt, "completed")
         self.assertKept(Recording.objects.get())
         self.assertEqual((self.attempts()["total"], self.dashboard()["activity"][-1]["count"]), (1, 1))
@@ -333,6 +345,35 @@ class SendTests(AttemptTestCase):
         self.assertEqual(attempts.send(attempt.pk, 1, lambda: "answer"), "answer")
         self.assertState(attempt, "processing")
 
+    def test_sending_again_stays_within_the_run_limit(self):
+        """다시 보낼 때 시간을 새로 세지 않는다. 180초를 넘으면 보내지 않고, 늦은 답과 결과도 버린다."""
+        second = timedelta(seconds=1)
+
+        def make_old(attempt, age):
+            Attempt.objects.filter(pk=attempt.pk).update(processing_started_at=timezone.now() - age)
+
+        attempt = self.add_processing()
+        with self.assertRaises(ConnectionError):  # 첫 번째는 일시적인 장애로 실패
+            attempts.send(attempt.pk, 1, Mock(side_effect=ConnectionError))
+        self.assertState(attempt, "processing")
+        make_old(attempt, rubric.MAX_RUN - 5 * second)
+        self.assertEqual(attempts.send(attempt.pk, 1, lambda: "answer"), "answer")
+        make_old(attempt, rubric.MAX_RUN + second)
+        with self.assertRaises(attempts.Stopped):
+            attempts.send(attempt.pk, 1, lambda: self.fail("보내면 안 된다"))
+        self.assertState(attempt, "failed", "ai_error")
+
+        late = self.add_processing(key="late")
+        with self.assertRaises(attempts.Stopped):
+            attempts.send(late.pk, 1, lambda: make_old(late, rubric.MAX_RUN + second))
+        self.assertState(late, "failed", "ai_error")
+
+        unsaved = self.add_processing(key="unsaved")
+        make_old(unsaved, rubric.MAX_RUN + second)
+        self.assertEqual(attempts.save_result(unsaved.pk, 1, "completed", RESULT), "discarded")
+        self.assertState(unsaved, "failed", "ai_error")
+        self.assertFalse(EvaluationResult.objects.exists())
+
     def test_nothing_is_sent_after_a_change(self):
         for change, reason in [
             (lambda: consents.withdraw_recording_consent(self.user), "consent_withdrawn"),
@@ -397,6 +438,29 @@ class LateTests(AttemptTestCase):
         self.assertEqual(self.save(late), "discarded")
         self.assertEqual(attempts.fail_late(now - HOUR / 2), 0)
 
+    def test_limits(self):
+        """기다리는 시간은 120초, 분석하는 시간은 180초. 다시 분석하면 그때부터 다시 잰다."""
+        now = timezone.now()
+        running = [self.add_processing(key=f"run-{seconds}") for seconds in (179, 181)]
+        waiting = [self.add_queued(key=f"wait-{seconds}") for seconds in (119, 121)]
+        retried = self.add_failed(key="retried")
+        self.retry(retried)
+        for attempt, seconds in zip(running + waiting, (179, 181, 119, 121), strict=True):
+            at = now - timedelta(seconds=seconds)
+            field = "processing_started_at" if attempt in running else "updated_at"
+            Attempt.objects.filter(pk=attempt.pk).update(created_at=at, **{field: at})
+        Attempt.objects.filter(pk=retried.pk).update(created_at=now - HOUR)
+        with patch("practice.attempts.timezone.now", return_value=now):
+            self.assertEqual(self.run_now(attempts.fail_late), 2)
+        self.assertState(running[0], "processing")
+        self.assertState(waiting[0], "queued")
+        self.assertState(retried, "queued")
+        for attempt in [running[1], waiting[1]]:
+            self.assertState(attempt, "failed", "ai_error")
+            self.assertIsNotNone(Recording.objects.get(attempt=attempt).expires_at)
+            self.assertIsNone(attempts.start(attempt.pk, 1))
+            self.assertEqual(self.save(attempt), "discarded")
+
     def test_expired_file_of_a_late_run_is_deleted_at_once(self):
         """재분석이 오래 걸려 처음 정한 24시간이 지난 경우"""
         attempt = self.add_failed()
@@ -460,12 +524,84 @@ class ResultTests(AttemptTestCase):
         self.assertState(attempt, "processing")
         self.assertEqual(self.save(attempt), "saved")
 
-    def test_number_of_criteria_is_not_fixed_yet(self):
+    def test_old_version_keeps_its_own_rules(self):
+        """예전 버전은 항목의 이름과 개수를 확인하지 않고, 받은 종합 점수를 그대로 저장한다."""
         item = RESULT["criteria"][0]
         for count in [1, 4, 7]:
             attempt = self.add_processing(key=f"key-{count}")
             items = [{**item, "key": f"sample-{number}"} for number in range(count)]
             self.assertEqual(self.save(attempt, criteria=items), "saved")
+
+    def save_new(self, attempt, **changes):
+        return self.run_now(attempts.save_result, attempt.pk, 1, "completed", {**NEW_RESULT, **changes})
+
+    def add_new(self, key="new"):
+        attempt = self.add_processing(key=key)
+        Attempt.objects.filter(pk=attempt.pk).update(rubric_version="v0.5-test")
+        return attempt
+
+    def test_server_calculates_the_overall_score(self):
+        for number, (scores, expected) in enumerate(
+            [
+                ([80, 100, 85, 70, 100], 87),  # 87.25
+                ([0, 0, 0, 0, 0], 0),
+                ([100, 100, 100, 100, 100], 100),
+                ([0, 0, 0, 0, 5], 1),  # 0.5는 올린다.
+                ([0, 0, 0, 0, 4], 0),
+                ([0, 0, 3, 0, 0], 0),  # 0.45. 먼저 반올림하고 또 반올림하면 1이 된다.
+                ([81, 80, 80, 80, 80], 80),  # 80.3
+                ([85, 85, 85, 85, 80], 85),  # 84.5
+            ]
+        ):
+            attempt = self.add_new(f"new-{number}")
+            items = [{"key": key, "score": score, "reason": "Sample"} for key, score in zip(SCORES, scores, strict=True)]
+            with self.subTest(scores):
+                self.assertEqual(self.save_new(attempt, criteria=items[::-1]), "saved")
+                self.assertEqual(attempt.result.overall_score, expected)
+                self.assertEqual(attempt.result.criteria, items)  # 받은 순서와 상관없이 정해진 순서로 저장
+
+    def test_wrong_criteria(self):
+        attempt = self.add_new()
+        items = NEW_RESULT["criteria"]
+        for name, changes in {
+            "빠짐": {"criteria": items[1:]},
+            "겹침": {"criteria": [*items, items[0]]},
+            "빠지고 겹침": {"criteria": [*items[1:], items[1]]},
+            "모르는 항목": {"criteria": [*items, {**items[0], "key": "repetition"}]},
+            "이름이 다름": {"criteria": [{**items[0], "key": "Completeness"}, *items[1:]]},
+            "소수": {"criteria": [{**items[0], "score": 80.0}, *items[1:]]},
+            "범위 밖": {"criteria": [{**items[0], "score": 101}, *items[1:]]},
+            "이유 없음": {"criteria": [{**items[0], "reason": ""}, *items[1:]]},
+            "종합 점수를 보냄": {"overall_score": 87},
+            "예전 버전": {"rubric_version": "v0.1-test"},
+        }.items():
+            with self.subTest(name), self.assertRaises(attempts.InvalidResult):
+                self.save_new(attempt, **changes)
+        self.assertState(attempt, "processing")
+        Attempt.objects.filter(pk=attempt.pk).update(rubric_version="v9")
+        with self.assertRaises(attempts.InvalidResult):
+            self.save_new(attempt, rubric_version="v9")
+
+    def test_versions(self):
+        self.assertEqual(rubric.CURRENT, "v0.5-test")
+        self.assertEqual(
+            rubric.WEIGHTS,
+            {"v0.5-test": {"completeness": 30, "accuracy": 30, "structure": 15, "teaching": 15, "naturalness": 10}},
+        )
+        for weights in rubric.WEIGHTS.values():
+            self.assertEqual(sum(weights.values()), 100)
+
+    def test_old_records_do_not_change(self):
+        """예전 버전의 결과가 있어도 새 버전의 저장, 조회, 정리가 바꾸지 않는다."""
+        old = self.add_processing(key="old")
+        self.save(old)
+        before = Attempt.objects.filter(pk=old.pk).values().get(), EvaluationResult.objects.values().get()
+        self.assertEqual(self.save_new(self.add_new()), "saved")
+        attempts.fail_late()
+        after = Attempt.objects.filter(pk=old.pk).values().get(), EvaluationResult.objects.values().get(attempt=old)
+        self.assertEqual(after, before)
+        scores = sorted(item["overallScore"] for item in self.attempts()["items"])
+        self.assertEqual((scores, self.dashboard()["highestScore"]), ([82, 87], 87))
 
     def test_consent_of_someone_else_or_another_kind(self):
         """직접 고친 DB처럼, 있을 수 없는 동의가 연결된 경우"""
@@ -504,7 +640,7 @@ class RetryTests(AttemptTestCase):
         for _ in range(2):
             self.assertEqual(self.retry(attempt).json(), {"status": "queued", "runNo": 2})
         attempt.refresh_from_db()
-        self.assertEqual((attempt.retry_count, attempt.rubric_version), (1, "v0.2-test"))
+        self.assertEqual((attempt.retry_count, attempt.rubric_version), (1, "v0.5-test"))
         self.assertEqual((attempt.failure_reason, attempt.processing_started_at), ("", None))
 
     def test_wrong_run_no(self):

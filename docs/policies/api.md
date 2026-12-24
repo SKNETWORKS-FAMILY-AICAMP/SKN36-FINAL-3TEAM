@@ -86,7 +86,7 @@
 | 409 | `RETRY_NOT_AVAILABLE` | 다시 분석할 수 없음 | 새로 조회하고 이유 표시 |
 | 409 | `DELETION_ALREADY_STARTED` | 삭제가 시작돼 취소할 수 없음 | 안내 |
 | 413 | `FILE_TOO_LARGE` | 파일이 너무 큼 | 다시 녹음 |
-| 422 | `INVALID_AUDIO`, `AUDIO_TOO_LONG` | 읽을 수 없는 음성, 60초 초과 | 다시 녹음 |
+| 422 | `INVALID_AUDIO`, `AUDIO_TOO_LONG` | 읽을 수 없거나 정해진 형식이 아닌 음성, 60초 초과 | 다시 녹음 |
 | 429 | `RATE_LIMITED` | 횟수 초과. 가능하면 `Retry-After` 헤더 | 기다리라고 안내 |
 | 500 | `SERVER_ERROR` | 서버 오류 | 다시 시도 안내 |
 | 503 | `TEMPORARILY_UNAVAILABLE` | 지금 요청을 받을 수 없음 | 다시 시도 안내 |
@@ -427,7 +427,7 @@
 
 처리 순서와 중복 방지: [backend.md](backend.md) 6장. 파일 보관: [database.md](database.md) 5장
 
-⬜ **녹음·AI 평가 담당자가 확인하기 전까지 이 장의 주소와 필드는 확정하지 않습니다.** 평가 기준 4개의 이름과 점수 계산도 담당자가 정합니다.
+⬜ **녹음·AI 평가 담당자가 확인하기 전까지 이 장의 주소와 필드는 확정하지 않습니다.** 평가 기준의 항목, 비중, 점수 계산은 [backend.md](backend.md) 6장에 있습니다. (🟡 파일럿 제안)
 
 | Method | 주소 | 하는 일 | 권한 |
 |---|---|---|---|
@@ -443,7 +443,7 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 
 | 요청 필드 | 타입 | 뜻 |
 |---|---|---|
-| `audio` | file | 녹음. ⬜ 형식과 최대 크기는 담당자 결정 |
+| `audio` | file | 녹음. 16kHz, 모노, 16비트 PCM WAV만. 60초, 12MiB(12,582,912바이트)까지 (🟡 형식과 크기. [backend.md](backend.md) 7장) |
 | `motionId` | string | 동작 |
 | `level` | string | 난이도 |
 | `saveOriginal` | boolean | Save & get feedback은 `true`, Feedback only는 `false` |
@@ -457,11 +457,15 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 
 | 경우 | 응답 |
 |---|---|
-| 같은 `requestKey`를 다시 보냄 | 202, 처음 만든 `attemptId`와 지금 상태. 분석을 또 하지 않음 |
-| 같은 `requestKey`인데 내용이 다름 | 409 `INVALID_STATE` |
+| 같은 `requestKey`로 같은 내용과 녹음을 다시 보냄 | 202, 처음 만든 `attemptId`와 지금 상태. 분석을 또 하지 않음 |
+| 같은 `requestKey`인데 동작, 난이도, 저장 선택, 녹음 중 하나라도 다름 | 409 `INVALID_STATE`. 처음 연습은 그대로 |
+| 같은 `requestKey`인데 처음 녹음이 지워졌거나 파일이 없어 비교할 수 없음 | 409 `INVALID_STATE`. `details`는 `{ "reason": "recording_unavailable", "attemptId": "..." }`. 길이가 같아도 같은 녹음으로 보지 않음 |
+| 저장소에 연결할 수 없거나 녹음을 읽지 못함 | 503 `TEMPORARILY_UNAVAILABLE`. 잠시 뒤 같은 `requestKey`로 다시 보냄 |
 | 녹음 동의가 없거나 철회함, 지금 문구 버전에 동의하지 않음 | 403 `RECORDING_CONSENT_REQUIRED` |
 | 없거나 승인되지 않은 동작 | 400 `VALIDATION_ERROR` |
-| 60초 초과, 읽을 수 없는 음성, 큰 파일 | 422 `AUDIO_TOO_LONG`, 422 `INVALID_AUDIO`, 413 `FILE_TOO_LARGE` |
+| 60초 초과 | 422 `AUDIO_TOO_LONG` |
+| 읽을 수 없는 음성, 정해진 형식이 아닌 음성 | 422 `INVALID_AUDIO` |
+| 12,582,912바이트보다 큰 파일 | 413 `FILE_TOO_LARGE` |
 
 ### `GET /practice/attempts/{attemptId}`
 
@@ -496,14 +500,15 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
   "level": "beginner",
   "createdAt": "2026-12-22T04:00:00Z",
   "status": "completed",
-  "rubricVersion": "v1",
+  "rubricVersion": "v0.5-test",
   "runNo": 1,
-  "overallScore": 82,
+  "overallScore": 87,
   "criteria": [
-    { "key": "keyword", "score": 90, "reason": "..." },
-    { "key": "wording", "score": 85, "reason": "..." },
-    { "key": "naturalness", "score": 78, "reason": "..." },
-    { "key": "repetition", "score": 75, "reason": "..." }
+    { "key": "completeness", "score": 80, "reason": "..." },
+    { "key": "accuracy", "score": 100, "reason": "..." },
+    { "key": "structure", "score": 85, "reason": "..." },
+    { "key": "teaching", "score": 70, "reason": "..." },
+    { "key": "naturalness", "score": 100, "reason": "..." }
   ],
   "transcript": "...",
   "correction": "...",
@@ -515,6 +520,9 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 }
 ```
 
+- `criteria`의 항목은 평가 기준 버전마다 다를 수 있습니다. 화면은 `key`로 이름을 찾고, 모르는 `key`는 그대로 표시합니다. 예전 버전의 기록도 같은 모양으로 보냅니다. (🟡)
+- `reason`은 한 문장, `correction`은 영어 한 문장입니다. (🟡)
+
 실패 응답 200
 
 ```json
@@ -524,7 +532,7 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
   "level": "beginner",
   "createdAt": "2026-12-22T04:00:00Z",
   "status": "failed",
-  "rubricVersion": "v1",
+  "rubricVersion": "v0.5-test",
   "runNo": 1,
   "failureReason": "ai_error",
   "saveOriginal": true,
@@ -601,14 +609,16 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 | 넘길 때 | 넘길 값 |
 |---|---|
 | 항상 | 연습 번호, 실행 번호, 상태 |
-| `completed` | 종합 점수, 기준별 점수와 이유, 전사문, 교정 문장, 평가 기준 버전, STT 모델(`stt_model`), 평가 모델(`evaluation_model`), 프롬프트 버전(`prompt_version`) |
+| `completed` | 기준별 점수와 이유, 전사문, 교정 문장, 평가 기준 버전, STT 모델(`stt_model`), 평가 모델(`evaluation_model`), 프롬프트 버전(`prompt_version`) |
 | `deferred` | 전사문, STT 모델(`stt_model`) |
 | `failed` | 실패 이유 |
 
 저장 함수는 `backend/practice/attempts.py`의 `save_result()`입니다. (🟡)
 
 - 약속과 다른 값이면 아무것도 저장하지 않고 `InvalidResult` 오류를 냅니다. 부른 쪽은 `failed`로 다시 넘겨 분석을 끝냅니다.
-- 기준별 점수는 `key`, `score`(0~100 정수), `reason`이 모두 있고 `key`가 겹치지 않는지만 확인합니다. ⬜ 항목의 이름과 개수가 확정되면 그것도 확인합니다.
+- 종합 점수는 넘기지 않습니다. 저장 함수가 기준별 점수의 가중합으로 계산하고, 넘기면 `InvalidResult`입니다.
+- 기준별 점수는 `key`, `score`(0~100 정수), `reason`이 모두 있어야 합니다. 그 버전의 항목이 빠지거나 겹치거나 모르는 항목이 있으면 `InvalidResult`입니다.
+- 항목이 정해지기 전의 버전 `v0.1-test`만 예전 규칙대로 종합 점수를 받고 항목 이름은 확인하지 않습니다.
 - ⬜ 전사문과 STT 모델은 전사문 테이블이 확정된 뒤에 받습니다. 그전에는 저장하지 않습니다.
 
 저장 함수는 저장함(`saved`) / 이미 저장됨(`already_saved`) / 버림(`discarded`) 중 하나를 돌려줍니다. 버리는 조건은 [backend.md](backend.md) 6장, 저장할 칸은 [database.md](database.md) 5장을 따릅니다.
@@ -852,7 +862,7 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | FAQ, 문의 | 조회, 제출, 답변, 상태 | 번역이 없는 FAQ는 영어로 보냄. 문의는 본인 것만 조회. 두 번 제출되지 않게 함 |
 | 관리자 콘텐츠, FAQ, 문의 | 추가, 수정, 삭제 범위 | 활동 기록에 남김. 연습 기록이 있는 동작을 지우면 기록에서 이름을 찾을 수 없음 |
 | 관리자 운영 현황 | 볼 숫자와 기간 | "이용 중"과 "이용 시간"을 세는 방법부터 결정. 비용을 보려면 AI를 부를 때 사용량을 남겨야 함 |
-| STT, 평가 | 지원하는 음성 형식, 보류 기준, 평가 기준 이름, 자동 재시도, 최대 실행 시간 | 브라우저마다 녹음 형식이 다름. 외부 AI를 부르기 직전마다 동의를 확인. 점수가 빠지거나 0~100을 벗어난 결과를 걸러 냄 |
+| STT, 평가 | 보류 기준, 자동 재시도의 구현, 파일럿 제안인 값의 확정 | 브라우저마다 녹음 형식이 달라 화면이 WAV로 바꿔야 함. 외부 AI를 부르기 직전마다 동의를 확인. 점수가 빠지거나 0~100을 벗어난 결과를 걸러 냄 |
 | 판정 보류 확인 | 전사문 수정 여부, 다시 평가하는 방법 | 수정할 수 있으면 말하지 않은 문장으로 점수를 올릴 수 있음. 재시도 횟수에 넣을지도 결정 |
 | TTS | 읽을 문장을 넘기는 방법, 음성을 받는 방법 | 아무 문장이나 받으면 비용이 커질 수 있음. 저장한 음성도 탈퇴할 때 지울 대상인지 확인 |
 | 탈퇴 삭제 함수 | 녹음, 문의, 챗봇 대화를 지우는 함수 | 여러 번 불러도 괜찮아야 함. 이미 없는 데이터는 성공으로 처리 |

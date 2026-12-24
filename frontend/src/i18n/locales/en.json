@@ -134,6 +134,13 @@
     "intermediateHint": "Keywords only",
     "advancedHint": "No hints"
   },
+  "criterion": {
+    "completeness": "Cueing Completeness",
+    "accuracy": "Accuracy & Professional Knowledge",
+    "structure": "Structure & Flow",
+    "teaching": "Cueing Variety & Teaching Skills",
+    "naturalness": "Naturalness & Clarity"
+  },
   "apparatus": {
     "mat": "Mat",
     "reformer": "Reformer"

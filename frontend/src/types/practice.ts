@@ -1,4 +1,4 @@
-// docs/policies/api.md 4장의 응답 모양입니다.
+// docs/policies/api.md 4장과 5장의 모양입니다. 5장은 아직 확정되지 않았습니다.
 
 export const levels = ['beginner', 'intermediate', 'advanced'] as const
 export type Level = (typeof levels)[number]
@@ -34,4 +34,40 @@ export type AttemptList = {
   page: number
   pageSize: number
   total: number
+}
+
+/** 평가 기준 v0.5-test의 항목. 서버의 backend/practice/rubric.py와 같습니다. 예전 기록에는 다른 항목이 있을 수 있습니다. */
+export const criterionKeys = ['completeness', 'accuracy', 'structure', 'teaching', 'naturalness'] as const
+export type CriterionKey = (typeof criterionKeys)[number]
+
+export type NewAttempt = {
+  /** 16kHz, 모노, 16비트 PCM WAV. 60초, 12MiB(12,582,912바이트)까지 */
+  audio: Blob
+  motionId: string
+  level: Level
+  saveOriginal: boolean
+  /** 화면이 제출마다 만드는 고유 번호 */
+  requestKey: string
+}
+
+export type AttemptAccepted = { attemptId: string; status: AttemptStatus }
+
+/** 상태에 해당하지 않는 값은 오지 않습니다. */
+export type AttemptDetail = {
+  attemptId: string
+  motionId: string
+  level: Level
+  createdAt: string
+  status: AttemptStatus
+  rubricVersion: string
+  runNo: number
+  saveOriginal: boolean
+  canPlay: boolean
+  canRetry: boolean
+  retryBlockedReason: string | null
+  recordingExpiresAt: string | null
+  overallScore?: number
+  criteria?: { key: string; score: number; reason: string }[]
+  correction?: string
+  failureReason?: string
 }

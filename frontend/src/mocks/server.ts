@@ -11,6 +11,7 @@ import {
   createMockAudioUrl,
   getMockAttempts,
   getMockDashboard,
+  handleAttempt,
   mockMotions,
 } from './practice'
 import { daysAgo, handleDeletion, MOCK_PASSWORD, toDeletion } from './deletion'
@@ -129,7 +130,7 @@ function myConsents(state: MockState) {
   return json(200, { items })
 }
 
-function handle(method: string, path: string, body: unknown): Response {
+async function handle(method: string, path: string, body: unknown): Promise<Response> {
   const state = readMockState()
   const url = new URL(path, 'http://mock')
   const { consents = [], language = 'en' } = (body ?? {}) as { consents?: ConsentAgreement[]; language?: MockState['language'] }
@@ -194,21 +195,23 @@ function handle(method: string, path: string, body: unknown): Response {
     if (isRecordingConsentValid(state)) updateMockState({ recordingWithdrawnAt: new Date().toISOString() })
     return myConsents(readMockState())
   }
+  const attempt = await handleAttempt(method, url.pathname, body, { ...state, canRecord: session.recordingConsentValid })
+  if (attempt) return attempt
   if (method !== 'GET') return fail(404, 'NOT_FOUND')
 
   if (url.pathname === '/me/consents') return myConsents(state)
 
-  if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice))
+  if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice, Date.now(), state.username))
   if (url.pathname === '/contents') return json(200, { items: mockMotions })
   if (url.pathname === '/practice/attempts') {
     const page = Number(url.searchParams.get('page') ?? 1)
     const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
-    return json(200, getMockAttempts(state.hasPractice, page, pageSize))
+    return json(200, getMockAttempts(state.hasPractice, page, pageSize, state.username))
   }
   const recordingId = url.pathname.match(/^\/practice\/attempts\/([^/]+)\/recording-url$/)?.[1]
   if (recordingId) {
     // 없는 기록, 남의 기록, 재생할 수 없는 기록을 구분해 알려 주지 않습니다. (api.md 4장)
-    if (!canPlayMockAttempt(state.hasPractice, decodeURIComponent(recordingId))) return fail(404, 'NOT_FOUND')
+    if (!canPlayMockAttempt(state.hasPractice, decodeURIComponent(recordingId), state.username)) return fail(404, 'NOT_FOUND')
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString()
     return json(200, { url: createMockAudioUrl(), expiresAt })
   }

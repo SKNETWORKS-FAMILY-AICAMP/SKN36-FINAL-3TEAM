@@ -8,17 +8,16 @@ import wave
 from config.api import ApiError
 
 MAX_MS = 60_000  # 확정된 기준. DB 제약과 같다.
-# TODO(PENDING): 임시 값. 최대 크기가 확정되면 수정. 60초짜리 48kHz 스테레오 WAV(11.5MB)는 들어간다.
+# 12MiB = 12,582,912바이트. 12MB(12,000,000바이트)가 아니다. 아래 형식의 60초 녹음은 약 1.92MB다.
 MAX_BYTES = 12 * 1024 * 1024
+# 새로 제출하는 녹음의 형식: 16kHz, 모노, 16비트(2바이트) PCM WAV. 이미 저장한 녹음은 다시 확인하지 않는다.
+RATE, CHANNELS, SAMPLE_BYTES = 16_000, 1, 2
 # 재생할 때 알려 주는 형식. 정하지 않으면 컴퓨터(윈도우 설정 등)마다 달라진다.
 CONTENT_TYPES = {"wav": "audio/x-wav"}
 
 
 def check(file):
-    """받을 수 있는 녹음이면 (확장자, 길이 ms), 아니면 413이나 422
-
-    TODO(PENDING): 지금은 WAV만 받는다. 녹음 형식과 길이를 재는 방법이 확정되면 추가
-    """
+    """받을 수 있는 녹음이면 (확장자, 길이 ms), 아니면 413이나 422"""
     if file.size > MAX_BYTES:
         raise ApiError(413, "FILE_TOO_LARGE")
     file.seek(0)
@@ -32,7 +31,7 @@ def check(file):
 
 
 def measure_wav(file):
-    """길이(ms, 올림). 읽을 수 없거나 비어 있거나, 적힌 크기와 실제 크기가 다르면 None"""
+    """길이(ms, 올림). 형식이 다르거나, 읽을 수 없거나, 비었거나, 적힌 크기와 실제 크기가 다르면 None"""
     header = file.read(8)
     # 머리말에 짧게 적고 뒤에 더 붙인 파일을 거절한다.
     if header[:4] != b"RIFF" or int.from_bytes(header[4:], "little") + 8 != file.size:
@@ -40,10 +39,12 @@ def measure_wav(file):
     file.seek(0)
     try:
         with wave.open(file) as audio:
-            rate, count = audio.getframerate(), audio.getnframes()
-            size = audio.getnchannels() * audio.getsampwidth()
-            if rate <= 0 or count <= 0 or len(audio.readframes(count)) != count * size:
+            found = audio.getframerate(), audio.getnchannels(), audio.getsampwidth()
+            count = audio.getnframes()
+            if found != (RATE, CHANNELS, SAMPLE_BYTES) or count <= 0:
+                return None
+            if len(audio.readframes(count)) != count * CHANNELS * SAMPLE_BYTES:
                 return None
     except (wave.Error, EOFError, ValueError):
         return None
-    return -(-count * 1000 // rate)
+    return -(-count * 1000 // RATE)
