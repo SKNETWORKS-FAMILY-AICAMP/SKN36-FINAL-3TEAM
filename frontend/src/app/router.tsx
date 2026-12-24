@@ -1,4 +1,6 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import ContentDetailPage from '../pages/content/ContentDetailPage'
+import ContentsPage from '../pages/content/ContentsPage'
 import DeletionPendingPage from '../pages/DeletionPendingPage'
 import LoginPage from '../pages/login/LoginPage'
 import HistoryPage from '../pages/my/HistoryPage'
@@ -62,8 +64,8 @@ const routes: RouteObject[] = [
         children: [
           page('/my', { titleKey: 'nav.my', section: 'my' }, <MyPage />),
           page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }, <HistoryPage />),
-          page('/content', { titleKey: 'nav.content', section: 'content' }),
-          page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }),
+          page('/content', { titleKey: 'nav.content', section: 'content' }, <ContentsPage />),
+          page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }, <ContentDetailPage />),
           page('/content/:motionId/video', { titleKey: 'page.video', section: 'content', back: '/content/:motionId' }),
           page('/practice', { titleKey: 'nav.practice', section: 'practice' }, <PracticePage />),
           page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }, <RecordPage />),
