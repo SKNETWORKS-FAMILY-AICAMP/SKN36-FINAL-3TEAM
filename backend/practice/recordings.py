@@ -7,7 +7,9 @@
 import hashlib
 import logging
 import secrets
+from contextlib import contextmanager
 from datetime import timedelta
+from typing import NamedTuple
 
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -33,11 +35,13 @@ Status = Attempt.Status
 # ----- 저장 -----
 
 
-def save_temp(file):
-    """확인을 통과한 녹음을 임시 폴더에 저장하고 (위치, 길이 ms)를 돌려준다.
+class Upload(NamedTuple):
+    key: str
+    duration_ms: int
 
-    DB에 연결하지 못했으면 discard()로 지운다. 지우지 못한 파일은 remove_orphans()가 지운다.
-    """
+
+def save_temp(file):
+    """확인을 통과한 녹음을 임시 폴더에 저장한다. 제출할 때는 hold()를 쓴다."""
     files = storage.get()
     extension, milliseconds = audio.check(file)
     # 회원 번호나 이름을 넣지 않는다.
@@ -47,7 +51,22 @@ def save_temp(file):
     except Exception:
         discard(key)  # 일부만 저장됐을 수 있다.
         raise
-    return key, milliseconds
+    return Upload(key, milliseconds)
+
+
+@contextmanager
+def hold(file):
+    """녹음을 임시 폴더에 저장하고, 끝났을 때 DB에 연결되지 않았으면 지운다.
+
+    저장에 실패한 제출, 같은 요청이 두 번 온 제출의 파일이 남지 않는다.
+    DB 트랜잭션보다 바깥에 둔다. 예는 attempts.submit()에 있다.
+    """
+    upload = save_temp(file)
+    try:
+        yield upload
+    finally:
+        if not Recording.objects.filter(s3_key=upload.key).exists():
+            discard(upload.key)
 
 
 def discard(key):

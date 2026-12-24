@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.api import ApiError
+from practice import attempts
 
 from . import auth, consents, deletion, deletion_code, google, login_limits, mailer
 from .models import User
@@ -214,6 +215,7 @@ class WithdrawRecordingView(APIView):
     def post(self, request):
         with auth.lock_request(self):
             consents.withdraw_recording_consent(request.user)
+            attempts.stop_all(request.user, attempts.Reason.CONSENT_WITHDRAWN)
         return Response({"items": consents.get_consent_status(request.user)})
 
 

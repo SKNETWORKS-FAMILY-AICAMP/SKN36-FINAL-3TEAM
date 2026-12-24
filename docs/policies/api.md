@@ -605,7 +605,13 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 | `deferred` | 전사문, STT 모델(`stt_model`) |
 | `failed` | 실패 이유 |
 
-저장 함수는 저장함 / 이미 저장됨 / 버림 중 하나를 돌려줍니다. 버리는 조건은 [backend.md](backend.md) 6장, 저장할 칸은 [database.md](database.md) 5장을 따릅니다.
+저장 함수는 `backend/practice/attempts.py`의 `save_result()`입니다. (🟡)
+
+- 약속과 다른 값이면 아무것도 저장하지 않고 `InvalidResult` 오류를 냅니다. 부른 쪽은 `failed`로 다시 넘겨 분석을 끝냅니다.
+- 기준별 점수는 `key`, `score`(0~100 정수), `reason`이 모두 있고 `key`가 겹치지 않는지만 확인합니다. ⬜ 항목의 이름과 개수가 확정되면 그것도 확인합니다.
+- ⬜ 전사문과 STT 모델은 전사문 테이블이 확정된 뒤에 받습니다. 그전에는 저장하지 않습니다.
+
+저장 함수는 저장함(`saved`) / 이미 저장됨(`already_saved`) / 버림(`discarded`) 중 하나를 돌려줍니다. 버리는 조건은 [backend.md](backend.md) 6장, 저장할 칸은 [database.md](database.md) 5장을 따릅니다.
 
 ## 6. 탈퇴
 
