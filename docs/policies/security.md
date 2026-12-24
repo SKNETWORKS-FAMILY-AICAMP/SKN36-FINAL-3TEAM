@@ -135,6 +135,7 @@ UP ID/PW 로그인과 관리자 로그인은 직접 만든 API만 사용합니�
 | `SESSION_COOKIE_DOMAIN` | 설정하지 않음 | 다른 주소와 쿠키를 나눠 쓰지 않음 |
 | `SESSION_COOKIE_AGE` | `7776000` (✅ 90일) | 회원 로그인 유지 기간 |
 | `SESSION_SAVE_EVERY_REQUEST` | `True` | 요청할 때마다 기간 연장 |
+| `SESSION_ENGINE` | `config.sessions` | 바뀐 것이 없는 요청은 기간만 늘림. 처리하는 동안 만료된 세션은 늘리지 않고 401. 동시에 온 다른 요청이 저장한 본인 확인 기록을 덮어쓰지 않음 |
 | `CSRF_COOKIE_SECURE` | 배포 `True` | HTTPS에서만 쿠키 전송 |
 | `CSRF_COOKIE_HTTPONLY` | `False` (기본값) | 화면이 토큰을 읽어 보내야 함 |
 | `CSRF_TRUSTED_ORIGINS` | 회원·관리자 웹 주소만 | 허용할 주소. `*` 금지 |
@@ -530,6 +531,17 @@ OTP를 확인할 때는 관리자 줄을 잠그고 아래를 한 트랜잭션에
 | 관리자 활동 | 이메일, UP ID, 이름, S3 임시 URL |
 
 주소의 `?` 뒤에는 Google의 `code`와 `state`, 녹음을 듣는 임시 주소의 토큰이 있습니다. 개발 서버의 로그는 `backend/config/logs.py`가 지웁니다. 운영 서버, 프록시, 저장소의 접속 로그는 배포할 때 같은 기준으로 설정합니다.
+
+운영의 서버 로그에는 허용한 정보만 남기고 나머지는 `(hidden)`으로 바꿉니다.
+
+| 남기는 정보 | 기준 |
+|---|---|
+| 문구 | `backend/config/logs.py`의 `ALLOWED_TEXTS`에 적은 문구만. 새 로그를 만들면 여기에도 추가 |
+| 문구에 들어가는 값 | 오류의 종류와 `ALLOWED_TEXTS`에 적은 값만 |
+| 요청 | 방식, 주소 모양(예: `/api/v1/practice/attempts/<uuid:attempt_id>`), 결과 코드. 실제 주소는 남기지 않음 |
+| 위치 | 시각, 로그 이름, 로그를 남긴 코드, 오류가 지나간 코드 |
+
+PostgreSQL도 저장하지 못한 줄의 값과 SQL을 자기 로그에 남깁니다. 운영 DB에서는 `log_error_verbosity`를 `terse`로, `log_min_error_statement`를 `panic`으로 정해 남지 않게 합니다.
 
 ### 관리자 활동 기록
 

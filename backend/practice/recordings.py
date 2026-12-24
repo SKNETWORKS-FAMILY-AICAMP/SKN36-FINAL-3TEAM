@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from accounts import deletion
@@ -74,7 +75,7 @@ def discard(key):
     try:
         storage.get().delete(key)
     except Exception as error:
-        logger.error("Unused recording was not deleted: %s", type(error).__name__)
+        logger.error("Unused recording was not deleted: %s", type(error))
 
 
 def keep_for_retry(attempt, now):
@@ -88,7 +89,7 @@ def keep_for_retry(attempt, now):
 
 
 def next_step(recording, now):
-    """이 녹음에 할 일: "move", "delete", 없으면 None"""
+    """이 녹음에 할 일: "move", "delete", 없으면 None. 바꾸면 find_unsettled()도 함께 바꾼다."""
     attempt = recording.attempt
     if recording.deleted_at or attempt.status in (Status.QUEUED, Status.PROCESSING):
         return None
@@ -183,11 +184,14 @@ def digest(files, key):
 
 
 def find_unsettled(now):
-    """정리할 것이 남은 연습 번호"""
-    rows = Recording.objects.select_related("attempt").exclude(
-        deleted_at__isnull=False, cleanup_key=""
+    """정리할 것이 남은 연습 번호. 녹음이 많아도 모두 읽지 않도록 next_step()의 조건을 DB에서 고른다."""
+    analyzing = Q(attempt__status__in=[Status.QUEUED, Status.PROCESSING])
+    done = Q(attempt__status=Status.COMPLETED) & (
+        Q(attempt__save_original=False) | Q(kind=Recording.Kind.TEMP)
     )
-    return [row.attempt_id for row in rows if row.cleanup_key or next_step(row, now)]
+    has_step = Q(deleted_at=None) & ~analyzing & (done | Q(expires_at__lte=now))
+    rows = Recording.objects.filter(~Q(cleanup_key="") | has_step)
+    return list(rows.values_list("attempt_id", flat=True))
 
 
 def find_orphans(now):

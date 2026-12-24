@@ -12,11 +12,17 @@ Kind = ConsentVersion.Kind
 
 # 회원 기능을 쓰려면 꼭 필요한 동의
 REQUIRED_KINDS = [Kind.TERMS, Kind.PRIVACY]
+TEXTS = [f"content_{language}" for language in User.Language.values]
 
 
-def get_current_versions(now=None):
-    """종류마다 now(기본은 지금)에 적용 중인 문구. 예: {"terms": <ConsentVersion>, ...}"""
+def get_current_versions(now=None, with_text=False):
+    """종류마다 now(기본은 지금)에 적용 중인 문구. 예: {"terms": <ConsentVersion>, ...}
+
+    회원 요청마다 부르므로 약관 전문은 읽지 않는다. 전문을 보여 줄 때만 with_text=True로 부른다.
+    """
     versions = ConsentVersion.objects.filter(effective_at__lte=now or timezone.now())
+    if not with_text:
+        versions = versions.defer(*TEXTS)
     # 오래된 것부터 넣으므로 종류마다 가장 최근 버전이 남는다.
     return {version.kind: version for version in versions.order_by("effective_at", "id")}
 
@@ -42,7 +48,11 @@ def get_consent_status(user):
     now = timezone.now()
     current = get_current_versions(now)
     valid = get_valid_kinds(user, now)
-    records = ConsentRecord.objects.filter(user=user).select_related("consent_version")
+    records = (
+        ConsentRecord.objects.filter(user=user)
+        .select_related("consent_version")
+        .defer(*[f"consent_version__{text}" for text in TEXTS])
+    )
     # 오래된 것부터 넣으므로 종류마다 마지막 동의가 남는다.
     latest = {record.consent_version.kind: record for record in records.order_by("id")}
 

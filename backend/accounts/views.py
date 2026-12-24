@@ -5,8 +5,6 @@ import logging
 from django.contrib.auth import authenticate
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -120,21 +118,18 @@ class SessionView(APIView):
 # ----- Google. 화면 이동 요청은 JSON 대신 이동할 곳을 보낸다 -----
 
 
-@never_cache
 @require_POST
 def start_google_login(request):
     """POST /auth/google/start: Google 화면으로 이동"""
     return google.start(request, request.POST.get("next"))
 
 
-@never_cache
 @require_GET
 def finish_google_login(request):
     """GET /auth/google/callback: Google이 회원의 브라우저를 돌려보내는 주소"""
     return google.callback(request)
 
 
-@method_decorator(never_cache, name="dispatch")
 class GoogleSignupView(APIView):
     """/auth/google/signup: 가입 대기 확인(GET), 가입 완료(POST), 그만두기(DELETE)"""
 
@@ -166,7 +161,7 @@ class CurrentConsentsView(APIView):
 
     def get(self, request):
         query = read(CurrentConsentSerializer, request.query_params)
-        versions = consents.get_current_versions()
+        versions = consents.get_current_versions(with_text=True)
         kind = query.get("kind")
         needed = [kind] if kind else consents.REQUIRED_KINDS
         # 문구가 없으면 동의를 받을 수 없다. 빈 목록을 보내면 동의할 것이 없다고 오해할 수 있다.
@@ -257,7 +252,7 @@ class DeletionEmailCodeView(APIView):
             mailer.send_deletion_code(email, code, user.language)
         except Exception as error:
             deletion_code.cancel(row)
-            logger.error("Deletion code was not sent: %s", type(error).__name__)
+            logger.error("Deletion code was not sent: %s", type(error))
             raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Email was not sent.") from None
         name, _, domain = email.rpartition("@")
         return Response(

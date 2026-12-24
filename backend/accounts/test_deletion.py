@@ -12,7 +12,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from accounts import consents, deletion
+from accounts import consents, deletion, views
 from accounts.models import ConsentRecord, DeletionRequest, User
 from accounts.test_consents import add_version
 from accounts.test_login import (
@@ -105,6 +105,18 @@ class ReauthTests(DeletionTestCase):
         self.confirm()
         self.browser.login(username="UP-TEST-002")
         self.assertError(self.request(), 403, "REAUTH_REQUIRED")
+
+    def test_slow_request_does_not_erase_reauth(self):
+        """먼저 시작한 조회가 본인 확인보다 늦게 끝나도 기록이 남는다."""
+        real = deletion.describe
+
+        def slow(user):
+            self.assertEqual(self.confirm().status_code, 200)
+            return real(user)
+
+        with patch("accounts.deletion.describe", slow):
+            self.assertEqual(self.browser.get("/me/deletion").status_code, 200)
+        self.assertEqual(self.request().status_code, 202)
 
     def test_wrong_input(self):
         for data, reason in [
@@ -369,6 +381,117 @@ class DeletionAtTheSameTimeTests(TransactionTestCase):
         self.assertEqual(results, [202] + [401] * 7)
         self.assertEqual(DeletionRequest.objects.count(), 1)
         self.assertNoSessionLeft()
+
+    def finish_late(self, path, change):
+        """change가 먼저 끝난 뒤에야 끝나는 조회 4개의 응답. 요청을 시작할 때 읽은 세션은 모두 예전 것이다."""
+        barrier, go = Barrier(5), Event()
+        real = views.session_info
+
+        def slow(user):
+            body = real(user)
+            barrier.wait(10)
+            go.wait(10)
+            return body
+
+        with patch("accounts.views.session_info", slow), ThreadPoolExecutor(4) as pool:
+            jobs = [
+                self.start(pool, partial(self.copy_browser().get, path)) for _ in range(4)
+            ]
+            barrier.wait(10)
+            change()
+            go.set()
+            return [job.result(10) for job in jobs]
+
+    def test_late_reads_keep_what_was_saved_meanwhile(self):
+        responses = self.finish_late("/auth/session", self.confirm)
+        self.assertEqual([response.status_code for response in responses], [200] * 4)
+        self.assertEqual(self.browser.send("post", "/me/deletion").status_code, 202)
+        self.assertNoSessionLeft()
+
+    def test_late_reads_do_not_bring_back_an_ended_session(self):
+        def log_out():
+            self.assertEqual(self.browser.send("post", "/auth/logout").status_code, 204)
+
+        def request_deletion():
+            self.confirm()
+            self.assertEqual(self.browser.send("post", "/me/deletion").status_code, 202)
+
+        for change in [log_out, self.end_sessions, request_deletion]:
+            with self.subTest(change.__name__):
+                self.browser.login()
+                for response in self.finish_late("/auth/session", change):
+                    self.assertError401(response)
+                self.assertNoSessionLeft()
+
+    def test_late_requests_do_not_extend_an_expired_session(self):
+        """시작할 때는 유효했지만 처리하는 동안 만료된 세션"""
+        past = timezone.now() - timedelta(seconds=1)
+
+        def expire():
+            Session.objects.update(expire_date=past)
+
+        for response in self.finish_late("/auth/session", expire):
+            self.assertError401(response)
+        self.assertError401(self.browser.get("/auth/session"))
+        # 세션의 내용을 바꾸는 요청도 같다. 저장하기 직전에 만료된 경우까지 본다.
+        real = deletion.save_reauth
+
+        def expire_and_save(session, user):
+            expire()
+            return real(session, user)
+
+        self.browser.login()
+        with patch("accounts.deletion.save_reauth", expire_and_save):
+            response = self.browser.send("post", "/me/deletion/reauth", {"password": PASSWORD})
+        self.assertError401(response)
+        for session in Session.objects.all():
+            self.assertEqual(session.expire_date, past)
+            self.assertNotIn(deletion.REAUTH, session.get_decoded())
+
+    def test_session_expires_right_before_it_is_saved(self):
+        """확인과 저장 사이에 만료될 틈이 없다. 세션을 저장하는 SQL이 실행되기 직전에 만료시킨다."""
+        past = timezone.now() - timedelta(seconds=1)
+
+        def expire_before_saving(execute, sql, params, many, context):
+            if sql.startswith('UPDATE "django_session"'):
+                with connection.cursor() as cursor:
+                    cursor.cursor.execute("UPDATE django_session SET expire_date = %s", [past])
+            return execute(sql, params, many, context)
+
+        for method, path, data in [
+            ("get", "/auth/session", None),  # 만료 시각만 저장
+            ("post", "/me/deletion/reauth", {"password": PASSWORD}),  # 내용까지 저장
+        ]:
+            with self.subTest(path):
+                self.browser.login()
+                with connection.execute_wrapper(expire_before_saving):
+                    response = self.browser.send(method, path, data)
+                self.assertError401(response)
+                session = Session.objects.get(session_key=self.browser.session_key)
+                self.assertEqual(session.expire_date, past)
+                self.assertNotIn(deletion.REAUTH, session.get_decoded())
+
+    def test_late_reads_do_not_undo_other_checks(self):
+        """조회가 늦게 끝나도 바뀐 비밀번호와 권한, 로그인한 지 1년이 지난 것은 그다음 요청에 적용된다."""
+
+        def change_password():
+            self.user.set_password("other-pass-1")
+            self.user.save()
+
+        def make_admin():
+            User.objects.filter(pk=self.user.pk).update(is_superuser=True)
+
+        def end_year():
+            session = self.copy_browser().client.session
+            session["login_at"] = int(time.time()) - 365 * 24 * 60 * 60
+            session.save()
+
+        for change in [end_year, make_admin, change_password]:
+            with self.subTest(change.__name__):
+                User.objects.filter(pk=self.user.pk).update(is_superuser=False)
+                self.assertEqual(self.browser.login().status_code, 200)
+                self.finish_late("/auth/session", change)
+                self.assertError401(self.browser.get("/auth/session"))
 
     def test_login_in_progress_is_ended_too(self):
         """다른 기기의 로그인이 세션 목록에 등록되기 직전에 탈퇴를 요청한 경우"""

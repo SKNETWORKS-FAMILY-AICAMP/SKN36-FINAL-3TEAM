@@ -128,6 +128,7 @@ AUTH_USER_MODEL = 'accounts.User'
 # 로그인한 지 1년이 지났는지는 accounts/auth.py에서 확인한다.
 SESSION_COOKIE_AGE = 90 * 24 * 60 * 60
 SESSION_SAVE_EVERY_REQUEST = True
+SESSION_ENGINE = 'config.sessions'  # 바뀐 것이 없는 요청은 만료 시각만 늘린다.
 # 운영에서는 HTTPS로만 쿠키를 보낸다.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
@@ -199,6 +200,7 @@ RECORDING_DIR = BASE_DIR / 'recordings'  # 이 안에서 DB마다 폴더를 나�
 # 로그 (docs/policies/security.md 8장)
 # 개발 서버(runserver)의 요청 로그에서 주소의 ? 뒤를 지운다. 나머지는 Django의 기본값과 같다.
 # 운영 서버와 프록시의 접속 로그는 여기서 바꿀 수 없으므로 배포할 때 따로 설정한다.
+# Django의 기본값은 DEBUG=False일 때 오류를 터미널에 남기지 않으므로, 운영에서는 아래에서 바꾼다.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -221,6 +223,12 @@ LOGGING = {
         'django.server': {'handlers': ['server'], 'level': 'INFO', 'propagate': False},
     },
 }
+if not DEBUG:
+    LOGGING['formatters']['errors'] = {'()': 'config.logs.ErrorFormatter'}
+    LOGGING['handlers']['errors'] = {'class': 'logging.StreamHandler', 'formatter': 'errors'}
+    # 401이나 404처럼 접속 로그에 이미 있는 것은 빼고, 서버 오류만 남긴다.
+    LOGGING['loggers']['django'] = {'handlers': ['errors'], 'level': 'ERROR', 'propagate': False}
+    LOGGING['root'] = {'handlers': ['errors'], 'level': 'WARNING'}
 
 
 # Django REST Framework
@@ -229,7 +237,7 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['accounts.auth.MemberAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['accounts.auth.Member'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
-    'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
+    'DEFAULT_PARSER_CLASSES': ['config.api.JSONParser'],
     'EXCEPTION_HANDLER': 'config.api.exception_handler',
 }
 

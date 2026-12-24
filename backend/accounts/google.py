@@ -104,7 +104,7 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
 
     def on_authentication_error(self, request, provider, error=None, exception=None, **kwargs):
         # 오류 내용에는 토큰이 들어 있을 수 있어 종류만 남긴다.
-        logger.warning("Google login failed: %s %s", error, type(exception).__name__)
+        logger.warning("Google login failed: %s %s", error, type(exception))
         raise ImmediateHttpResponse(HttpResponseRedirect(FAILED_PATH))
 
 

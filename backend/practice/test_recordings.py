@@ -5,6 +5,7 @@ import time
 import wave
 from datetime import timedelta
 from io import StringIO
+from itertools import product
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -326,6 +327,47 @@ class SettleTests(RecordingTestCase):
                         self.settle(recording)
                         (self.assertKept if save else self.assertDeleted)(recording)
                         self.assertEqual(recordings.find_unsettled(timezone.now()), [])
+
+    def test_unsettled_matches_next_step(self):
+        """DB에서 고른 것과 녹음마다 확인한 것이 모든 경우에 같다."""
+        now, expected = timezone.now(), set()
+        for number, (status, save, kind, expires_at, deleted_at, cleanup_key) in enumerate(
+            product(
+                Attempt.Status.values,
+                [True, False],
+                Recording.Kind.values,
+                [None, now - HOUR, now, now + HOUR],
+                [None, now],
+                ["", "temp/old.wav"],
+            )
+        ):
+            score = 80 if status == "completed" else None
+            recording = Recording.objects.create(
+                attempt=self.add_attempt(now, score, status=status, save_original=save),
+                s3_key=f"{kind}/{number}.wav",
+                duration_ms=1000,
+                kind=kind,
+                expires_at=expires_at,
+                deleted_at=deleted_at,
+                cleanup_key=cleanup_key,
+            )
+            if cleanup_key or recordings.next_step(recording, now):
+                expected.add(recording.attempt_id)
+        found = recordings.find_unsettled(now)
+        self.assertEqual((len(found), set(found)), (len(expected), expected))
+        self.assertTrue(0 < len(found) < Recording.objects.count())
+
+    def test_analysis_starts_after_the_recording_was_chosen(self):
+        """지울 녹음으로 고른 뒤에 다시 분석이 시작되면 지우지 않는다."""
+        recording = self.add_recording("failed", expires_at=timezone.now() - HOUR)
+        for status in ["queued", "processing"]:
+            Attempt.objects.update(status="failed")
+            [attempt_id] = recordings.find_unsettled(timezone.now())
+            Attempt.objects.update(status=status)
+            recordings.settle(attempt_id)
+            recording.refresh_from_db()
+            self.assertEqual((recording.deleted_at, self.files()), (None, [recording.s3_key]))
+            self.assertEqual(recordings.find_unsettled(timezone.now()), [])
 
     def test_broken_copy_is_never_kept(self):
         recording = self.add_recording()

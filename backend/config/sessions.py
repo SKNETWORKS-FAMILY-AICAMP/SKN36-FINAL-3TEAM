@@ -1,9 +1,11 @@
 from django.conf import settings
 from django.contrib.sessions.backends.base import UpdateError
+from django.contrib.sessions.backends.db import SessionStore as DjangoSessionStore
 from django.contrib.sessions.exceptions import SessionInterrupted
 from django.contrib.sessions.middleware import SessionMiddleware as DjangoSessionMiddleware
+from django.db.models.functions import Now
 from django.http import JsonResponse
-from django.utils.cache import add_never_cache_headers, patch_vary_headers
+from django.utils.cache import patch_vary_headers
 
 from .api import API_PREFIX, error_body
 
@@ -17,6 +19,26 @@ def is_admin_path(path):
     return path == ADMIN_PATH or path.startswith(ADMIN_PATH + "/")
 
 
+class SessionStore(DjangoSessionStore):
+    """바뀐 것이 없는 세션은 만료 시각만 저장한다. (settings.py의 SESSION_ENGINE)
+
+    Django는 조회만 한 요청도 처음에 읽은 세션을 통째로 다시 저장한다. 그러면 그사이에
+    다른 요청이 저장한 탈퇴 본인 확인이나 Google 로그인 상태가 사라진다.
+    """
+
+    def save(self, must_create=False):
+        if must_create or self.session_key is None:
+            return super().save(must_create)
+        values = {"expire_date": self.get_expiry_date()}
+        if self.modified:
+            values["session_data"] = self.encode(self._get_session())
+        # 처리하는 동안 로그아웃했거나 만료된 세션은 늦게 끝난 요청이 되살리지 않는다.
+        # 확인과 저장 사이에 만료되지 않도록 한 SQL에서 DB의 시각으로 확인하면서 저장한다.
+        alive = self.model.objects.filter(session_key=self.session_key, expire_date__gt=Now())
+        if not alive.update(**values):
+            raise UpdateError
+
+
 class SessionMiddleware(DjangoSessionMiddleware):
     """관리자 API와 나머지가 서로 다른 세션 쿠키를 쓰게 한다.
 
@@ -25,6 +47,8 @@ class SessionMiddleware(DjangoSessionMiddleware):
 
     요청을 처리하는 동안 다른 기기에서 로그아웃시켰으면 401을 보낸다.
     Django는 이때 400 화면을 보내서, 화면이 로그인이 끊긴 것을 알 수 없다.
+
+    API 응답에는 모두 no-store를 붙여 브라우저나 중간 서버에 저장되지 않게 한다.
     """
 
     def process_request(self, request):
@@ -38,21 +62,22 @@ class SessionMiddleware(DjangoSessionMiddleware):
             request.session = self.SessionStore()
 
     def process_response(self, request, response):
+        is_api = request.path.startswith(API_PREFIX)
         try:
             if is_admin_path(request.path_info):
-                return self.save_admin_session(request, response)
-            return super().process_response(request, response)
+                response = self.save_admin_session(request, response)
+            else:
+                response = super().process_response(request, response)
         except SessionInterrupted:
-            if not request.path.startswith(API_PREFIX):
+            if not is_api:
                 raise
             response = JsonResponse(error_body("AUTH_REQUIRED", "Login is required."), status=401)
-            if is_admin_path(request.path_info):
-                add_never_cache_headers(response)
-            return response
+        if is_api:
+            # max-age를 함께 보내면 0이어도 CloudFront가 400, 403 같은 오류를 저장할 수 있어 넣지 않는다.
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     def save_admin_session(self, request, response):
-        # 회원 정보가 든 응답이 브라우저나 중간 서버에 저장되지 않게 한다.
-        add_never_cache_headers(response)
         patch_vary_headers(response, ("Cookie",))
         session = request.session
         if session.is_empty():
