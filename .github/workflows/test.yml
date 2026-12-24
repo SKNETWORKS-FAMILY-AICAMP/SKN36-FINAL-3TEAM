@@ -1,0 +1,92 @@
+# PR마다 백엔드와 프론트엔드 테스트를 실행한다.
+# DB는 실행할 때마다 새로 만들고 끝나면 사라진다. 실제 회원 데이터, 운영 DB, AWS에는 연결하지 않는다.
+# 아래 값은 모두 이 테스트에서만 쓰는 가짜 값이다. 실제 비밀 값은 여기에 적지 않고, GitHub Secrets도 쓰지 않는다.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# 같은 PR에 다시 올리면 먼저 돌던 것은 멈춘다.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pilates_ci
+          POSTGRES_USER: pilates_ci
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pilates_ci -d pilates_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      UV_PYTHON: "3.13"
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      DJANGO_DEBUG: "True"
+      POSTGRES_DB: pilates_ci
+      POSTGRES_USER: pilates_ci
+      POSTGRES_PASSWORD: ci-only
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+
+    steps:
+      # 외부 작업은 내용이 바뀌지 않도록 커밋 번호로 고정한다. 뒤의 주석은 그 버전이다.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Check migrations
+        run: uv run --locked python backend/manage.py makemigrations --check --dry-run
+      - name: Test
+        run: uv run --locked python backend/manage.py test backend
+      # backend/contents에 __init__.py가 없어 위 명령이 찾지 못하므로 따로 실행한다.
+      - name: Test contents
+        run: uv run --locked python backend/manage.py test contents.tests
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
