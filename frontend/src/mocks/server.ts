@@ -200,6 +200,11 @@ function handle(method: string, path: string, body: unknown): Response {
 
   if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice))
   if (url.pathname === '/contents') return json(200, { items: mockMotions })
+  const motionId = url.pathname.match(/^\/contents\/([^/]+)$/)?.[1]
+  if (motionId) {
+    const motion = mockMotions.find((item) => encodeURIComponent(item.motionId) === motionId)
+    return motion ? json(200, { ...motion, videoUrl: null }) : fail(404, 'NOT_FOUND')
+  }
   if (url.pathname === '/practice/attempts') {
     const page = Number(url.searchParams.get('page') ?? 1)
     const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
