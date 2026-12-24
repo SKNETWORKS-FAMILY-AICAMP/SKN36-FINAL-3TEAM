@@ -10,6 +10,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts import consents, deletion
@@ -140,6 +141,17 @@ class ConsentTests(TestCase):
     def test_missing_text_does_not_skip_consent(self):
         ConsentVersion.objects.all().delete()
         self.assertEqual(consents.get_missing_kinds(self.user), ["terms", "privacy"])
+
+    def test_checking_consent_does_not_read_the_text(self):
+        """회원 요청마다 하는 확인이다. 약관 전문까지 읽으면 요청이 모두 느려진다."""
+        with CaptureQueriesContext(connection) as queries:
+            consents.save_consents(self.user, "en", {"terms": "v1", "privacy": "v1"})
+            self.assertEqual(consents.get_missing_kinds(self.user), [])
+            self.assertEqual(consents.get_consent_status(self.user)[0]["agreedVersion"], "v1")
+        for query in queries:
+            self.assertNotIn("content_", query["sql"])
+        with self.assertNumQueries(1):  # 문구를 보여 줄 때는 한 번에 읽는다.
+            self.assertEqual(consents.get_current_versions(with_text=True)["terms"].content_ko, "예시")
 
     def test_text_cannot_be_changed(self):
         """save()뿐 아니라 우회하는 방법도 모두 막는다. 아직 동의한 회원이 없어도 같다."""

@@ -1,9 +1,9 @@
 """/api/v1 API가 함께 쓰는 로그인 확인과 오류 형식 (docs/policies/api.md 1장)"""
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, RequestDataTooBig, SuspiciousOperation
 from django.http import Http404, JsonResponse
 from django.views.defaults import server_error
-from rest_framework import authentication, exceptions, serializers
+from rest_framework import authentication, exceptions, parsers, serializers
 from rest_framework.response import Response
 
 API_PREFIX = "/api/v1/"
@@ -49,6 +49,19 @@ class SessionAuthentication(authentication.SessionAuthentication):
         return "Session"
 
 
+# ----- 요청 본문 -----
+
+
+class JSONParser(parsers.JSONParser):
+    """괄호가 수만 겹인 JSON도 서버 오류(500)가 아니라 틀린 JSON(400)으로 거절한다."""
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        try:
+            return super().parse(stream, media_type, parser_context)
+        except RecursionError as error:
+            raise exceptions.ParseError() from error
+
+
 # ----- 목록 -----
 
 
@@ -83,7 +96,7 @@ def describe(error):
         # DRF의 오류 문구에는 회원이 입력한 값이 들어갈 수 있어 종류만 보낸다.
         return "VALIDATION_ERROR", "Invalid input.", first_codes(error.get_codes())
     if isinstance(error, exceptions.ParseError):
-        return "VALIDATION_ERROR", "Invalid JSON.", None
+        return "VALIDATION_ERROR", "Invalid request body.", None
     if isinstance(error, (exceptions.NotAuthenticated, exceptions.AuthenticationFailed)):
         return "AUTH_REQUIRED", "Login is required.", None
     if isinstance(error, exceptions.PermissionDenied):
@@ -102,6 +115,11 @@ def exception_handler(error, context):
         error = exceptions.NotFound()
     elif isinstance(error, PermissionDenied):
         error = exceptions.PermissionDenied()
+    # Django가 거절한 본문. 그대로 두면 공통 형식이 아니라 HTML을 보낸다.
+    elif isinstance(error, RequestDataTooBig):
+        error = ApiError(413, "REQUEST_TOO_LARGE", "Request body is too large.")
+    elif isinstance(error, SuspiciousOperation):  # 필드나 파일이 너무 많음
+        error = exceptions.ParseError()
     if not isinstance(error, exceptions.APIException):
         return None
 
@@ -117,7 +135,7 @@ def exception_handler(error, context):
 
 
 def handler500(request):
-    """DEBUG=False일 때만 쓰인다. 오류 내용은 서버 로그에만 남는다."""
+    """DEBUG=False일 때만 쓰인다. 오류의 종류와 위치는 서버 로그에만 남는다. (logs.py)"""
     if request.path.startswith(API_PREFIX):
         return JsonResponse(error_body("SERVER_ERROR", "Server error."), status=500)
     return server_error(request)

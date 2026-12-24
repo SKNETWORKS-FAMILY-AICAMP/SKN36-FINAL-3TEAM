@@ -136,7 +136,7 @@ def compare_audio(attempt, file):
         except FileNotFoundError:
             continue
         except Exception as error:
-            logger.error("Recording was not compared: %s", type(error).__name__)
+            logger.error("Recording was not compared: %s", type(error))
             raise ApiError(503, "TEMPORARILY_UNAVAILABLE") from None
         file.seek(0)
         return SAME if hashlib.file_digest(file, "sha256").digest() == old else DIFFERENT
@@ -165,6 +165,7 @@ def lock_attempt(attempt_id):
     attempt = (
         Attempt.objects.select_for_update(of=["self"])
         .select_related("processing_consent_record__consent_version")
+        .defer(*[f"processing_consent_record__consent_version__{text}" for text in consents.TEXTS])
         .get(pk=attempt_id)
     )
     return user, attempt
@@ -326,7 +327,7 @@ def settle(attempt_id):
     try:
         recordings.settle(attempt_id)
     except Exception as error:
-        logger.error("Recording was not settled: %s", type(error).__name__)
+        logger.error("Recording was not settled: %s", type(error))
 
 
 def stop_all(user, reason):

@@ -118,7 +118,7 @@ def check_otp(request, code):
             user, error = use_otp(request, pending["user"], code)
     except admin_otp.KeyUnavailable as cause:
         # 암호화 키 문제. 틀린 것으로 세지 않고 아무도 통과시키지 않는다.
-        logger.error("Admin OTP refused: %s", cause)
+        logger.error("Admin OTP refused: %s", str(cause))  # admin_otp.py에 적은 문구
         raise ApiError(503, "TEMPORARILY_UNAVAILABLE") from cause
     if error:
         raise error

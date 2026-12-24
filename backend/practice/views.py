@@ -7,8 +7,6 @@
 from django.core.management import CommandError
 from django.http import FileResponse
 from django.utils import timezone
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import never_cache
 from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -178,7 +176,6 @@ class RetryView(TestOnlyMixin, APIView):
         return accepted(attempt)
 
 
-@method_decorator(never_cache, name="dispatch")
 class RecordingUrlView(APIView):
     """GET /practice/attempts/{attemptId}/recording-url: 보관한 내 녹음을 들을 임시 주소"""
 
@@ -186,7 +183,6 @@ class RecordingUrlView(APIView):
         return Response(recordings.get_play_url(request.user, attempt_id))
 
 
-@method_decorator(never_cache, name="dispatch")
 class LocalRecordingView(APIView):
     """GET /dev/recordings: 위에서 준 개발용 주소. 운영과 S3에서는 항상 404"""
 
