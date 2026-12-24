@@ -188,6 +188,14 @@ EMAIL_TIMEOUT = 10  # 초
 DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_FROM', '')
 
 
+# 녹음 파일 (practice/storage.py)
+# local은 개발용으로 내 컴퓨터에 저장한다. 비우면 녹음을 저장하지 않는다.
+RECORDING_STORAGE = os.environ.get('RECORDING_STORAGE', '')
+if RECORDING_STORAGE not in ('', 'local'):
+    raise ImproperlyConfigured('RECORDING_STORAGE must be empty or local.')
+RECORDING_DIR = BASE_DIR / 'recordings'  # 이 안에서 DB마다 폴더를 나눈다.
+
+
 # 로그 (docs/policies/security.md 8장)
 # 개발 서버(runserver)의 요청 로그에서 주소의 ? 뒤를 지운다. 나머지는 Django의 기본값과 같다.
 # 운영 서버와 프록시의 접속 로그는 여기서 바꿀 수 없으므로 배포할 때 따로 설정한다.

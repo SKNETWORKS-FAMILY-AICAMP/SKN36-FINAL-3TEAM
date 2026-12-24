@@ -24,6 +24,9 @@ htmlcov/
 # 백엔드 로컬 DB
 /backend/db.sqlite3
 
+# 로컬에 저장한 테스트 녹음
+/backend/recordings/
+
 # 프론트엔드 설치 파일과 빌드 결과
 node_modules/
 dist/

@@ -1,0 +1,629 @@
+import io
+import os
+import tempfile
+import time
+import wave
+from datetime import timedelta
+from io import StringIO
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
+from django.db import connection
+from django.test import override_settings
+from django.utils import timezone
+
+from accounts import consents
+from accounts.models import DeletionRequest, User
+from config.api import ApiError
+from practice import audio, recordings, storage
+from practice.models import Attempt, Recording
+from practice.tests import API, PracticeTestCase
+
+HOUR = timedelta(hours=1)
+
+
+def make_wav(seconds=1.0, rate=8000, channels=1):
+    """소리가 없는 합성 녹음"""
+    file = io.BytesIO()
+    with wave.open(file, "wb") as sound:
+        sound.setparams((channels, 2, rate, 0, "NONE", ""))
+        sound.writeframes(bytes(round(seconds * rate) * channels * 2))
+    return file.getvalue()
+
+
+def upload(content=None, name="voice.wav"):
+    return SimpleUploadedFile(name, make_wav() if content is None else content, "audio/wav")
+
+
+@override_settings(RECORDING_STORAGE="local", DEBUG=True)
+class RecordingTestCase(PracticeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.start_clean()
+        # 여기서는 진짜 시각을 쓴다.
+        self.set_now(timezone.now())
+
+    def start_clean(self):
+        """새 폴더와 빈 녹음 기록으로 시작한다. 앞의 확인이 실패해도 다음 확인에 영향을 주지 않는다."""
+        Recording.objects.all().delete()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        change = override_settings(
+            RECORDING_DIR=self.root, TEST_DATA_DB=connection.settings_dict["NAME"]
+        )
+        change.enable()
+        self.addCleanup(change.disable)
+        self.folder = Path(storage.get().location)
+
+    def files(self):
+        return sorted(path.relative_to(self.folder).as_posix() for path in self.folder.rglob("*") if path.is_file())
+
+    def add_recording(self, status="completed", save=True, user=None, **changes):
+        key, milliseconds = recordings.save_temp(upload())
+        attempt = self.add_attempt(
+            timezone.now(), 80 if status == "completed" else None, user, status=status, save_original=save
+        )
+        return Recording.objects.create(
+            attempt=attempt, **{"s3_key": key, "duration_ms": milliseconds, **changes}
+        )
+
+    def settle(self, recording):
+        recordings.settle(recording.attempt_id)
+        recording.refresh_from_db()
+
+    def assertApiError(self, status, code, job, *args):
+        with self.assertRaises(ApiError) as caught:
+            job(*args)
+        self.assertEqual((caught.exception.status_code, caught.exception.code), (status, code))
+
+    def assertKept(self, recording):
+        name = recording.s3_key.partition("/")[2]
+        self.assertEqual(
+            (recording.kind, recording.s3_key, recording.cleanup_key, recording.deleted_at, recording.expires_at),
+            ("original", f"original/{name}", "", None, None),
+        )
+        self.assertEqual(self.files(), [f"original/{name}"])
+
+    def assertDeleted(self, recording):
+        self.assertIsNotNone(recording.deleted_at)
+        self.assertEqual(self.files(), [])
+
+
+class AudioTests(RecordingTestCase):
+    def test_length_is_read_from_the_file(self):
+        for seconds, expected in [(1, 1000), (0.0001, 1), (59.9999, 60_000), (60, 60_000)]:
+            with self.subTest(seconds):
+                self.assertEqual(audio.check(upload(make_wav(seconds, 10_000))), ("wav", expected))
+        self.assertEqual(audio.check(upload(make_wav(2, 48_000, 2), "x.mp3")), ("wav", 2000))
+        self.assertApiError(422, "AUDIO_TOO_LONG", audio.check, upload(make_wav(60.0001, 10_000)))
+
+    def test_what_is_not_audio(self):
+        good = make_wav()
+        for name, content in {
+            "빈 파일": b"",
+            "글자": b"hello",
+            "중간에 끊김": good[:-10],
+            "뒤에 더 붙임": good + bytes(100),
+            "소리가 없음": make_wav(0),
+            "머리말만": good[:12],
+            "초당 0번": good[:24] + bytes(4) + good[28:],
+            "압축 형식": good[:20] + b"\x55\x00" + good[22:],
+            "길이를 길게 적음": good[:40] + b"\xff\xff\xff\x00" + good[44:],
+            "webm": b"\x1a\x45\xdf\xa3" + bytes(100),
+        }.items():
+            with self.subTest(name):
+                self.assertApiError(422, "INVALID_AUDIO", recordings.save_temp, upload(content))
+        self.assertEqual(self.files(), [])
+
+    def test_length_in_the_header_is_not_trusted(self):
+        """90초 분량인데 머리말에는 1초라고 적은 파일"""
+        content = bytearray(make_wav(90))
+        content[40:44] = make_wav(1)[40:44]
+        content[4:8] = make_wav(1)[4:8]
+        self.assertApiError(422, "INVALID_AUDIO", audio.check, upload(bytes(content)))
+
+    def test_too_large(self):
+        with patch("practice.audio.MAX_BYTES", len(make_wav())):
+            audio.check(upload())
+            self.assertApiError(413, "FILE_TOO_LARGE", audio.check, upload(make_wav(1.1)))
+
+
+class SaveTests(RecordingTestCase):
+    def test_name_says_nothing_about_the_member(self):
+        key, milliseconds = recordings.save_temp(upload(name="../../UP-TEST-001.wav"))
+        self.assertRegex(key, r"\Atemp/[0-9a-f]{32}\.wav\Z")
+        self.assertEqual((self.files(), milliseconds), ([key], 1000))
+        self.assertEqual((self.folder / key).read_bytes(), make_wav())
+        self.assertNotEqual(recordings.save_temp(upload())[0], key)
+
+    def test_not_set_up(self):
+        for case in [{"RECORDING_STORAGE": ""}, {"DEBUG": False}]:
+            with self.subTest(case), override_settings(**case):
+                self.assertApiError(503, "TEMPORARILY_UNAVAILABLE", recordings.save_temp, upload())
+        self.assertEqual(self.files(), [])
+
+    def test_half_saved_file_is_deleted(self):
+        real = storage.LocalStorage.save
+
+        def fail(files, name, content):
+            real(files, name, ContentFile(content.read()[:10]))
+            raise OSError("disk full")
+
+        with patch.object(storage.LocalStorage, "save", fail), self.assertRaisesMessage(OSError, "disk full"):
+            recordings.save_temp(upload())
+        self.assertEqual(self.files(), [])
+
+    def test_failing_to_delete_does_not_hide_the_first_error(self):
+        with (
+            patch.object(storage.LocalStorage, "save", side_effect=OSError("disk full")),
+            patch.object(storage.LocalStorage, "delete", side_effect=OSError("SECRET temp/abc")),
+            self.assertLogs("practice.recordings") as logs,
+            self.assertRaisesMessage(OSError, "disk full"),
+        ):
+            recordings.save_temp(upload())
+        self.assertNotIn("SECRET", str(logs.output))
+
+    def test_file_being_written_is_not_seen(self):
+        """쓰는 도중에 실패하면 예전 파일이 그대로 남고, 쓰다 만 파일은 남지 않는다."""
+        files = storage.get()
+        files.save("original/a.wav", upload(b"old"))
+
+        class Broken(ContentFile):
+            def chunks(self, chunk_size=None):
+                yield b"new"
+                with files.open("original/a.wav") as file:
+                    seen.append(file.read())
+                raise OSError
+
+        seen = []
+        with self.assertRaises(OSError):
+            files.save("original/a.wav", Broken(b""))
+        self.assertEqual((seen, self.files()), ([b"old"], ["original/a.wav"]))
+        self.assertEqual((self.folder / "original/a.wav").read_bytes(), b"old")
+
+    def test_windows_waits_until_another_worker_closes_the_file(self):
+        job = Mock(side_effect=[PermissionError, PermissionError, "done"])
+        with patch("practice.storage.os") as system, patch("practice.storage.time.sleep"):
+            system.name = "nt"
+            self.assertEqual(storage.wait_for_file(job, "a"), "done")
+            job = Mock(side_effect=PermissionError)
+            with self.assertRaises(PermissionError):  # 끝없이 기다리지 않는다.
+                storage.wait_for_file(job)
+            system.name = "posix"
+            job = Mock(side_effect=PermissionError)
+            with self.assertRaises(PermissionError):
+                storage.wait_for_file(job)
+            job.assert_called_once()
+
+    def test_names_outside_the_folder(self):
+        for name in ["../secret.wav", "/etc/passwd", "temp/../../secret.wav"]:
+            with self.subTest(name), self.assertRaises(Exception):
+                storage.get().save(name, upload())
+
+
+class SettleTests(RecordingTestCase):
+    def test_saved_recording_is_moved_once(self):
+        recording = self.add_recording(expires_at=timezone.now() - HOUR)  # 다시 분석해서 완료됨
+        self.settle(recording)
+        self.assertKept(recording)
+        with patch.object(storage.LocalStorage, "save", side_effect=AssertionError):
+            self.settle(recording)
+        self.assertKept(recording)
+
+    def test_feedback_only_is_deleted(self):
+        recording = self.add_recording(save=False)
+        self.settle(recording)
+        self.assertDeleted(recording)
+        deleted_at = recording.deleted_at
+        self.settle(recording)
+        self.assertEqual(recording.deleted_at, deleted_at)
+
+    def test_already_missing_file_counts_as_deleted(self):
+        recording = self.add_recording(save=False)
+        storage.get().delete(recording.s3_key)
+        self.settle(recording)
+        self.assertDeleted(recording)
+
+    def test_missing_file_is_never_marked_as_kept(self):
+        """보관할 녹음이 사라졌으면 재생할 수 있다고 표시하지 않고, 정리할 때마다 실패로 알린다."""
+        recording = self.add_recording()
+        storage.get().delete(recording.s3_key)
+        for _ in range(2):
+            with self.assertRaises(FileNotFoundError):
+                self.settle(recording)
+            recording.refresh_from_db()
+            self.assertEqual((recording.kind, recording.deleted_at, self.files()), ("temp", None, []))
+            self.assertIn(recording.attempt_id, recordings.find_unsettled(timezone.now()))
+
+    def test_waiting_recordings_are_not_touched(self):
+        for status in ["queued", "processing"]:
+            recording = self.add_recording(status, expires_at=timezone.now() - HOUR)
+            self.settle(recording)
+            self.assertIsNone(recording.deleted_at)
+        self.assertEqual(len(self.files()), 2)
+
+    def test_failed_recordings_stay_for_24_hours_whatever_was_chosen(self):
+        for status in ["failed", "deferred"]:
+            for save in [True, False]:
+                with self.subTest(status=status, save=save):
+                    self.start_clean()
+                    recording = self.add_recording(status, save)
+                    now = timezone.now()
+                    recordings.keep_for_retry(recording.attempt, now)
+                    recordings.keep_for_retry(recording.attempt, now + HOUR)  # 또 실패
+                    self.settle(recording)
+                    self.assertEqual((recording.expires_at, recording.deleted_at), (now + 24 * HOUR, None))
+                    with patch("practice.recordings.timezone.now", return_value=now + 24 * HOUR):
+                        self.settle(recording)
+                    self.assertDeleted(recording)
+                    self.assertEqual(recording.kind, "temp")
+
+    def test_stops_anywhere_and_continues(self):
+        """어느 파일 작업에서 실패해도, 재생할 수 없는 채로 남았다가 다시 하면 끝난다."""
+        real = {name: getattr(storage.LocalStorage, name) for name in ["save", "open", "delete", "exists"]}
+        for save in [True, False]:
+            for name in real:
+                for nth in range(1, 7):
+                    with self.subTest(save=save, name=name, nth=nth):
+                        self.start_clean()
+                        recording = self.add_recording(save=save)
+                        calls = []
+
+                        def flaky(files, *args, _name=name, _nth=nth, _calls=calls, **kwargs):
+                            _calls.append(1)
+                            if len(_calls) == _nth:
+                                raise OSError
+                            return real[_name](files, *args, **kwargs)
+
+                        with patch.object(storage.LocalStorage, name, flaky):
+                            try:
+                                self.settle(recording)
+                            except OSError:
+                                recording.refresh_from_db()
+                                key = recording.s3_key
+                                if recording.deleted_at is None:
+                                    self.assertIn(key, self.files())  # DB가 가리키는 파일은 늘 있다.
+                                self.assertIn(recording.attempt_id, recordings.find_unsettled(timezone.now()))
+                        self.settle(recording)
+                        (self.assertKept if save else self.assertDeleted)(recording)
+                        self.assertEqual(recordings.find_unsettled(timezone.now()), [])
+
+    def test_broken_copy_is_never_kept(self):
+        recording = self.add_recording()
+        real = storage.LocalStorage.save
+
+        def cut(files, name, content):
+            return real(files, name, ContentFile(content.read()[:-1]))
+
+        with patch.object(storage.LocalStorage, "save", cut), self.assertRaises(OSError):
+            self.settle(recording)
+        recording.refresh_from_db()
+        self.assertEqual((recording.kind, len(self.files())), ("temp", 2))
+        self.settle(recording)  # 잘린 복사본을 다시 쓴다.
+        self.assertKept(recording)
+        self.assertEqual((self.folder / recording.s3_key).read_bytes(), make_wav())
+
+    def copy_while(self, change):
+        """복사하는 동안 change()가 일어난 경우"""
+        recording = self.add_recording()
+        real = storage.LocalStorage.save
+
+        def save(files, name, content):
+            result = real(files, name, content)
+            change(recording)
+            return result
+
+        with patch.object(storage.LocalStorage, "save", save):
+            self.settle(recording)
+        return recording
+
+    def start_deletion(self, recording=None):
+        now = timezone.now()
+        DeletionRequest.objects.create(
+            user=self.user,
+            status="processing",
+            requested_at=now - 8 * 24 * HOUR,
+            scheduled_at=now - 24 * HOUR,
+            started_at=now,
+        )
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+
+    def test_deletion_started_while_copying(self):
+        recording = self.copy_while(self.start_deletion)
+        self.assertEqual((recording.kind, self.files()), ("temp", [recording.s3_key]))
+
+    def test_deletion_finished_while_copying(self):
+        """다른 작업이 옮긴 원본까지 탈퇴 삭제로 지워졌으면, 늦게 만든 복사본도 남기지 않는다."""
+        real, done = storage.LocalStorage.save, []
+
+        def save(files, name, content):
+            if not done:
+                done.append(1)
+                recordings.settle(recording.attempt_id)
+                recording.refresh_from_db()
+                self.start_deletion()
+                files.delete(recording.s3_key)
+                Recording.objects.update(deleted_at=timezone.now())
+            return real(files, name, content)
+
+        recording = self.add_recording()
+        with patch.object(storage.LocalStorage, "save", save):
+            self.settle(recording)
+        self.assertEqual(self.files(), [])
+
+    def test_deletion_started_before_copying(self):
+        recording = self.add_recording()
+        self.start_deletion()
+        with patch.object(storage.LocalStorage, "save", side_effect=AssertionError):
+            self.settle(recording)
+        self.assertEqual((recording.kind, self.files()), ("temp", [recording.s3_key]))
+
+    def test_requested_deletion_does_not_stop_it(self):
+        """접수만 한 회원의 이미 제출한 연습은 끝까지 처리한다."""
+        now = timezone.now()
+        DeletionRequest.objects.create(user=self.user, requested_at=now, scheduled_at=now + DeletionRequest.WAIT)
+        recording = self.add_recording()
+        self.settle(recording)
+        self.assertKept(recording)
+
+    def test_moved_by_another_worker_while_copying(self):
+        def other(recording):
+            if not getattr(self, "done", False):
+                self.done = True
+                recordings.settle(recording.attempt_id)
+
+        self.assertKept(self.copy_while(other))
+
+    def test_moved_by_another_worker_after_copying(self):
+        """복사본을 확인하고 DB를 바꾸기 직전에 다른 작업이 끝낸 경우. 보관한 파일을 지우지 않는다."""
+        recording = self.add_recording()
+        real, calls = recordings.digest, []
+
+        def digest(files, key):
+            result = real(files, key)
+            calls.append(key)
+            if len(calls) == 2:
+                recordings.settle(recording.attempt_id)
+            return result
+
+        with patch("practice.recordings.digest", digest):
+            self.settle(recording)
+        self.assertKept(recording)
+
+
+class CommandTests(RecordingTestCase):
+    def run_command(self, *args):
+        out, err = StringIO(), StringIO()
+        try:
+            call_command("clear_recordings", *args, stdout=out, stderr=err)
+        except CommandError as error:
+            return f"{error}", err.getvalue()
+        return out.getvalue(), err.getvalue()
+
+    def make_old(self, key, hours=24):
+        at = time.time() - hours * 3600 - 1
+        os.utime(self.folder / key, (at, at))
+
+    def add_orphan(self, folder="temp", hours=24):
+        key, _ = recordings.save_temp(upload())
+        target = key.replace("temp", folder)
+        (self.folder / target).parent.mkdir(exist_ok=True)
+        (self.folder / key).rename(self.folder / target)
+        self.make_old(target, hours)
+        return target
+
+    def test_only_counts_without_delete(self):
+        self.add_recording(save=False)
+        self.add_orphan()
+        before = self.files()
+        self.assertIn("정리할 녹음 1개, 연결되지 않은 파일 1개", self.run_command()[0])
+        self.assertEqual(self.files(), before)
+        self.assertIsNone(Recording.objects.get().deleted_at)
+
+    def test_cleans_only_what_should_go(self):
+        kept = self.add_recording()
+        self.settle(kept)
+        waiting = self.add_recording("processing", expires_at=timezone.now() - HOUR)
+        failed = self.add_recording("failed", expires_at=timezone.now() + HOUR)
+        for recording in [kept, waiting, failed]:
+            self.make_old(recording.s3_key, 1000)
+        self.add_recording(save=False)
+        self.add_recording("failed", expires_at=timezone.now() - HOUR)
+        young = self.add_orphan(hours=23)
+        self.add_orphan()
+        self.add_orphan("original")
+        self.assertIn("정리할 녹음 2개, 연결되지 않은 파일 2개", self.run_command()[0])
+        self.run_command("--delete")
+        left = sorted([kept.s3_key, waiting.s3_key, failed.s3_key, young])
+        self.assertEqual(self.files(), left)
+        self.assertIn("0개, 연결되지 않은 파일 0개", self.run_command("--delete")[0])
+        self.assertEqual(self.files(), left)
+
+    def test_copy_being_moved_is_not_an_orphan(self):
+        recording = self.add_recording()
+        with patch.object(recordings.transaction, "atomic", side_effect=OSError), self.assertRaises(OSError):
+            recordings.settle(recording.attempt_id)
+        for key in self.files():
+            self.make_old(key)
+        self.assertEqual(len(self.files()), 2)
+        self.assertEqual(recordings.find_orphans(timezone.now()), [])
+
+    def test_one_failure_does_not_stop_the_rest(self):
+        first, second = self.add_recording(save=False), self.add_recording(save=False)
+        real = storage.LocalStorage.delete
+
+        def fail(files, name):
+            if name == first.s3_key:
+                raise OSError(f"SECRET {name}")
+            real(files, name)
+
+        with patch.object(storage.LocalStorage, "delete", fail):
+            message, errors = self.run_command("--delete")
+        self.assertIn("1개를 정리하지 못했습니다", message)
+        self.assertNotIn("SECRET", message + errors)
+        second.refresh_from_db()
+        self.assertIsNotNone(second.deleted_at)
+        self.assertIn("모두 정리했습니다", self.run_command("--delete")[0])
+        self.assertEqual(self.files(), [])
+
+    def test_refuses_production_and_missing_storage(self):
+        self.add_recording(save=False)
+        with override_settings(DEBUG=False):
+            self.assertIn("승인되지 않았습니다", self.run_command("--delete")[0])
+            self.assertIn("녹음 저장소가 없습니다", self.run_command()[0])
+        with override_settings(RECORDING_STORAGE=""):
+            self.assertIn("녹음 저장소가 없습니다", self.run_command("--delete")[0])
+        self.assertEqual(len(self.files()), 1)
+
+
+    def test_deletes_only_on_the_allowed_local_test_database(self):
+        recording = self.add_recording(save=False)
+        self.add_orphan()
+        before = self.files()
+        with override_settings(TEST_DATA_DB=""):
+            self.assertIn("TEST_DATA_DB", self.run_command("--delete")[0])
+            self.assertIn("정리할 녹음 1개", self.run_command()[0])  # 개수는 볼 수 있다.
+        with override_settings(TEST_DATA_DB="another_db"):
+            self.assertIn("TEST_DATA_DB", self.run_command("--delete")[0])
+        with patch.dict(connection.settings_dict, HOST="db.example.com"):
+            self.assertIn("내 컴퓨터의 DB", self.run_command("--delete")[0])
+        recording.refresh_from_db()
+        self.assertEqual((self.files(), recording.deleted_at), (before, None))
+
+
+class SeparateDatabaseTests(CommandTests):
+    """DB마다 폴더가 다르다. 위의 정리 테스트도 다른 DB의 녹음이 있는 상태에서 다시 돌린다."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = self.root / "db-other"
+        for name in ["temp/a.wav", "original/b.wav"]:
+            self.add_file(self.other / name)
+            self.add_file(self.root / name)  # 나누기 전에 저장한 파일
+        self.addCleanup(self.check_others)
+
+    def add_file(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(make_wav())
+        at = time.time() - 1000 * 3600
+        os.utime(path, (at, at))
+
+    def check_others(self):
+        for folder in [self.other, self.root]:
+            for name in ["temp/a.wav", "original/b.wav"]:
+                self.assertEqual((folder / name).read_bytes(), make_wav())
+
+    def test_folder_depends_on_the_database(self):
+        mine = storage.get_db_folder()
+        self.assertRegex(mine, r"\Adb-[0-9a-f]{16}\Z")
+        self.assertEqual(storage.get_db_folder(), mine)
+        # 같은 PostgreSQL에 늘 있는 다른 DB
+        other = connection.copy()
+        other.settings_dict["NAME"] = "postgres"
+        self.addCleanup(other.close)
+        self.assertNotEqual(storage.get_db_folder(other), mine)
+        for changes in [{"HOST": "db.example.com"}, {"PORT": "1"}]:
+            with self.subTest(changes), patch.dict(connection.settings_dict, changes):
+                self.assertNotEqual(storage.get_db_folder(), mine)
+
+    def test_two_databases_do_not_touch_each_other(self):
+        kept = self.add_recording()
+        self.settle(kept)
+        self.make_old(kept.s3_key)
+        with patch("practice.storage.get_db_folder", return_value="db-second"):
+            key, _ = recordings.save_temp(upload())
+            at = time.time() - 1000 * 3600
+            os.utime(self.root / "db-second" / key, (at, at))
+            # 다른 DB에서는 이 녹음이 보이지 않는다.
+            self.assertFalse(storage.get().exists(kept.s3_key))
+        self.assertIn("0개, 연결되지 않은 파일 0개", self.run_command("--delete")[0])
+        self.assertTrue((self.root / "db-second" / key).exists())
+        with patch("practice.storage.get_db_folder", return_value="db-second"):
+            Recording.objects.all().delete()  # 녹음 줄이 없는 다른 DB인 것처럼
+            self.assertIn("연결되지 않은 파일 1개", self.run_command("--delete")[0])
+        self.assertFalse((self.root / "db-second" / key).exists())
+        self.assertEqual(self.files(), [kept.s3_key])
+
+
+class PlayTests(RecordingTestCase):
+    def play(self, recording):
+        return self.client.get(f"{API}/practice/attempts/{recording.attempt_id}/recording-url")
+
+    def assertNotFound(self, response):
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {"code": "NOT_FOUND", "message": "NOT_FOUND", "details": None})
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def add_kept(self, user=None):
+        recording = self.add_recording(user=user)
+        self.settle(recording)
+        return recording
+
+    def test_listen(self):
+        recording = self.add_kept()
+        before = timezone.now()
+        response = self.play(recording)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        body = response.json()
+        self.assertEqual(set(body), {"url", "expiresAt"})
+        seconds = (timezone.datetime.fromisoformat(body["expiresAt"]) - before).total_seconds()
+        self.assertTrue(299 < seconds < 305)
+        for secret in [recording.s3_key, str(self.folder), recording.s3_key.partition("/")[2]]:
+            self.assertNotIn(secret, body["url"])
+        sound = self.client.get(body["url"])
+        content = b"".join(sound.streaming_content)  # 끝까지 읽어야 파일이 닫힌다.
+        self.assertEqual((sound.status_code, sound["Content-Type"]), (200, "audio/x-wav"))
+        self.assertIn("no-store", sound["Cache-Control"])
+        self.assertEqual(content, make_wav())
+
+    def test_every_reason_looks_the_same(self):
+        kept = self.add_kept()
+        other = self.add_kept(self.add_member("UP-TEST-002"))
+        lost = self.add_kept()
+        storage.get().delete(lost.s3_key)
+        expired = self.add_kept()
+        Recording.objects.filter(pk=expired.pk).update(expires_at=timezone.now())
+        deleted = self.add_recording(save=False)
+        self.settle(deleted)
+        cases = [other, lost, expired, deleted, self.add_recording(), self.add_recording("failed")]
+        for recording in cases:
+            self.assertNotFound(self.play(recording))
+        self.assertNotFound(self.play(Recording(attempt_id="9e2d7d61-6ce5-471c-8f78-ccd2e94273af")))
+        Attempt.objects.filter(pk=kept.attempt_id).update(status="failed")
+        self.assertNotFound(self.play(kept))
+        response = self.client.get(f"{API}/practice/attempts/not-a-uuid/recording-url")
+        self.assertEqual((response.status_code, response.json()["code"]), (404, "NOT_FOUND"))
+
+    def test_who_can_ask(self):
+        recording = self.add_kept()
+        with override_settings(RECORDING_STORAGE=""):
+            self.assertEqual(self.play(recording).status_code, 503)
+        now = timezone.now()
+        DeletionRequest.objects.create(user=self.user, requested_at=now, scheduled_at=now + DeletionRequest.WAIT)
+        self.assertEqual(self.play(recording).json()["code"], "ACCOUNT_DELETION_PENDING")
+        self.client.logout()
+        self.assertEqual(self.play(recording).json()["code"], "AUTH_REQUIRED")
+
+    def test_address_expires_and_cannot_be_changed(self):
+        url = self.play(self.add_kept()).json()["url"]
+        now = time.time()
+        with patch("django.core.signing.time.time", lambda: now + 295):
+            sound = self.client.get(url)
+            self.assertEqual((sound.status_code, b"".join(sound.streaming_content)), (200, make_wav()))
+        with patch("django.core.signing.time.time", lambda: now + 302):
+            self.assertNotFound(self.client.get(url))
+        for wrong in [url[:-1], url + "x", url.replace("token=", "token=x"), storage.LOCAL_URL]:
+            self.assertNotFound(self.client.get(wrong))
+        with override_settings(DEBUG=False):
+            self.assertNotFound(self.client.get(url))
+
+    def test_withdrawn_consent_does_not_decide_playing_yet(self):
+        """철회한 뒤의 재생은 기관이 정하기 전이라 지금처럼 둔다. (security.md 9장)"""
+        recording = self.add_kept()
+        consents.withdraw_recording_consent(self.user)
+        self.assertEqual(self.play(recording).status_code, 200)
