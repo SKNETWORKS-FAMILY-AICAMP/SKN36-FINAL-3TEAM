@@ -145,13 +145,13 @@ function DeletionDetail({ first }: { first: Deletion }) {
 
       <div className={styles.actions}>
         <p role="status" className={styles.progress}>{isProcessing && !refreshFailed && '삭제하고 있어요. 결과는 자동으로 바뀌어요.'}</p>
-        {status === 'received' && !deletion.canStart && (
+        {status === 'received' && !deletion.isDue && (
           <Notice>요청하고 7일이 지나야 삭제를 시작할 수 있어요. 그전에는 회원이 취소할 수 있어요.</Notice>
         )}
         {status === 'completed' && (
           <Notice>우리 DB와 파일 저장소에서 지운 것만 뜻해요. 외부 업체와 백업에 남은 데이터는 따로 확인해야 해요.</Notice>
         )}
-        {!canProcess && (deletion.canStart || status === 'partial_failed') && (
+        {!canProcess && (deletion.isDue || status === 'partial_failed') && (
           <Notice>삭제·보관 기준이 승인되기 전에는 처리할 수 없어요.</Notice>
         )}
         {error && <Notice kind="alert">{error}</Notice>}
@@ -161,8 +161,8 @@ function DeletionDetail({ first }: { first: Deletion }) {
             <Button variant="secondary" loading={refreshing} onClick={() => void handleRefresh()}>상태 다시 조회</Button>
           </>
         )}
-        {deletion.canStart && (
-          <Button variant="danger" disabled={!canProcess} onClick={() => setAsking(true)}>삭제 시작</Button>
+        {deletion.isDue && (
+          <Button variant="danger" disabled={!canProcess || !deletion.canStart} onClick={() => setAsking(true)}>삭제 시작</Button>
         )}
         {status === 'partial_failed' && (
           <Button disabled={!canProcess} loading={running} onClick={() => void run('retry')}>실패한 항목 다시 처리</Button>

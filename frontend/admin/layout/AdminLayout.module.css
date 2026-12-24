@@ -34,6 +34,12 @@
   cursor: pointer;
 }
 
+/* 넓은 창에서 내용이 왼쪽으로 쏠리지 않게 가운데에 둡니다. */
+.page {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
 @media (min-width: 600px) {
   .bar {
     padding-inline: var(--space-6);

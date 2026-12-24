@@ -36,6 +36,9 @@ export type DeletionSummary = {
   scheduledAt: string
   startedAt: string | null
   completedAt: string | null
+  /** 7일이 지나 처리할 차례인지 */
+  isDue: boolean
+  /** 지금 삭제를 시작할 수 있는지. 삭제·보관 기준이 승인되기 전에는 서버가 항상 false를 보냅니다. */
   canStart: boolean
 }
 

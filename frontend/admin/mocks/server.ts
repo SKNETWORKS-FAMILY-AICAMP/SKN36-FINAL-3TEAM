@@ -1,4 +1,5 @@
 import { fail, json } from '../../src/mocks/response'
+import type { MemberFilter } from '../adminApi'
 import type { AdminSession, Deletion, DeletionItem, DeletionStatus, Member } from '../types'
 import { mockMembers, readMockState, updateMockState, type MockDeletion, type MockState } from './state'
 
@@ -57,6 +58,7 @@ function toDeletion(request: MockDeletion): Deletion {
   const items = getItems(request, now)
   const status = getStatus(request, items)
   const scheduledAt = Date.parse(request.requestedAt) + WAIT
+  const isDue = status === 'received' && now >= scheduledAt
   const member = mockMembers.find(({ userId }) => userId === request.userId)
   // 회원 정보까지 지우면 누구인지 알 수 없습니다.
   const isErased = status === 'completed'
@@ -70,7 +72,8 @@ function toDeletion(request: MockDeletion): Deletion {
     scheduledAt: new Date(scheduledAt).toISOString(),
     startedAt: request.runs[0] ?? null,
     completedAt: isErased ? (items[items.length - 1].processedAt ?? null) : null,
-    canStart: status === 'received' && now >= scheduledAt,
+    isDue,
+    canStart: isDue, // 승인된 뒤의 화면을 확인할 수 있게 Mock에서는 시작할 수 있습니다.
     items,
   }
 }
@@ -92,9 +95,7 @@ function getMembers({ deletions }: MockState): Member[] {
   })
 }
 
-function toPage<T>(items: T[], query: URLSearchParams) {
-  const page = Number(query.get('page') ?? 1)
-  const pageSize = Number(query.get('pageSize') ?? 20)
+function toPage<T>(items: T[], page = 1, pageSize = 20) {
   return json(200, { items: items.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: items.length })
 }
 
@@ -162,15 +163,16 @@ function handle(method: string, path: string, body: unknown, background: boolean
   }
 
   if (route === 'GET /admin/auth/session') return json(200, toSession(state))
-  if (route === 'GET /admin/members') {
-    const keyword = (url.searchParams.get('keyword') ?? '').toLowerCase()
-    const memberType = url.searchParams.get('memberType')
+  if (route === 'POST /admin/members/search') {
+    const search = body as Partial<MemberFilter & { pageSize: number }>
+    const keyword = (search.keyword ?? '').toLowerCase()
+    const { memberType } = search
     const members = getMembers(state).filter(
       (member) =>
         (!memberType || member.memberType === memberType) &&
         (!keyword || [member.email, member.upId].some((value) => value?.toLowerCase().includes(keyword))),
     )
-    return toPage(members, url.searchParams)
+    return toPage(members, search.page, search.pageSize)
   }
   if (route === 'GET /admin/deletions') {
     const status = url.searchParams.get('status')
@@ -178,7 +180,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
       .map(toDeletion)
       .filter((deletion) => !status || deletion.status === status)
       .map(({ items: _items, ...summary }) => summary)
-    return toPage(deletions, url.searchParams)
+    return toPage(deletions, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
   }
 
   const [, , section, id, action] = url.pathname.split('/')

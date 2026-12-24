@@ -6,6 +6,7 @@ OTP를 통과하기 전에는 login()을 부르지 않으므로 로그인한 상
 
 import logging
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import django_otp
@@ -206,6 +207,29 @@ def is_still_allowed(request):
     return not is_expired(fresh.session[LOGIN_AT], active_at)
 
 
+@contextmanager
+def lock_request(view):
+    """관리자 API는 이 안에서 저장한다. 관리자를 잠그고 세션, 권한, OTP를 DB에서 다시 확인한다.
+
+    요청을 시작할 때 한 확인만 믿으면, 기다리는 동안 권한이 해제된 관리자의 요청이 저장될 수 있다.
+    회원 API의 auth.lock_request()와 같은 역할이다.
+    """
+    request = view.request._request
+    with transaction.atomic():
+        lock_user(request.user)
+        if not is_still_allowed(request):
+            raise ApiError(401, "AUTH_REQUIRED")
+        yield
+
+
+def save_log(view, action, success=True, target=None):
+    """관리자가 한 일을 기록한다. 기록하지 못하면 오류가 나서 조회한 내용도 보내지 않는다."""
+    with lock_request(view):
+        admin_log.write(
+            action, success, admin=view.request.user, target=target, request=view.request
+        )
+
+
 class AdminAuthentication(SessionAuthentication):
     """관리자 API의 로그인 확인. 관리자 쿠키만 읽는다. (config/sessions.py)"""
 
@@ -254,7 +278,7 @@ class AdminView(APIView):
         """처리하는 사이에 권한이 해제됐거나 로그인이 끝났으면, 만든 응답을 버리고 401을 보낸다.
 
         자동 새로고침은 세션을 저장하지 않아 끝난 세션을 알 수 없으므로 여기서 확인한다.
-        저장하는 API는 이미 저장한 뒤라서 이것만으로는 부족하다. 저장하기 전에 따로 확인한다.
+        저장하는 API는 이미 저장한 뒤라서 이것만으로는 부족하다. lock_request() 안에서 저장한다.
         """
         original = getattr(request, "_request", request)
         # 로그아웃이나 다시 로그인처럼 이 API가 스스로 끝낸 세션은 확인하지 않는다.

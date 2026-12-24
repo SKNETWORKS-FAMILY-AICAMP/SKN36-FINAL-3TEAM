@@ -251,7 +251,7 @@ class AdminSessionTests(AdminTestCase):
             self.assertError(self.browser.session(), 401, "AUTH_REQUIRED")
 
     def test_time_runs_out_while_a_request_is_running(self):
-        """시작할 때는 만료 전이었지만 응답하기 직전에 만료된 요청"""
+        """시작할 때는 만료 전이었지만 응답하거나 저장하기 직전에 만료된 요청"""
         real = admin_views.AdminSessionView.get
         login_at = SessionStore(self.browser.admin_key)[auth.LOGIN_AT]
         cases = [
@@ -263,25 +263,29 @@ class AdminSessionTests(AdminTestCase):
             (230, 239.9, 240.1, False, False),
         ]
         for active, start, end, background, passes in cases:
-            with self.subTest(end=end, background=background):
-                session = SessionStore(self.browser.admin_key)
-                session[admin_auth.ACTIVE_AT] = login_at + active * MINUTE
-                session.save()
-                minutes = [start]
+            for saves in [False, True]:
+                with self.subTest(end=end, background=background, saves=saves):
+                    session = SessionStore(self.browser.admin_key)
+                    session[admin_auth.ACTIVE_AT] = login_at + active * MINUTE
+                    session.save()
+                    minutes, count = [start], AdminLog.objects.count()
 
-                def slow(view, request, _end=end, _minutes=minutes):
-                    response = real(view, request)
-                    _minutes[0] = _end
-                    return response
+                    def slow(view, request, _end=end, _minutes=minutes, _saves=saves):
+                        response = real(view, request)
+                        _minutes[0] = _end
+                        if _saves:
+                            admin_auth.save_log(view, "member_search")
+                        return response
 
-                with (
-                    patch.object(admin_views.AdminSessionView, "get", slow),
-                    patch("accounts.admin_auth.time.time", lambda m=minutes: login_at + m[0] * MINUTE),
-                ):
-                    headers = {"X-Background": "1"} if background else {}
-                    response = copy_admin(self.browser).session(**headers)
-                self.assertEqual(response.status_code, 200 if passes else 401)
-                self.assertEqual("admin" in response.json(), passes)
+                    with (
+                        patch.object(admin_views.AdminSessionView, "get", slow),
+                        patch("accounts.admin_auth.time.time", lambda m=minutes: login_at + m[0] * MINUTE),
+                    ):
+                        headers = {"X-Background": "1"} if background else {}
+                        response = copy_admin(self.browser).session(**headers)
+                    self.assertEqual(response.status_code, 200 if passes else 401)
+                    self.assertEqual("admin" in response.json(), passes)
+                    self.assertEqual(AdminLog.objects.count() - count, int(saves and passes))
 
     def test_ends_at_once_when_the_account_changes(self):
         changes = {

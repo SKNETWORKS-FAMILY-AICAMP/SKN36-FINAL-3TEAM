@@ -2,7 +2,9 @@
 
 from rest_framework import serializers
 
-from .models import ConsentVersion, User
+from config.api import PageSerializer
+
+from .models import ConsentVersion, DeletionRequest, User
 
 Kind = ConsentVersion.Kind
 
@@ -22,6 +24,17 @@ class AdminLoginSerializer(PasswordSerializer):
 
 class OtpSerializer(serializers.Serializer):
     code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False)
+
+
+class MemberSearchSerializer(PageSerializer):
+    keyword = serializers.CharField(max_length=254, default="", allow_blank=True)
+    memberType = serializers.ChoiceField(
+        choices=User.MemberType.choices, default=None, allow_null=True
+    )
+
+
+class DeletionListSerializer(PageSerializer):
+    status = serializers.ChoiceField(choices=DeletionRequest.Status.choices, default=None)
 
 
 class SettingsSerializer(serializers.Serializer):

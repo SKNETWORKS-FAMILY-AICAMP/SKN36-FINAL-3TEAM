@@ -3,7 +3,7 @@
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, JsonResponse
 from django.views.defaults import server_error
-from rest_framework import authentication, exceptions
+from rest_framework import authentication, exceptions, serializers
 from rest_framework.response import Response
 
 API_PREFIX = "/api/v1/"
@@ -47,6 +47,16 @@ class SessionAuthentication(authentication.SessionAuthentication):
     def authenticate_header(self, request):
         # 이 값이 있어야 로그인하지 않은 요청에 403이 아니라 401을 보낸다.
         return "Session"
+
+
+# ----- 목록 -----
+
+
+class PageSerializer(serializers.Serializer):
+    """목록 API의 쪽 번호. 범위를 벗어나면 400"""
+
+    page = serializers.IntegerField(default=1, min_value=1, max_value=1_000_000)
+    pageSize = serializers.IntegerField(default=20, min_value=1, max_value=100)
 
 
 # ----- 오류 형식 -----

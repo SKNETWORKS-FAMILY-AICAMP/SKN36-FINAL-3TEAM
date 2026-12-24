@@ -8,4 +8,16 @@ urlpatterns = [
     path("auth/otp", admin_views.AdminOtpView.as_view()),
     path("auth/session", admin_views.AdminSessionView.as_view()),
     path("auth/logout", admin_views.AdminLogoutView.as_view()),
+    path("members/search", admin_views.MemberSearchView.as_view()),
+    path("members/<int:user_id>", admin_views.MemberView.as_view()),
+    path("deletions", admin_views.DeletionsView.as_view()),
+    path("deletions/<int:request_id>", admin_views.DeletionView.as_view()),
+    path(
+        "deletions/<int:request_id>/start",
+        admin_views.RefusedDeletionView.as_view(action="deletion_start"),
+    ),
+    path(
+        "deletions/<int:request_id>/retry",
+        admin_views.RefusedDeletionView.as_view(action="deletion_retry"),
+    ),
 ]

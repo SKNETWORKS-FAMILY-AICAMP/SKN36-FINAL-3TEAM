@@ -6,6 +6,7 @@ import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { formatScore } from '../../src/components/format'
 import { getMembers, type MemberFilter } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
+import { useAdmin } from '../session/context'
 import { deletionStatusText, getMemberName, memberTypeText } from '../text'
 import type { MemberType } from '../types'
 import styles from './Members.module.css'
@@ -13,12 +14,19 @@ import MemberTabs from './MemberTabs'
 import Pager from './Pager'
 import { useAdminLoad } from './useAdminLoad'
 
+/** 방문 기록에 남기는 검색 조건과, 검색한 관리자의 번호 */
+type SavedFilter = MemberFilter & { adminId: string }
+
 const noFilter: MemberFilter = { keyword: '', memberType: null, page: 1 }
 
 export default function MembersPage() {
   const navigate = useNavigate()
   // 이메일과 UP ID가 주소와 서버 로그에 남지 않도록, 검색 조건은 주소 대신 방문 기록의 state에 둡니다.
-  const { keyword, memberType, page } = (useLocation().state as MemberFilter | null) ?? noFilter
+  const saved = useLocation().state as SavedFilter | null
+  const { state } = useAdmin()
+  const adminId = state.status === 'admin' ? state.session.admin.id : ''
+  // 다른 관리자가 검색한 조건은 뒤로 가기를 해도 쓰지 않습니다.
+  const { keyword, memberType, page } = saved?.adminId === adminId ? saved : noFilter
   useTitle('회원 관리')
 
   const load = useCallback(
@@ -28,7 +36,7 @@ export default function MembersPage() {
   const members = useAdminLoad(load)
 
   function move(change: Partial<MemberFilter>) {
-    void navigate('/members', { state: { keyword, memberType, page: 1, ...change } })
+    void navigate('/members', { state: { adminId, keyword, memberType, page: 1, ...change } satisfies SavedFilter })
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {

@@ -63,8 +63,10 @@ export default function AdminLayout() {
           <button type="button" disabled={signingOut} onClick={() => void handleSignOut()}>로그아웃</button>
         </header>
         <main id="main" className={nav.main} tabIndex={-1}>
-          {errorCode && <Notice kind="alert">{getErrorText(errorCode)}</Notice>}
-          <Outlet />
+          <div className={styles.page}>
+            {errorCode && <Notice kind="alert">{getErrorText(errorCode)}</Notice>}
+            <Outlet />
+          </div>
         </main>
       </div>
       <ScrollRestoration />
