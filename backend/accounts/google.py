@@ -22,6 +22,7 @@ from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
+from rest_framework.exceptions import Throttled
 
 from config.api import ApiError
 
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 PROVIDER = "google"
 PENDING = "google_signup"  # 가입 대기 정보를 저장하는 세션 칸
-# TODO(PENDING): 임시 값. 가입 대기를 유지할 시간이 확정되면 수정
+# TODO(PENDING): 임시 값. 로그인을 마치지 않은 세션과 가입 대기를 유지할 시간이 확정되면 수정
 PENDING_SECONDS = 30 * 60
 
 FAILED_PATH = "/login?error=google"
@@ -58,6 +59,14 @@ def start(request, next_path):
     if not is_ready():
         logger.error("Google login refused: GOOGLE_* settings are missing.")
         return HttpResponseRedirect(FAILED_PATH)
+    try:
+        login_limits.count_google_start(request)
+    except (Throttled, ApiError):  # 너무 많이 시작했거나 IP를 알 수 없음. 세션을 만들지 않는다.
+        return HttpResponseRedirect(FAILED_PATH)
+    # 로그인을 마치지 않으면 이 세션도 가입 대기와 같은 시간 뒤에 끝난다. 로그인하면 새 세션(90일)으로 바뀐다.
+    # 가입 대기 중이면 이미 끝날 시각이 있다. 다시 눌러도 이름과 이메일이 더 오래 남지 않게 늘리지 않는다.
+    if get_pending(request.session) is None:
+        request.session.set_expiry(timezone.now() + timedelta(seconds=PENDING_SECONDS))
     provider = get_adapter().get_provider(request, PROVIDER)
     provider.oauth2_adapter_class = GoogleAdapter
     # nonce는 Google이 ID 토큰에 그대로 넣어 준다. 다른 로그인의 토큰을 끼워 넣지 못하게 한다.

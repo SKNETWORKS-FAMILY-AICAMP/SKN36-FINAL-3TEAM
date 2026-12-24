@@ -2,15 +2,22 @@
 
 import ast
 import io
+import json
 import logging
 import os
 import subprocess
 import sys
+from secrets import token_hex, token_urlsafe
+from string import ascii_letters, digits
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.core.management import call_command
+from django.core.management.base import SystemCheckError
+from django.core.management.utils import get_random_secret_key
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -22,6 +29,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.auth import LoggedIn
+from accounts.checks import POSTGRES_VALUES
 from config.api import ApiError
 from config.logs import ALLOWED_TEXTS, ErrorFormatter
 from config.urls import handler500  # noqa: F401  아래 시험용 주소에서도 같은 500 처리를 쓴다.
@@ -364,3 +372,186 @@ logging.getLogger("accounts.views").error("Deletion code was not sent: %s", secr
         self.assertEqual(log.count("Deletion code was not sent: (hidden)"), 1)
         self.assertNotIn("SECRET", log)
         self.assertNotIn("Not Found", log)
+
+
+class ServerSettingsTests(SimpleTestCase):
+    """개발과 운영에서 달라지는 설정. 설정은 서버를 켤 때 정해지므로 새 프로그램에서 읽는다."""
+
+    HTTPS = {"SECURE_SSL_REDIRECT": True, "SECURE_PROXY_SSL_HEADER": ("HTTP_X_FORWARDED_PROTO", "https")}
+
+    def read(self, debug, **values):
+        """서버를 켰을 때의 설정. 켜지지 않으면 오류 문구"""
+        code = """
+import json
+from django.conf import settings
+names = ["ALLOWED_HOSTS", "SECURE_SSL_REDIRECT", "SECURE_PROXY_SSL_HEADER", "SECURE_HSTS_SECONDS", "SESSION_COOKIE_SECURE"]
+print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABASES["default"]["OPTIONS"]]))
+"""
+        # 내 컴퓨터의 .env에 적은 값이 섞이지 않게 모두 정해 준다.
+        empty = dict.fromkeys(["ALLOWED_HOSTS", "TRUST_PROTO_HEADER", "POSTGRES_SSLROOTCERT"], "")
+        env = {
+            **os.environ, **empty, "HSTS_SECONDS": "3600", "DJANGO_DEBUG": str(debug),
+            "DJANGO_SETTINGS_MODULE": "config.settings", **values,
+        }  # fmt: skip
+        result = subprocess.run(
+            [sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True
+        )
+        return result.stderr if result.returncode else json.loads(result.stdout)
+
+    def test_development_stays_as_it_was(self):
+        self.assertEqual(self.read(True), [[], False, None, 0, False, {}])
+
+    def test_production(self):
+        """아무것도 적지 않아도 안전한 쪽이다. 주소를 적기 전에는 모든 요청을 거절한다."""
+        self.assertEqual(self.read(False), [[], True, None, 3600, True, {"sslmode": "verify-full", "sslrootcert": ""}])
+        self.assertEqual(
+            self.read(
+                False, ALLOWED_HOSTS="app.example.com, admin.example.com", TRUST_PROTO_HEADER="True",
+                HSTS_SECONDS="0", POSTGRES_SSLROOTCERT="/etc/db ca.pem",
+            ),
+            [
+                ["app.example.com", "admin.example.com"], True, ["HTTP_X_FORWARDED_PROTO", "https"], 0, True,
+                {"sslmode": "verify-full", "sslrootcert": "/etc/db ca.pem"},
+            ],
+        )  # fmt: skip
+
+    def test_wrong_values_stop_the_server(self):
+        for values in [
+            {"ALLOWED_HOSTS": "*"},
+            {"ALLOWED_HOSTS": "app.example.com,.example.com"},
+            {"HSTS_SECONDS": "1h"},
+        ]:
+            with self.subTest(values):
+                error = self.read(False, **values)
+                self.assertIn("ImproperlyConfigured", error)
+                self.assertIn(next(iter(values)), error)
+
+    def test_http_goes_to_https(self):
+        with self.settings(ALLOWED_HOSTS=["app.example.com"], SECURE_HSTS_SECONDS=3600, **self.HTTPS):
+            client = Client(headers={"host": "app.example.com"})
+            response = client.get("/api/health/")
+            self.assertEqual((response.status_code, response["Location"]), (301, "https://app.example.com/api/health/"))
+            response = client.get("/api/health/", headers={"x-forwarded-proto": "https"})
+            self.assertEqual((response.status_code, response.json()), (200, {"status": "ok"}))
+            self.assertEqual(response["Strict-Transport-Security"], "max-age=3600")
+            for host in ["evil.example.com", "10.0.0.5"]:
+                response = client.get("/api/health/", headers={"host": host, "x-forwarded-proto": "https"})
+                self.assertEqual(response.status_code, 400)
+
+    def test_load_balancer_health_check(self):
+        """로드밸런서는 내부 IP와 http로 물어본다. DB를 쓰면 SimpleTestCase가 실패한다."""
+        with self.settings(ALLOWED_HOSTS=["app.example.com"], **self.HTTPS):
+            client = Client(headers={"host": "10.0.0.5:8000"})
+            for method in [client.get, client.head]:
+                response = method("/healthz")
+                self.assertEqual((response.status_code, response["Cache-Control"]), (200, "no-store"))
+                self.assertFalse(response.cookies)
+            self.assertEqual(client.get("/healthz").content, b"ok")
+            # 이 주소의 조회만 확인을 거치지 않는다.
+            for path in ["/healthz/", "/healthz/x", "//healthz", "/api/health/", "/api/v1/auth/session", "/"]:
+                with self.subTest(path):
+                    self.assertEqual(client.get(path).status_code, 400)
+            self.assertEqual(client.post("/healthz").status_code, 400)
+
+    def test_header_is_ignored_unless_it_is_trusted(self):
+        with self.settings(ALLOWED_HOSTS=["app.example.com"], SECURE_SSL_REDIRECT=True):
+            client = Client(headers={"host": "app.example.com", "x-forwarded-proto": "https"})
+            self.assertEqual(client.get("/api/health/").status_code, 301)
+
+
+@override_settings(
+    DEBUG=False, ALLOWED_HOSTS=["app.example.com"], POSTGRES_SSLROOTCERT=__file__, SECRET_KEY=token_hex(40),
+    OTP_ENCRYPTION_KEYS=[Fernet.generate_key().decode()], ALLAUTH_TRUSTED_PROXY_COUNT=2,
+    SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+    GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret",
+    GOOGLE_CALLBACK_URL="https://app.example.com/api/v1/auth/google/callback",
+    EMAIL_SENDER="smtp", EMAIL_HOST="smtp.example.com", EMAIL_HOST_USER="user", EMAIL_HOST_PASSWORD="password",
+    DEFAULT_FROM_EMAIL="no-reply@example.com",
+)  # fmt: skip
+class DeployCheckTests(SimpleTestCase):
+    """배포 전에 실행하는 manage.py check --deploy. 오류가 있으면 0이 아닌 값으로 끝나 배포가 멈춘다."""
+
+    def check(self, **values):
+        env = dict.fromkeys(["TRUSTED_PROXY_COUNT", *POSTGRES_VALUES], "1") | values
+        with patch.dict(os.environ, env):
+            call_command("check", deploy=True, stdout=io.StringIO(), stderr=io.StringIO())
+
+    def test_everything_is_set(self):
+        self.check()
+
+    def test_each_missing_value_stops_the_deploy(self):
+        for name, setting in [
+            ("DJANGO_DEBUG", {"DEBUG": True}),
+            ("DJANGO_SECRET_KEY", {"SECRET_KEY": "short"}),
+            ("ALLOWED_HOSTS", {"ALLOWED_HOSTS": []}),
+            ("POSTGRES_SSLROOTCERT", {"POSTGRES_SSLROOTCERT": ""}),
+            ("POSTGRES_SSLROOTCERT", {"POSTGRES_SSLROOTCERT": __file__ + ".none"}),  # 파일이 없음
+            ("OTP_ENCRYPTION_KEYS", {"OTP_ENCRYPTION_KEYS": []}),
+            ("OTP_ENCRYPTION_KEYS", {"OTP_ENCRYPTION_KEYS": ["wrong"]}),
+            ("GOOGLE_CLIENT_ID", {"GOOGLE_CLIENT_ID": ""}),
+            ("GOOGLE_CLIENT_SECRET", {"GOOGLE_CLIENT_SECRET": ""}),
+            ("GOOGLE_CALLBACK_URL", {"GOOGLE_CALLBACK_URL": ""}),
+            ("EMAIL_SENDER", {"EMAIL_SENDER": "console"}),  # 개발용
+            ("EMAIL_HOST", {"EMAIL_HOST": ""}),
+            ("EMAIL_HOST_USER", {"EMAIL_HOST_USER": ""}),
+            ("EMAIL_HOST_PASSWORD", {"EMAIL_HOST_PASSWORD": ""}),
+            ("EMAIL_FROM", {"DEFAULT_FROM_EMAIL": ""}),
+            ("TRUST_PROTO_HEADER", {"SECURE_PROXY_SSL_HEADER": None}),
+        ]:
+            with self.subTest(setting), self.settings(**setting), self.assertRaises(SystemCheckError) as error:
+                self.check()
+            self.assertIn(name, str(error.exception))
+        for name in ["TRUSTED_PROXY_COUNT", *POSTGRES_VALUES]:
+            with self.subTest(name), self.assertRaises(SystemCheckError) as error:
+                self.check(**{name: ""})
+            self.assertIn(name, str(error.exception))
+        # 프록시가 없으면 헤더가 필요 없다.
+        with self.settings(SECURE_PROXY_SSL_HEADER=None, ALLAUTH_TRUSTED_PROXY_COUNT=0):
+            self.check()
+
+    def test_weak_secret_key_stops_the_deploy(self):
+        for key in [
+            "a" * 60, "ab" * 30, "abcde" * 12, "password123!" * 5, token_hex(12) * 4,
+            ascii_letters + digits, digits * 6, "django-insecure-" + token_hex(40), token_hex(24),
+        ]:  # fmt: skip
+            with self.subTest(key), self.settings(SECRET_KEY=key), self.assertRaises(SystemCheckError) as error:
+                self.check()
+            self.assertIn("DJANGO_SECRET_KEY", str(error.exception))
+            self.assertNotIn(key, str(error.exception))
+        # README의 방법으로 만든 값과 자주 쓰는 다른 방법으로 만든 값
+        for key in [get_random_secret_key(), token_hex(25), token_urlsafe(50)]:
+            with self.subTest(key), self.settings(SECRET_KEY=key):
+                self.check()
+
+    def test_wrong_callback_stops_the_deploy(self):
+        path = "/api/v1/auth/google/callback"
+        hosts = ["app.example.com", "www.example.com", "localhost", "10.0.0.5", "internal"]
+        with self.settings(ALLOWED_HOSTS=hosts):
+            for url in [
+                f"http://app.example.com{path}", f"https://{path}", f"https:{path}", path, f"//app.example.com{path}",
+                # 허용하지 않은 도메인
+                f"https://evil.example.net{path}", f"https://app.example.com.evil.net{path}",
+                f"https://sub.app.example.com{path}", f"https://example.com{path}",
+                # 허용했더라도 실제 도메인이 아님
+                f"https://localhost{path}", f"https://10.0.0.5{path}", f"https://internal{path}",
+                # 잘못된 요소
+                f"https://user:pw@app.example.com{path}", f"https://app.example.com@evil.net{path}",
+                f"https://app.example.com:8443{path}", f"https://app.example.com:wrong{path}",
+                f"https://app.example.com{path}?next=/", f"https://app.example.com{path}#x",
+                f"https://app.example.com{path}/", f"https://app.example.com/..{path}",
+                f" https://app.example.com{path}", f"https://app.example.com{path}\n",
+                f"https://app.example.com\\{path}", f"https://[{path}",
+            ]:  # fmt: skip
+                with self.subTest(url), self.settings(GOOGLE_CALLBACK_URL=url):
+                    with self.assertRaises(SystemCheckError) as error:
+                        self.check()
+                    self.assertIn("GOOGLE_CALLBACK_URL", str(error.exception))
+            for host in ["app.example.com", "www.example.com"]:
+                with self.subTest(host), self.settings(GOOGLE_CALLBACK_URL=f"https://{host}{path}"):
+                    self.check()
+
+    def test_values_are_not_shown(self):
+        with self.settings(ALLOWED_HOSTS=[], EMAIL_HOST_PASSWORD="SECRET", GOOGLE_CLIENT_SECRET="SECRET"):
+            with self.assertRaises(SystemCheckError) as error:
+                self.check()
+        self.assertNotIn("SECRET", str(error.exception).replace("GOOGLE_CLIENT_SECRET", ""))

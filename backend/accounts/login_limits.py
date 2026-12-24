@@ -71,7 +71,7 @@ def get_ip(request):
         raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Client IP is unknown.") from error
 
 
-def make_ip_key(request):
+def make_ip_key(request, kind="ip"):
     ip = get_ip(request)
     if ip.version == 6:
         if ip.ipv4_mapped:
@@ -79,7 +79,7 @@ def make_ip_key(request):
         else:
             # IPv6는 한 사람이 주소를 아주 많이 쓸 수 있어 앞의 64비트로 묶는다.
             ip = ipaddress.ip_network((ip, 64), strict=False)
-    return make_key("ip", str(ip))
+    return make_key(kind, str(ip))
 
 
 # ----- 횟수 확인 -----
@@ -120,6 +120,22 @@ def begin_attempt(request, username, kind="id"):
         raise Throttled(wait=wait)
     delete_old_attempts(now)
     return LoginAttempt.objects.create(id_key=id_key, ip_key=ip_key, created_at=now)
+
+
+@transaction.atomic
+def count_google_start(request):
+    """같은 IP에서 Google 로그인을 너무 많이 시작했으면 429. 아니면 센다.
+
+    시작할 때마다 세션이 DB에 생기므로 비밀번호 실패와 달리 모두 센다.
+    횟수를 따로 세서, 많이 시작해도 같은 IP의 비밀번호 로그인은 막히지 않는다.
+    """
+    key = make_ip_key(request, "google")
+    lock(key)
+    now = timezone.now()
+    if wait := get_wait(LoginAttempt.objects.filter(ip_key=key), IP_LIMIT, now):
+        raise Throttled(wait=wait)
+    delete_old_attempts(now)
+    LoginAttempt.objects.create(id_key=key, ip_key=key, finished=True, counts_for_id=False, created_at=now)
 
 
 @transaction.atomic

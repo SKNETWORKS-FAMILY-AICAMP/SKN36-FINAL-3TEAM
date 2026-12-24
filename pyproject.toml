@@ -8,8 +8,14 @@ dependencies = [
     "django-allauth[socialaccount]>=65.23.2,<66",
     "django-otp>=1.8.1,<2",
     "djangorestframework>=3.18,<4",
-    "pdfplumber==0.11.9",
     "psycopg[binary]>=3.3,<4",
     "python-dotenv>=1.2,<2",
     "segno>=1.6.6,<2",
+]
+
+# 운영 서버에는 설치하지 않는다. (uv sync --no-dev)
+[dependency-groups]
+# TODO(PENDING): pillow 13.1.0이 나오면 uv lock --upgrade-package pillow로 올리고 교재 추출 결과를 비교 (CVE-2026-137940)
+dev = [
+    "pdfplumber==0.11.9",  # 교재 PDF 추출 (backend/contents/extract_reformer_pages.py)
 ]

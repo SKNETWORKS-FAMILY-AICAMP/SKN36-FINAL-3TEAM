@@ -21,9 +21,9 @@ from django.http import HttpResponse
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
-from accounts import auth, consents, google, mailer
+from accounts import auth, consents, google, login_limits, mailer
 from accounts.checks import check_email, check_google
-from accounts.models import ConsentRecord, DeletionCode, DeletionRequest, User
+from accounts.models import ConsentRecord, DeletionCode, DeletionRequest, LoginAttempt, User
 from accounts.test_consents import add_version
 from accounts.test_login import AGREE_ALL, API, FAST_HASH, ApiTestCase, Browser
 
@@ -183,6 +183,84 @@ class StartTests(GoogleTestCase):
         self.browser.login()
         self.assertGoesTo(self.browser.start(next="/settings"), "/my")
         self.assertEqual(self.browser.get("/auth/session").json()["user"]["id"], str(self.user.pk))
+
+    def seconds_left(self, browser):
+        ends = Session.objects.get(pk=browser.key).expire_date
+        return (ends - timezone.now()).total_seconds()
+
+    def test_unfinished_login_ends_in_30_minutes(self):
+        self.browser.start()
+        self.assertAlmostEqual(self.seconds_left(self.browser), 30 * 60, delta=5)
+        ends = Session.objects.get(pk=self.browser.key).expire_date
+        self.browser.pending()  # 다른 요청을 계속 보내도 늘어나지 않는다.
+        self.assertEqual(Session.objects.get(pk=self.browser.key).expire_date, ends)
+        # 그만두거나 실패하고 돌아와도 그대로 끝난다.
+        self.assertGoesTo(self.visit(query={"error": "access_denied", "code": ""}), FAILED)
+        self.assertAlmostEqual(self.seconds_left(self.browser), 30 * 60, delta=5)
+        key = self.browser.key
+        Session.objects.filter(pk=key).update(expire_date=timezone.now() - timedelta(seconds=1))
+        call_command("clearsessions")
+        self.assertFalse(Session.objects.filter(pk=key).exists())
+
+    def test_finished_login_lasts_90_days(self):
+        """로그인을 마치면 시작할 때의 30분이 따라오지 않는다."""
+        day = 24 * 60 * 60
+        self.join()  # Google 가입
+        self.assertAlmostEqual(self.seconds_left(self.browser), 90 * day, delta=60)
+        again = GoogleBrowser()
+        self.assertGoesTo(self.visit(again), "/my")  # Google 로그인
+        self.assertAlmostEqual(self.seconds_left(again), 90 * day, delta=60)
+        other = GoogleBrowser()
+        other.start()
+        other.login()  # Google을 그만두고 UP로 로그인
+        self.assertAlmostEqual(self.seconds_left(other), 90 * day, delta=60)
+        for browser in [self.browser, again, other]:
+            browser.start()  # 로그인한 뒤에 눌러도 짧아지지 않는다.
+            self.assertAlmostEqual(self.seconds_left(browser), 90 * day, delta=60)
+            self.assertEqual(browser.get("/auth/session").status_code, 200)
+
+    def test_too_many_starts_are_stopped(self):
+        """쿠키 없이 계속 눌러도 세션이 끝없이 늘지 않는다."""
+        for _ in range(30):
+            self.assertIn("accounts.google.com", GoogleBrowser().start()["Location"])
+        for _ in range(3):
+            self.assertGoesTo(GoogleBrowser().start(), FAILED)
+        self.assertEqual(Session.objects.count(), 30)
+        self.assertEqual(LoginAttempt.objects.count(), 30)  # 막힌 요청은 세지 않는다.
+        # 같은 IP의 비밀번호 로그인과 다른 IP는 막히지 않는다.
+        self.assertEqual(self.browser.login().status_code, 200)
+        self.assertIn("accounts.google.com", GoogleBrowser("203.0.113.9").start()["Location"])
+        LoginAttempt.objects.update(created_at=timezone.now() - timedelta(seconds=61))
+        self.assertIn("accounts.google.com", GoogleBrowser().start()["Location"])
+
+    def test_wrong_passwords_do_not_stop_google(self):
+        now = timezone.now()
+        key = login_limits.make_key("ip", "203.0.113.1")
+        LoginAttempt.objects.bulk_create(LoginAttempt(id_key="a", ip_key=key, created_at=now) for _ in range(30))
+        self.assertEqual(self.browser.login().status_code, 429)
+        self.assertIn("accounts.google.com", self.browser.start()["Location"])
+
+    def test_unknown_ip_does_not_start(self):
+        with self.settings(ALLAUTH_TRUSTED_PROXY_COUNT=1), self.assertLogs("accounts.login_limits"):
+            self.assertGoesTo(self.browser.start(), FAILED)
+        self.assertFalse(Session.objects.exists())
+
+    def test_coming_back_without_starting_makes_no_session(self):
+        for _ in range(3):
+            response = GoogleBrowser().client.get(f"{API}/auth/google/callback", {"code": "x", "state": "x"})
+            self.assertGoesTo(response, FAILED)
+            GoogleBrowser().pending()
+        self.assertFalse(Session.objects.exists())
+
+    def test_starting_again_does_not_keep_the_waiting_signup_longer(self):
+        self.visit()
+        ends = timezone.now() + timedelta(minutes=10)
+        store = self.browser.client.session
+        store.set_expiry(ends)
+        store.save()
+        self.browser.start()
+        self.assertAlmostEqual(self.seconds_left(self.browser), 10 * 60, delta=5)
+        self.assertTrue(self.browser.pending()["pending"])
 
     def test_next_is_only_a_known_path(self):
         self.join()
@@ -879,6 +957,14 @@ class RaceTests(TransactionTestCase):
         copy.get("/auth/csrf")
         copy.client.cookies["sessionid"] = browser.key
         return copy
+
+    def test_starting_together_is_still_counted(self):
+        """동시에 눌러도 정한 횟수보다 많은 세션이 생기지 않는다."""
+        now = timezone.now()
+        key = login_limits.make_key("google", "203.0.113.1")
+        LoginAttempt.objects.bulk_create(LoginAttempt(id_key=key, ip_key=key, created_at=now) for _ in range(27))
+        self.assertEqual(self.together(*[lambda: GoogleBrowser().start()] * 8), [302] * 8)
+        self.assertEqual((Session.objects.count(), LoginAttempt.objects.count()), (3, 30))
 
     def test_signing_up_twice_makes_one_member(self):
         one, two = GoogleBrowser(), GoogleBrowser()

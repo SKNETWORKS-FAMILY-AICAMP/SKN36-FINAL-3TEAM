@@ -14,9 +14,10 @@ export const mockMotions: Motion[] = [
   { motionId: 'mat-001', name: 'The Hundred', apparatus: 'mat' },
   { motionId: 'mat-002', name: 'Roll Up', apparatus: 'mat' },
   { motionId: 'mat-003', name: 'Single Leg Stretch', apparatus: 'mat' },
-  { motionId: 'reformer-001', name: 'Footwork', apparatus: 'reformer' },
-  { motionId: 'reformer-002', name: 'Elephant', apparatus: 'reformer' },
-  { motionId: 'reformer-003', name: 'Leg Circles', apparatus: 'reformer' },
+  { motionId: 'reformer-001', name: 'Footwork (Parallel Heels)', apparatus: 'reformer' },
+  // 아래 둘은 서버에 아직 없는 테스트 전용 동작
+  { motionId: 'reformer-002', name: 'Hundreds (test only)', apparatus: 'reformer' },
+  { motionId: 'reformer-003', name: 'Leg Circles (test only)', apparatus: 'reformer' },
 ]
 
 const TIME_ZONE = 'Australia/Sydney'

@@ -264,6 +264,31 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 | 파일럿 제안인 평가 비중·횟수·시간의 확정 | 샘플 녹음으로 확인하면. `practice/rubric.py` |
 | 잔디 시작일과 주 경계 | 기준이 확정되면 |
 
+## 운영 설정
+
+코드는 하나이고, 개발과 운영은 **환경변수의 값**으로 나눕니다. `DJANGO_DEBUG=True`일 때만 개발이고, 없거나 다른 값이면 운영입니다. 운영 값은 `backend/.env`에 적지 않고 서버의 환경변수로 넣습니다.
+
+| 환경변수 | 개발 (`.env.example` 그대로) | 운영 |
+|---|---|---|
+| `ALLOWED_HOSTS` | 내 컴퓨터의 주소만 받음 | 실제 서버 주소를 적음. 비우면 모든 요청을 400으로 거절. `*`이나 `.example.com`을 적으면 서버가 켜지지 않음 |
+| `TRUST_PROTO_HEADER` | 헤더를 믿지 않음 | 앞단 서버가 `X-Forwarded-Proto`를 항상 새로 덮어쓸 때만 `True` |
+| `HSTS_SECONDS` | 항상 0 | 적지 않으면 3600. 문제가 없으면 늘림 |
+| `POSTGRES_SSLROOTCERT` | 비움. 기존처럼 연결 | DB 인증서를 확인할 파일의 경로. 운영은 항상 `verify-full`로 연결하므로 비우면 DB에 연결하지 않음 |
+
+아래 값도 운영에서는 모두 필요합니다: `DJANGO_SECRET_KEY`(맨 위 `.env` 만들기의 명령으로 새로 만든 값), `POSTGRES_`로 시작하는 접속 정보, `TRUSTED_PROXY_COUNT`(프록시가 없으면 `0`), `OTP_ENCRYPTION_KEYS`, `GOOGLE_`로 시작하는 세 값(`GOOGLE_CALLBACK_URL`은 `ALLOWED_HOSTS`에 적은 도메인), `EMAIL_SENDER=smtp`와 `EMAIL_`로 시작하는 나머지 값
+
+운영에서는 HTTP로 온 요청을 HTTPS로 옮깁니다. 앞단 서버가 HTTPS를 풀어 http로 넘기는데 `TRUST_PROTO_HEADER`가 없으면 같은 주소로 끝없이 옮겨집니다.
+
+AWS에 배포할 때 확인할 것:
+
+- CloudFront의 캐시와 쿠키 전달은 [security.md](../docs/policies/security.md) 8장의 기준으로 설정합니다. 로드밸런서까지 http로 연결하면 `X-Forwarded-Proto`가 `http`가 되어 끝없이 옮겨집니다.
+- 로드밸런서의 인증서에는 CloudFront에 원본으로 적은 주소나 CloudFront가 넘기는 `Host`(실제 서비스 주소)가 들어 있어야 합니다. 아니면 CloudFront가 502로 답합니다.
+- 로드밸런서의 상태 확인 주소는 `/healthz`로, 성공 코드는 `200`으로 정합니다. `/api/health/`는 서버의 내부 IP로 물어보면 400이라 쓸 수 없습니다. `/healthz`는 DB를 확인하지 않으므로 DB 장애는 RDS의 알림으로 따로 확인합니다.
+- RDS의 인증서 파일은 AWS가 주는 [global-bundle.pem](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem)을 씁니다. 비밀 파일이 아닙니다. `POSTGRES_HOST`에는 RDS가 준 주소를 그대로 적습니다. 따로 만든 주소나 IP를 적으면 인증서와 맞지 않아 거절됩니다.
+- RDS Proxy를 쓰면 인증서가 다릅니다. 위 파일 대신 서버에 설치된 공용 인증서 파일의 경로를 적습니다.
+- 운영 서버에는 `uv sync --locked --no-dev`로 설치합니다. 교재 PDF 추출에 쓰는 개발용 패키지가 빠집니다.
+- 운영과 같은 값을 넣고 `uv run --no-dev python backend/manage.py check --deploy`를 실행합니다. 필요한 값이 빠지거나 틀리면 `accounts.E001`~`E003`이 나오고 명령이 실패하므로, 배포 과정에 넣어 두면 배포가 멈춥니다.
+
 ## 테스트
 
 ```powershell
@@ -275,7 +300,7 @@ uv run python backend/manage.py test backend
 ## 로컬 리포머 교재 검색
 
 1. 팀에서 공유한 리포머 최종 PDF를 저장소 루트의 `data/reformer/`에 둡니다. 같은 폴더에 PDF를 여러 개 두었다면 추출 명령에 `--pdf "파일명.pdf"`를 붙여 사용할 파일을 지정합니다.
-2. 프로젝트 루트에서 아래 명령을 실행합니다.
+2. 프로젝트 루트에서 아래 명령을 실행합니다. PDF를 읽는 `pdfplumber`는 개발용 패키지라 `--no-dev`를 붙이면 설치되지 않습니다.
 
    ```powershell
    uv sync --locked
