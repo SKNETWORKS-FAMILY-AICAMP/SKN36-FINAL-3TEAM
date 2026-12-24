@@ -152,6 +152,67 @@ SOCIALACCOUNT_ONLY = True
 SOCIALACCOUNT_AUTO_SIGNUP = False
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
 SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_ADAPTER = 'accounts.google.SocialAccountAdapter'
+
+# Google 로그인. 셋 중 하나라도 없으면 Google 로그인만 막히고 나머지는 그대로 쓸 수 있다.
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+# Google에 등록한 리디렉션 주소와 한 글자도 다르지 않아야 한다.
+GOOGLE_CALLBACK_URL = os.environ.get('GOOGLE_CALLBACK_URL', '')
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {'client_id': GOOGLE_CLIENT_ID, 'secret': GOOGLE_CLIENT_SECRET},
+        'SCOPE': ['openid', 'email', 'profile'],
+        'OAUTH_PKCE_ENABLED': True,
+    }
+}
+
+
+# 이메일 (accounts/mailer.py)
+# console은 개발용으로 터미널에 출력한다. smtp는 실제로 보낸다. 비우면 보내지 않는다.
+EMAIL_BACKENDS = {
+    '': 'django.core.mail.backends.dummy.EmailBackend',
+    'console': 'django.core.mail.backends.console.EmailBackend',
+    'smtp': 'django.core.mail.backends.smtp.EmailBackend',
+}
+EMAIL_SENDER = os.environ.get('EMAIL_SENDER', '')
+if EMAIL_SENDER not in EMAIL_BACKENDS:
+    raise ImproperlyConfigured('EMAIL_SENDER must be empty, console or smtp.')
+EMAIL_BACKEND = EMAIL_BACKENDS[EMAIL_SENDER]
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_TIMEOUT = 10  # 초
+DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_FROM', '')
+
+
+# 로그 (docs/policies/security.md 8장)
+# 개발 서버(runserver)의 요청 로그에서 주소의 ? 뒤를 지운다. 나머지는 Django의 기본값과 같다.
+# 운영 서버와 프록시의 접속 로그는 여기서 바꿀 수 없으므로 배포할 때 따로 설정한다.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'filters': {'hide_query': {'()': 'config.logs.HideQuery'}},
+    'formatters': {
+        'server': {
+            '()': 'django.utils.log.ServerFormatter',
+            'format': '[{server_time}] {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'server': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'server',
+            'filters': ['hide_query'],
+        },
+    },
+    'loggers': {
+        'django.server': {'handlers': ['server'], 'level': 'INFO', 'propagate': False},
+    },
+}
 
 
 # Django REST Framework

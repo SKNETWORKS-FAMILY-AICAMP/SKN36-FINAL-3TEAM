@@ -1,6 +1,6 @@
 export const API_BASE = '/api/v1'
 
-// TODO(INTEGRATION): Google 로그인과 콘텐츠 API까지 만들어지면 .env.development의 VITE_USE_MOCK을 false로 바꾸고 확인
+// TODO(INTEGRATION): 실제 Google 로그인을 확인하고 콘텐츠 API가 만들어지면 .env.development의 VITE_USE_MOCK을 false로 바꾸고 확인
 // 운영 빌드에서는 설정과 상관없이 항상 실제 서버를 씁니다.
 export const useMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
 

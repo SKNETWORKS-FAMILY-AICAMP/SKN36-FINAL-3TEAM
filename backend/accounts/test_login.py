@@ -720,8 +720,7 @@ class AccessTests(ApiTestCase):
         no_need = {
             "LoginView",  # start_session()이 회원을 잠그고 다시 확인한다.
             "LogoutView",  # 지금 세션만 지운다.
-            "GoogleSignupView",  # 아직 저장하지 않는다.
-            "DeletionEmailCodeView",  # 아직 저장하지 않는다.
+            "GoogleSignupView",  # 아직 회원이 아니다. sign_up()이 Google 번호로 잠근다.
         }
         missing = set()
         for pattern in [*accounts.urls.urlpatterns, *practice.urls.urlpatterns]:
@@ -861,7 +860,7 @@ class SettingsAndGoogleTests(ApiTestCase):
         response = self.browser.send("patch", "/me/settings", {"language": "ja"})
         self.assertError(response, 400, "VALIDATION_ERROR", {"language": "invalid_choice"})
 
-    def test_google_never_logs_anyone_in(self):
+    def test_google_is_closed_without_settings(self):
         response = self.browser.get("/auth/google/signup")
         self.assertEqual(response.json(), {"pending": False, "displayName": None, "email": None})
         data = {"language": "en", "consents": AGREE_ALL}
@@ -870,7 +869,8 @@ class SettingsAndGoogleTests(ApiTestCase):
 
         token = self.browser.client.cookies["csrftoken"].value
         form = {"csrfmiddlewaretoken": token, "next": "https://example.com"}
-        response = self.browser.client.post(f"{API}/auth/google/start", form)
+        with self.settings(GOOGLE_CLIENT_ID=""), self.assertLogs("accounts.google", "ERROR"):
+            response = self.browser.client.post(f"{API}/auth/google/start", form)
         self.assertRedirects(response, "/login?error=google", fetch_redirect_response=False)
         self.assertEqual(self.browser.client.post(f"{API}/auth/google/start").status_code, 403)
         self.assertEqual(self.browser.get("/auth/session").status_code, 401)

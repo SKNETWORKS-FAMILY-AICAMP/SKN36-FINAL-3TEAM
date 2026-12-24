@@ -30,10 +30,10 @@
 
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
-| `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | Google 로그인과 콘텐츠 API까지 만들어지면 |
+| `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | 실제 Google 로그인을 확인하고 콘텐츠 API가 만들어지면 |
 | `src/services/api/client.ts` | 녹음 파일(`FormData`)을 그대로 보내기 | 녹음 제출 API가 만들어지면 |
-| `src/services/api/auth.ts` | Google 로그인 주소와 필드 맞추기 | Google 로그인 서버가 만들어지면 |
-| `src/services/api/account.ts` | Google 회원의 탈퇴 이메일 코드를 실제로 확인 | Google 로그인과 이메일 발송을 연결하면 |
+| `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
+| `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | 이메일 발송 계정을 받으면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |

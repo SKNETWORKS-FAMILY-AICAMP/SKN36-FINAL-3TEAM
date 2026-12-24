@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from config.api import ApiError
 
-from .models import DeletionRequest, User
+from .models import DeletionCode, DeletionRequest, User
 
 Status = DeletionRequest.Status
 
@@ -60,10 +60,13 @@ def describe(user):
 # ----- 본인 확인 기록. 서버 세션에만 저장한다 -----
 
 
-def save_reauth(session, user):
-    """본인 확인에 성공한 회원과 시각을 저장하고, 언제까지 쓸 수 있는지 돌려준다."""
+def save_reauth(session, user, code=None):
+    """본인 확인에 성공한 회원과 시각을 저장하고, 언제까지 쓸 수 있는지 돌려준다.
+
+    code는 Google 회원이 쓴 코드 줄이다. 이메일이 바뀌어 그 코드가 무효가 되면 이 기록도 못 쓴다.
+    """
     now = int(time.time())
-    session[REAUTH] = {"user": user.pk, "at": now}
+    session[REAUTH] = {"user": user.pk, "at": now, "code": code and code.pk}
     return datetime.fromtimestamp(now, tz.utc) + timedelta(seconds=REAUTH_SECONDS)
 
 
@@ -76,6 +79,10 @@ def check_reauth(session, user):
         or time.time() - saved["at"] >= REAUTH_SECONDS
     ):
         raise ApiError(403, "REAUTH_REQUIRED")
+    if user.member_type == User.MemberType.GENERAL:
+        codes = DeletionCode.objects.filter(user=user, pk=saved.get("code"))
+        if not codes.exclude(code_hash="").exists():
+            raise ApiError(403, "REAUTH_REQUIRED")
 
 
 # ----- 요청과 취소 -----

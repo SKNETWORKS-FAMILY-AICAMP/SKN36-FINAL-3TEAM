@@ -11,12 +11,26 @@ import { useSession } from '../../session/context'
 import GoogleIcon from './GoogleIcon'
 import styles from './LoginPage.module.css'
 
+/** 서버가 Google 로그인 뒤에 붙이는 ?error= 값과 안내 문구 */
+const googleErrors = {
+  google: 'login.googleError',
+  google_unverified: 'login.googleUnverified',
+  google_external: 'login.googleExternal',
+} as const
+
+function isGoogleError(value: string | null): value is keyof typeof googleErrors {
+  return value !== null && Object.hasOwn(googleErrors, value)
+}
+
 export default function LoginPage() {
   const { t } = useTranslation()
   const toMessage = useErrorMessage()
   const { state, signIn } = useSession()
   const [searchParams] = useSearchParams()
-  const [errorCode, setErrorCode] = useState(searchParams.get('error') === 'google' ? 'google' : null)
+  const [errorCode, setErrorCode] = useState<string | null>(() => {
+    const error = searchParams.get('error')
+    return isGoogleError(error) ? error : null
+  })
   const [missing, setMissing] = useState({ username: false, password: false })
   const [submitting, setSubmitting] = useState(false)
   const [openingGoogle, setOpeningGoogle] = useState(false)
@@ -90,7 +104,7 @@ export default function LoginPage() {
         <p className={styles.forgot}>{t('login.forgot')}</p>
         {errorCode && (
           <Notice kind="alert">
-            {errorCode === 'google' ? t('login.googleError') : toMessage(errorCode)}
+            {isGoogleError(errorCode) ? t(googleErrors[errorCode]) : toMessage(errorCode)}
           </Notice>
         )}
         <Button type="submit" loading={submitting} disabled={openingGoogle}>{t('login.submit')}</Button>

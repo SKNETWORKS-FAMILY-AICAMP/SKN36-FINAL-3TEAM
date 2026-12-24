@@ -8,9 +8,9 @@ from config.api import ApiError
 from . import admin_auth, admin_members, auth
 from .serializers import (
     AdminLoginSerializer,
+    CodeSerializer,
     DeletionListSerializer,
     MemberSearchSerializer,
-    OtpSerializer,
 )
 from .views import read
 
@@ -42,7 +42,7 @@ class AdminOtpView(admin_auth.AdminView):
     permission_classes = [admin_auth.PasswordPassed]
 
     def post(self, request):
-        code = read(OtpSerializer, request.data)["code"]
+        code = read(CodeSerializer, request.data)["code"]
         user = admin_auth.check_otp(request._request, code)
         return Response(session_info(request, user))
 

@@ -1,24 +1,32 @@
 """로그인, 동의, 설정, 탈퇴 API (docs/policies/api.md 3장, 6장)"""
 
+import logging
+
 from django.contrib.auth import authenticate
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import JsonResponse
 from django.middleware.csrf import get_token
-from django.views.decorators.http import require_POST
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.api import ApiError
 
-from . import auth, consents, deletion, login_limits
+from . import auth, consents, deletion, deletion_code, google, login_limits, mailer
 from .models import User
 from .serializers import (
+    CodeSerializer,
     ConsentSerializer,
     CurrentConsentSerializer,
     LoginSerializer,
     PasswordSerializer,
     SettingsSerializer,
+    SignupSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def read(serializer_class, data):
@@ -108,27 +116,43 @@ class SessionView(APIView):
         return Response(session_info(request.user))
 
 
-# ----- Google. 아직 만들지 않았으므로 로그인시키거나 가입시키지 않는다 -----
+# ----- Google. 화면 이동 요청은 JSON 대신 이동할 곳을 보낸다 -----
 
 
+@never_cache
 @require_POST
 def start_google_login(request):
-    """POST /auth/google/start: 화면 이동 요청이라 JSON 대신 로그인 화면으로 돌려보낸다."""
-    # TODO(LATER): Google 로그인을 연결하면 Google 화면으로 이동
-    return HttpResponseRedirect("/login?error=google")
+    """POST /auth/google/start: Google 화면으로 이동"""
+    return google.start(request, request.POST.get("next"))
 
 
+@never_cache
+@require_GET
+def finish_google_login(request):
+    """GET /auth/google/callback: Google이 회원의 브라우저를 돌려보내는 주소"""
+    return google.callback(request)
+
+
+@method_decorator(never_cache, name="dispatch")
 class GoogleSignupView(APIView):
-    """/auth/google/signup: 가입 대기 중인 사람이 없을 때의 응답만 보낸다."""
+    """/auth/google/signup: 가입 대기 확인(GET), 가입 완료(POST), 그만두기(DELETE)"""
 
     permission_classes = [AllowAny]
 
-    # TODO(LATER): Google 로그인을 연결하면 세션에 저장한 가입 대기 상태로 바꿈
     def get(self, request):
-        return Response({"pending": False, "displayName": None, "email": None})
+        return Response(google.describe_pending(request.session))
 
     def post(self, request):
-        raise ApiError(409, "INVALID_STATE")
+        if google.get_pending(request.session) is None:
+            raise ApiError(409, "INVALID_STATE")
+        data = read(SignupSerializer, request.data)
+        member = google.sign_up(request._request, data["language"], data["consents"])
+        return Response(session_info(member), status=201)
+
+    # TODO(PENDING): 화면이 이미 쓰는 임시 주소. 가입을 그만두는 주소가 확정되면 맞춰서 수정
+    def delete(self, request):
+        google.cancel(request.session)
+        return Response(status=204)
 
 
 # ----- 동의 -----
@@ -218,10 +242,25 @@ class DeletionEmailCodeView(APIView):
     permission_classes = [auth.BeforeConsent]
 
     def post(self, request):
-        if request.user.member_type == User.MemberType.STUDENT:
+        if request.user.member_type != User.MemberType.GENERAL:
             raise ApiError(409, "INVALID_STATE")
-        # TODO(LATER): Google 로그인과 이메일 발송을 연결하면 코드를 보냄
-        raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+        if not mailer.is_ready():
+            raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Email is not set up.")
+        with auth.lock_request(self) as session:
+            user = request.user
+            email = deletion_code.get_verified_email(user)
+            row, code = deletion_code.issue(user, session.session_key)
+        # 보내는 동안 회원 줄을 잠그지 않도록 저장한 뒤에 보낸다.
+        try:
+            mailer.send_deletion_code(email, code, user.language)
+        except Exception as error:
+            deletion_code.cancel(row)
+            logger.error("Deletion code was not sent: %s", type(error).__name__)
+            raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Email was not sent.") from None
+        name, _, domain = email.rpartition("@")
+        return Response(
+            {"maskedEmail": f"{name[:1]}***@{domain}", "expiresAt": row.expires_at}, status=202
+        )
 
 
 class DeletionReauthView(APIView):
@@ -232,8 +271,7 @@ class DeletionReauthView(APIView):
     def post(self, request):
         user = request.user
         if user.member_type != User.MemberType.STUDENT:
-            # TODO(LATER): Google 로그인과 이메일 발송을 연결하면 6자리 코드를 확인
-            raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+            return self.check_code(request)
         password = read(PasswordSerializer, request.data)["password"]
         # 로그인과 횟수를 합쳐 센다. 따로 세면 여기서 비밀번호를 더 시도할 수 있다.
         attempt = login_limits.begin_attempt(request._request, user.username)
@@ -243,6 +281,16 @@ class DeletionReauthView(APIView):
             raise ApiError(401, "INVALID_CREDENTIALS")
         with auth.lock_request(self):  # 확인하는 사이에 비밀번호나 권한이 바뀌었으면 거절
             expires_at = deletion.save_reauth(request.session, user)
+        return Response({"reauthenticated": True, "expiresAt": expires_at})
+
+    def check_code(self, request):
+        code = read(CodeSerializer, request.data)["code"]
+        with auth.lock_request(self) as session:
+            row, error = deletion_code.use(request.user, session.session_key, code)
+            if error is None:
+                expires_at = deletion.save_reauth(request.session, request.user, row)
+        if error:
+            raise error
         return Response({"reauthenticated": True, "expiresAt": expires_at})
 
 

@@ -49,6 +49,12 @@ export default function DeleteAccountPage() {
       setResendIn(RESEND_SECONDS)
     } catch (cause) {
       const code = getErrorCode(cause)
+      if (code === 'INVALID_STATE') {
+        // 이메일을 더 확인할 수 없게 된 회원입니다. 전에 보낸 코드도 쓸 수 없어 입력칸을 닫습니다.
+        setSentTo(null)
+        setResendIn(0)
+        verifiedUntil.current = 0
+      }
       setError(code === 'INVALID_STATE' ? t('deletion.noEmail') : toMessage(code))
     }
     setSending(false)
@@ -114,7 +120,12 @@ export default function DeleteAccountPage() {
       <h3>{t('deletion.identity')}</h3>
       {isGoogle && (
         <>
-          {sentTo && <p role="status">{t('deletion.codeSent', { email: sentTo })}</p>}
+          {sentTo && (
+            <>
+              <p role="status">{t('deletion.codeSent', { email: sentTo })}</p>
+              <p className={styles.policy}>{t('deletion.cannotOpen')}</p>
+            </>
+          )}
           <Button
             variant="secondary"
             loading={sending}

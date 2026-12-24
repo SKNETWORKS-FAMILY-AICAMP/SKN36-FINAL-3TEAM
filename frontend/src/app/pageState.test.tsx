@@ -198,3 +198,24 @@ it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 �
   await act(() => router.navigate('/my'))
   await screen.findByRole('alert')
 })
+
+it('Google 가입이 거절된 까닭을 세 언어로 안내하고, 모르는 값은 무시한다', async () => {
+  const { changeLanguage } = await import('../i18n')
+  for (const [language, unverified, external] of [
+    ['en', /not verified/, /can't join with this email/],
+    ['ko', /인증이 끝나지 않은/, /아직 가입할 수 없어요.*United Pilates/],
+    ['zh', /尚未验证/, /无法使用此邮箱注册.*United Pilates/],
+  ] as const) {
+    await openPage('/login?error=google_unverified')
+    await act(() => changeLanguage(language))
+    expect((await screen.findByRole('alert')).textContent).toMatch(unverified)
+    await openPage('/login?error=google_external')
+    await act(() => changeLanguage(language))
+    expect((await screen.findByRole('alert')).textContent).toMatch(external)
+  }
+  for (const value of ['toString', 'other', '']) {
+    await openPage(`/login?error=${value}`)
+    await screen.findByRole('button', { name: /Google/ })
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})

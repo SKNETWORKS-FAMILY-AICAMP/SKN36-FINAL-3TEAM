@@ -155,6 +155,7 @@
 | GET | `/auth/google/callback` | Google 결과 받기. 화면이 부르지 않음 | 누구나 |
 | GET | `/auth/google/signup` | Google 가입 대기 중인지 확인 | 누구나 |
 | POST | `/auth/google/signup` | 동의하고 가입 완료 | 누구나. 가입 대기 중일 때만 성공 |
+| DELETE | `/auth/google/signup` | 가입 그만두기 | 누구나 |
 | GET | `/consents/current` | 지금 동의 문구 | 누구나 |
 | POST | `/consents` | 동의 저장 | 동의 전 가능 |
 | GET | `/me/consents` | 내 동의 상태 | 회원 |
@@ -207,7 +208,7 @@
 
 ### Google 로그인과 가입
 
-⬜ 시작, 콜백, 가입 대기 방식은 django-allauth를 연결할 때 확정합니다. 아래는 추천입니다.
+아래는 추천입니다. (🟡) 보안 기준은 [security.md](security.md) 1장에 있습니다.
 
 | Method, 주소 | 요청 | 응답 |
 |---|---|---|
@@ -215,6 +216,7 @@
 | `GET /auth/google/callback` | Google이 보냄 | 302. 이동할 곳은 아래 표 |
 | `GET /auth/google/signup` | 없음 | 200, 가입 대기 상태 |
 | `POST /auth/google/signup` | 아래 표 | 201, 회원 상태 |
+| `DELETE /auth/google/signup` | 없음 | 204. 가입을 그만두고 가입 대기를 지움 |
 
 #### 시작
 
@@ -225,6 +227,7 @@
 
 - `fetch`로 부르지 않습니다. Google 화면으로 이동해야 하기 때문입니다.
 - `next`는 **서버에 적어 둔 회원 웹 경로와 같을 때만** 씁니다. 다른 사이트 주소, `//`로 시작하는 주소, 목록에 없는 경로는 버리고 `/my`로 이동합니다.
+- 쓸 수 있는 경로: `/my`, `/my/history`, `/content`, `/practice`, `/search`, `/settings`, `/help`
 - `next`는 이동할 화면일 뿐입니다. 로그인이나 본인 확인이 됐다는 근거로 쓰지 않습니다.
 - 이미 로그인한 회원이 부르면 Google로 보내지 않고 `/my`로 이동합니다. 다른 계정으로 바뀌는 것을 막습니다.
 
@@ -232,7 +235,12 @@
 |---|---|
 | 이미 회원 | `next` 또는 `/my` |
 | 처음 온 사람 | 서버에 가입 대기 상태를 저장하고 `/signup/terms` |
-| 취소, 오류 | `/login?error=google` |
+| 처음 온 사람인데 이메일이 인증되지 않음 | `/login?error=google_unverified` (✅ 거절, 🟡 값) |
+| 처음 온 사람인데 Gmail이나 Google Workspace의 이메일이 아님 | `/login?error=google_external` (🟡 값). 이메일 소유권을 따로 확인하는 기능이 생기기 전까지 거절 |
+| 취소, 오류, 로그인할 수 없는 계정 | `/login?error=google` |
+
+- 화면은 위의 세 값만 안내 문구로 바꾸고, 나머지 값은 무시합니다. 주소에 이메일을 넣지 않습니다.
+- 이미 회원이면 Google 고유 번호(`sub`)로 찾으므로 이메일이 바뀌어도 로그인됩니다. 저장한 이메일을 바꾸는 기준은 [security.md](security.md) 1장에 있습니다.
 
 #### 가입 대기 확인
 
@@ -242,7 +250,7 @@
 { "pending": true, "displayName": "Sample", "email": "sample@example.com" }
 ```
 
-가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. Google 로그인을 연결하기 전에는 항상 이 응답이고, `POST /auth/google/start`는 `/login?error=google`로 이동합니다. ⬜ 가입 대기를 유지할 시간은 협의합니다.
+가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. 가입 대기는 30분 뒤에 끝납니다. (🟡) 서버에 Google 설정이 없으면 `POST /auth/google/start`는 `/login?error=google`로 이동합니다.
 
 `/signup/terms` 화면은 아래 순서로 확인합니다. **401만 보고 Google 신규 가입으로 판단하지 않습니다.**
 
@@ -263,7 +271,7 @@
 
 - 가입이 끝나기 전에는 회원이 없습니다. 회원과 동의는 한 번에 저장하고, 가입 대기 상태는 지웁니다.
 - 이름과 이메일은 요청으로 받지 않고 서버가 Google에서 받은 값을 씁니다.
-- 오류: 409 `INVALID_STATE` (가입 대기 중이 아님), 400 `VALIDATION_ERROR` (필수 동의가 빠짐), 409 `CONSENT_VERSION_CHANGED`
+- 오류: 409 `INVALID_STATE` (가입 대기 중이 아니거나 시간이 지남, 이미 가입됨), 400 `VALIDATION_ERROR` (필수 동의가 빠짐), 409 `CONSENT_VERSION_CHANGED`
 
 ### `GET /consents/current`
 
@@ -615,13 +623,13 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 | 회원 | 방법 | 상태 |
 |---|---|---|
 | UP | 비밀번호 | 🟡 |
-| Google | 가입할 때 Google에서 받은 이메일로 6자리 코드 | ✅ |
+| Google | 저장된 이메일로 6자리 코드. 소유권을 확인한 주소만 저장함 | ✅ |
 
 Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀번호를 다시 입력하게 하는 요청을 지원하지 않기 때문입니다.
 
 ### `POST /me/deletion/email-code`
 
-요청 필드는 없습니다. 이메일 주소는 화면에서 받지 않습니다. 가입할 때 저장한 이메일 중 Google이 인증된 것으로 알려 준 주소(`email_verified`)로만 보냅니다. 응답 202
+요청 필드는 없습니다. 이메일 주소는 화면에서 받지 않습니다. 서버에 저장한 이메일 중 소유권을 확인한 주소로만 보냅니다. 응답 202
 
 ```json
 { "maskedEmail": "s***@example.com", "expiresAt": "2026-12-22T04:05:00Z" }
@@ -631,7 +639,10 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 - 코드는 요청한 회원과 로그인 세션에 연결합니다. 다른 회원이나 다른 기기에서 보내면 틀린 코드로 처리합니다. (🟡)
 - 60초 뒤부터 다시 받을 수 있습니다. 발송과 입력의 전체 횟수 제한은 [security.md](security.md) 7장을 따릅니다. (🟡)
 - 서버에는 코드를 해시로만 저장하고 로그에 남기지 않습니다.
-- 오류: 429 `RATE_LIMITED` (너무 자주 받음), 409 `INVALID_STATE` (UP 회원이거나 인증된 이메일이 없음), 503 `TEMPORARILY_UNAVAILABLE` (이메일을 보내지 못함)
+- 오류: 429 `RATE_LIMITED` (너무 자주 받음), 409 `INVALID_STATE` (UP 회원이거나 소유권을 확인한 이메일이 없음), 503 `TEMPORARILY_UNAVAILABLE` (이메일을 보내지 못했거나 이메일 설정이 없음)
+- 보내지 못한 것도 발송 횟수에 셉니다. (🟡)
+- 로그인하면서 저장된 이메일이 바뀌면 보낸 코드와 본인 확인 기록은 모두 무효입니다. 횟수는 그대로 셉니다.
+- 소유권을 확인할 수 없는 이메일로 로그인하면 위와 같이 무효로 하고, 확인된 이메일로 다시 로그인할 때까지 409를 보냅니다. 화면은 코드 입력칸을 닫고 United Pilates 문의를 안내합니다.
 - 이메일을 받을 수 없는 회원에게는 United Pilates에 문의하도록 안내합니다. (🟡)
 
 ### `POST /me/deletion/reauth`

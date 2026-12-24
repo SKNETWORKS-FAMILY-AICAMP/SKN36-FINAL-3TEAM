@@ -34,6 +34,7 @@ accounts_user                       회원, 관리자
 │   └── accounts_consentversion     동의 문구와 버전
 ├── accounts_adminotp               관리자 OTP
 ├── accounts_adminlog               관리자 활동 기록
+├── accounts_deletioncode           탈퇴 본인 확인 코드
 ├── accounts_deletionrequest        탈퇴 요청
 │   └── accounts_deletionitem       삭제 항목별 결과
 └── practice_attempt                연습 1번
@@ -101,6 +102,19 @@ django-allauth 설정:
 - `ACCOUNT_UNIQUE_EMAIL`은 `False`로 확정했습니다. (✅) 이 값에 따라 DB 제약이 달라지는데 Django가 알려 주지 않으므로, `.env`로 빼지 않고 `settings.py`에 두며 바꾸지 않습니다.
 - 이 설정에서는 allauth의 이메일 로그인을 쓸 수 없습니다. 관리자 이메일 로그인은 따로 만듭니다.
 - 같은 이메일의 UP 회원이 있을 때 Google 가입과 로그인이 되는지 테스트합니다.
+
+### Google 회원
+
+가입할 때 아래 줄을 한 번에 저장합니다. (🟡)
+
+| 테이블 | 저장하는 것 |
+|---|---|
+| `accounts_user` | `username`은 `google-`로 시작하는 임의의 값, 이메일, 이름, `member_type`은 `general` |
+| `socialaccount_socialaccount` | Google 고유 번호. 나머지 정보(`extra_data`)는 비움 |
+| `account_emailaddress` | 이메일. 소유권을 확인한 주소 하나만 저장. 탈퇴 코드는 `verified`가 `True`일 때 이 주소로만 보냄 |
+| `accounts_consentrecord` | 약관, 개인정보 동의 |
+
+이름은 가입할 때의 값입니다. (🟡) 이메일은 Google에서 바뀌면 다음 로그인 때 새 주소로 바꾸고, 예전 주소는 지웁니다. 소유권을 확인하지 못한 주소이면 바꾸지 않고, 저장된 주소의 `verified`를 `False`로 바꿔 탈퇴 코드를 막습니다. (✅) 회원 번호, 연습 기록, 동의는 그대로입니다.
 
 ### 관리자 OTP (django-otp)
 
@@ -348,6 +362,20 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | `started_at`, `completed_at` | 시작, 완료 시각 |
 | `handled_by` | 처리한 관리자 |
 
+### `accounts_deletioncode`
+
+Google 회원의 본인 확인 코드입니다. 보낼 때마다 한 줄을 만들고, 가장 최근 줄만 쓸 수 있습니다. (🟡) 코드와 이메일 주소는 저장하지 않습니다.
+
+| 칸 | 내용 |
+|---|---|
+| `user` | 회원 |
+| `code_hash` | 회원, 로그인 세션, 코드를 합친 해시. 보내지 못했거나 이메일이 바뀌어 무효가 되면 빈칸 |
+| `failures` | 틀린 횟수 |
+| `created_at`, `expires_at` | 만든 시각, 끝나는 시각 |
+| `used_at` | 사용한 시각 |
+
+발송과 실패 횟수도 이 줄로 셉니다. 끝난 지 하루가 지난 줄은 그 회원이 코드를 다시 받을 때 지웁니다.
+
 ### `accounts_deletionitem`
 
 | 칸 | 내용 |
@@ -367,7 +395,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 2 | `practice` | 전사문, 평가 결과, 연습 기록 |
 | 3 | `chat` | 챗봇 대화. 저장하지 않는 동안에는 이 항목을 만들지 않음 (🟡) |
 | 4 | `inquiry` | 문의 |
-| 5 | `profile` | 이메일, 이름, Google 연결 정보, 세션, OTP |
+| 5 | `profile` | 이메일, 이름, Google 연결 정보, 본인 확인 코드, 세션, OTP |
 
 - `recording`이 `success`가 되기 전에는 `practice`를 지우지 않고 `pending`으로 둡니다. 파일 위치가 연습 기록에 있기 때문입니다.
 - 연습 기록은 S3 파일 삭제 확인 → `practice_recording` 줄 삭제 → `practice_attempt` 줄 삭제 순서로 지웁니다. 녹음 줄이 남아 있으면 연습 줄을 지울 수 없습니다(`PROTECT`). 전사문과 평가 결과는 연습 줄과 함께 지워집니다(`CASCADE`).
