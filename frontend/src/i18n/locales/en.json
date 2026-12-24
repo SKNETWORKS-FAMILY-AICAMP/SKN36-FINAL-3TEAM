@@ -56,7 +56,9 @@
     "forgot": "Forgot your password? Contact United Pilates.",
     "or": "or",
     "google": "Continue with Google",
-    "googleError": "Google sign-in was not completed. Please try again."
+    "googleError": "Google sign-in was not completed. Please try again.",
+    "googleUnverified": "Your Google account's email is not verified. Verify it with Google, then try again.",
+    "googleExternal": "You can't join with this email yet. Use a Gmail or Google Workspace account, or contact United Pilates."
   },
   "terms": {
     "header": "Before you start",
@@ -99,6 +101,7 @@
     "identity": "Confirm it is you",
     "sendCode": "Email me a code",
     "codeSent": "We sent a code to {{email}}. It works for 5 minutes.",
+    "cannotOpen": "If you can't open this email, contact United Pilates.",
     "resend": "Send again",
     "resendIn": "Send again in {{seconds}}s",
     "code": "6-digit code",

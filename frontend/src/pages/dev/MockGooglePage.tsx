@@ -33,6 +33,8 @@ export default function MockGooglePage() {
         <Button onClick={signIn}>이미 회원</Button>
         <Button onClick={chooseNewMember}>처음 온 사람</Button>
         <Button variant="secondary" onClick={() => go('/login?error=google')}>취소하거나 실패</Button>
+        <Button variant="secondary" onClick={() => go('/login?error=google_unverified')}>인증 안 된 이메일</Button>
+        <Button variant="secondary" onClick={() => go('/login?error=google_external')}>외부 이메일로 가입</Button>
       </div>
     </main>
   )

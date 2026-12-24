@@ -294,6 +294,21 @@ class DeletionRequest(models.Model):
         ]
 
 
+class DeletionCode(models.Model):
+    """탈퇴 본인 확인 코드 테이블 (accounts_deletioncode). Google 회원에게 보낼 때마다 한 줄
+
+    코드와 이메일 주소는 저장하지 않는다. 저장은 accounts/deletion_code.py의 함수로만 한다.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    # 회원, 세션, 코드를 합친 HMAC. 보내지 못했으면 빈칸
+    code_hash = models.CharField(max_length=64, blank=True)
+    failures = models.PositiveSmallIntegerField(default=0)  # 틀린 횟수
+    created_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+
 class AdminOtp(Device):
     """관리자 OTP 테이블 (accounts_adminotp)
 

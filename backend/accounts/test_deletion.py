@@ -126,18 +126,13 @@ class ReauthTests(DeletionTestCase):
         self.assertBlocked(self.confirm(), 300)
         self.assertBlocked(phone.login(), 300)
 
-    def test_google_member_is_not_confirmed_yet(self):
-        """이메일 코드를 만들기 전이다. 비밀번호로 대신 확인하지 않는다."""
+    def test_google_member_cannot_use_a_password(self):
+        """이메일로 받은 코드만 쓴다. 비밀번호로 대신 확인하지 않는다. (test_google.py)"""
         self.assertError(
             self.browser.send("post", "/me/deletion/email-code"), 409, "INVALID_STATE"
         )
         User.objects.filter(pk=self.user.pk).update(member_type="general")
-        for response in [
-            self.browser.send("post", "/me/deletion/email-code"),
-            self.browser.send("post", "/me/deletion/reauth", {"code": "123456"}),
-            self.confirm(),
-        ]:
-            self.assertError(response, 503, "TEMPORARILY_UNAVAILABLE")
+        self.assertError(self.confirm(), 400, "VALIDATION_ERROR", {"code": "required"})
         self.assertError(self.request(), 403, "REAUTH_REQUIRED")
 
     def test_csrf_token_is_required(self):

@@ -110,7 +110,7 @@ VITE_USE_TEST_MOTION=true
 둘째 줄은 콘텐츠 API가 없는 동안 테스트 동작 1개를 보여 줍니다. 적지 않으면 연습 화면은 "준비 중"이고, 기록에는 동작 이름 대신 동작 ID가 나옵니다.
 
 - `http://localhost:5173/login`에서 테스트 회원으로 로그인합니다. 처음에는 약관 동의 화면이 나옵니다.
-- 실제로 연결된 것은 로그인, 로그아웃, 동의, 언어 변경, 마이페이지, 연습 기록, UP 회원의 탈퇴 요청과 취소입니다. 기록을 누르면 나오는 피드백 화면은 API를 만들기 전이라 "준비 중"으로 나옵니다.
+- 실제로 연결된 것은 로그인, 로그아웃, 동의, 언어 변경, 마이페이지, 연습 기록, 탈퇴 요청과 취소입니다. Google 로그인은 아래 설정을 해야 켜집니다. 기록을 누르면 나오는 피드백 화면은 API를 만들기 전이라 "준비 중"으로 나옵니다.
 - 탈퇴를 요청해도 데이터는 지워지지 않습니다. 다시 로그인하면 "탈퇴 중" 화면에서 취소할 수 있습니다.
 - 로그인과 탈퇴 본인 확인을 합쳐 비밀번호를 5번 틀리면 5분 동안 둘 다 할 수 없습니다.
 - 가짜 서버로 돌아가려면 두 줄을 지웁니다.
@@ -120,7 +120,7 @@ VITE_USE_TEST_MOTION=true
 | 명령 | 지우는 것 | 주기 |
 |---|---|---|
 | `uv run python backend/manage.py clear_login_attempts` | 1시간이 지난 로그인 시도 기록 | 1시간마다 |
-| `uv run python backend/manage.py clearsessions` | 만료된 세션 | 하루에 한 번 |
+| `uv run python backend/manage.py clearsessions` | 만료된 세션. 끝난 가입 대기의 이름과 이메일도 여기서 지움 | 1시간마다 |
 
 ## 서버 실행
 
@@ -129,6 +129,29 @@ uv run python backend/manage.py runserver 127.0.0.1:8000
 ```
 
 dev를 새로 받았을 때는 먼저 `uv sync`와 `migrate`를 실행합니다.
+
+## Google 로그인과 이메일 코드
+
+`.env`에 아무것도 적지 않으면 Google 로그인만 막히고 나머지는 그대로 쓸 수 있습니다.
+
+1. Google Cloud Console에서 **웹 애플리케이션** 유형의 OAuth 클라이언트를 만듭니다.
+2. **승인된 리디렉션 URI**에 `http://localhost:5173/api/v1/auth/google/callback`을 넣습니다. `.env`의 주소와 한 글자도 다르면 안 됩니다.
+3. `backend/.env`에 적고 서버를 다시 켭니다.
+
+   ```text
+   GOOGLE_CLIENT_ID=받은 클라이언트 ID
+   GOOGLE_CLIENT_SECRET=받은 비밀 값
+   GOOGLE_CALLBACK_URL=http://localhost:5173/api/v1/auth/google/callback
+   EMAIL_SENDER=console
+   ```
+
+4. `http://localhost:5173/login`에서 **Continue with Google**을 누릅니다. `127.0.0.1`로 열면 주소가 달라 실패합니다.
+
+- Google 화면이 "테스트" 상태이면 Google Cloud Console에 등록한 테스트 사용자만 로그인할 수 있습니다.
+- `EMAIL_SENDER=console`이면 탈퇴 코드가 이메일로 가지 않고 **서버 터미널**에 나옵니다. `DJANGO_DEBUG=False`이면 동작하지 않습니다.
+- Gmail이나 Google Workspace 계정으로만 가입할 수 있습니다. 다른 회사의 이메일로 만든 Google 계정은 안내만 나오고 가입되지 않습니다.
+- 이미 가입한 회원의 Google 이메일이 그런 주소로 바뀌면 로그인은 되지만 탈퇴 코드를 받을 수 없습니다.
+- 가입하면 로컬 DB에 실제 이메일과 이름이 저장됩니다. 테스트용 계정을 씁니다.
 
 ## 관리자 로그인
 
@@ -184,7 +207,7 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 | 녹음 제출, 기록 상세, 다시 분석 | api.md 5장의 형식이 확정되면 |
 | 평가 결과 저장, 전사문 테이블 | 녹음·AI 평가 형식이 확정되면. 저장할 때 회원과 동의 기록의 회원, 실행 번호, 평가 기준 버전이 맞는지 서버에서 확인 |
 | 녹음 재생 주소 | 파일 저장소를 연결할 때 |
-| Google 로그인, Google 회원의 탈퇴 본인 확인(이메일 코드) | Google 로그인과 이메일 발송을 연결할 때 |
+| 실제 Google 계정 확인, 실제 이메일 발송 | Google 클라이언트와 이메일 발송 계정을 받으면 |
 | 관리자 등록·복구용 화면(QR) | 납품 전에 검토 |
 | 오래된 관리자 활동 기록 삭제 | 보관 기간이 승인되면. 그전에는 DB가 삭제를 막음 |
 | 탈퇴한 회원의 데이터 삭제, 항목별 결과 테이블 | 삭제·보관 기준이 승인되면. 삭제를 시작할 때 탈퇴 요청 줄을 잠그고 상태를 다시 확인 |

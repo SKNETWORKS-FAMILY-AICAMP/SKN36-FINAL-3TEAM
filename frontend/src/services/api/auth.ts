@@ -19,7 +19,7 @@ export function logout() {
   return request<void>('POST', '/auth/logout')
 }
 
-// TODO(INTEGRATION): Google 로그인 서버가 만들어지면 주소와 필드를 맞추고 실제 계정으로 확인
+// TODO(INTEGRATION): Google 클라이언트를 받으면 실제 Google 계정으로 로그인과 가입 확인
 /** Google 화면으로 이동해야 해서 fetch가 아니라 폼으로 보냅니다. */
 export async function startGoogleLogin() {
   if (useMock) {

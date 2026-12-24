@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { MOCK_EMAIL_CODE, MOCK_PASSWORD } from '../mocks/deletion'
 import { initialMockState, readMockState, updateMockState } from '../mocks/state'
@@ -103,6 +103,28 @@ it('이메일 코드가 틀리면 탈퇴를 요청할 수 없고, 맞으면 요�
   submit()
   await waitForPath('/')
   expect(readMockState().deletions).toHaveProperty('google')
+})
+
+it('이메일을 확인할 수 없게 된 회원은 코드 입력칸이 닫히고 기관 문의 안내를 본다', async () => {
+  updateMockState({ account: 'google', username: 'google', agreed })
+  fireEvent.click(await openDeletion())
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+    // 다시 보내기 버튼이 열리는 60초 뒤로 갑니다.
+    for (let second = 0; second <= 61; second++) await act(() => vi.advanceTimersByTimeAsync(1000))
+  } finally {
+    vi.useRealTimers()
+  }
+  expect(field('proof')).not.toBeNull()
+
+  const { ApiError } = await import('../services/api/client')
+  const send = vi.spyOn(await import('../services/api/account'), 'sendDeletionCode')
+  send.mockRejectedValueOnce(new ApiError('INVALID_STATE', 409))
+  fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+  await screen.findByText('We cannot send a code to this account. Contact United Pilates.')
+  expect(field('proof')).toBeNull()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Request deletion' }).disabled).toBe(true)
 })
 
 it('탈퇴를 요청하면 회원 화면이 막히고, 취소하면 원래 상태로 돌아온다', async () => {

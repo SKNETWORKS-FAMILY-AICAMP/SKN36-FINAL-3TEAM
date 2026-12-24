@@ -1,11 +1,13 @@
 """/api/v1 공통 설정 검사: 로그인 확인, CSRF, 오류 형식"""
 
+import io
 import logging
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import include, path
 from rest_framework import exceptions, serializers
 from rest_framework.permissions import AllowAny
@@ -183,3 +185,27 @@ class ApiTests(TestCase):
     def test_wrong_method(self):
         response = self.post("/api/v1/auth/csrf", {}, self.get_token())
         self.assertError(response, 405, "METHOD_NOT_ALLOWED")
+
+
+class ServerLogTests(SimpleTestCase):
+    def test_nothing_after_the_question_mark_is_logged(self):
+        """runserver가 요청마다 남기는 줄. Google의 code와 state, 녹음 임시 주소의 토큰이 남으면 안 된다."""
+        output = io.StringIO()
+        [handler] = logging.getLogger("django.server").handlers
+        with patch.object(handler, "stream", output):
+            for line in [
+                "GET /api/v1/auth/google/callback?code=SECRET&state=SECRET HTTP/1.1",
+                "GET /api/v1/dev/recordings?token=SECRET?SECRET HTTP/1.1",
+                "GET /my?SECRET SECRET",
+                "GET /api/v1/auth/session HTTP/1.1",
+            ]:
+                for status in [200, 404, 500]:
+                    logging.getLogger("django.server").log(
+                        logging.INFO, '"%s" %s %s', line, str(status), "15",
+                        extra={"status_code": status, "server_time": "now"},
+                    )  # fmt: skip
+        text = output.getvalue()
+        self.assertNotIn("SECRET", text)
+        self.assertEqual(text.count("/api/v1/auth/google/callback?... HTTP/1.1"), 3)
+        self.assertEqual(text.count('"GET /api/v1/auth/session HTTP/1.1" 200 15'), 1)
+        self.assertEqual(len(text.splitlines()), 12)

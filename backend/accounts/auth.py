@@ -80,6 +80,17 @@ def is_expired(session):
     return login_at is None or time.time() - login_at >= MAX_LOGIN_SECONDS
 
 
+def get_member(request):
+    """로그인한 회원. 관리자 계정이거나 로그인한 지 1년이 지났으면 None"""
+    user = request.user
+    if not user.is_authenticated or is_admin(user) or request.session.get(KIND) == ADMIN:
+        return None
+    if is_expired(request.session):
+        end_session(request)
+        return None
+    return user
+
+
 class MemberAuthentication(SessionAuthentication):
     """회원 API의 로그인 확인. 관리자 계정과 로그인한 지 1년이 지난 세션은 받지 않는다.
 
@@ -88,12 +99,7 @@ class MemberAuthentication(SessionAuthentication):
 
     def authenticate(self, request):
         found = super().authenticate(request)  # CSRF도 여기서 검사한다.
-        if found is None or is_admin(found[0]) or request.session.get(KIND) == ADMIN:
-            return None
-        if is_expired(request.session):
-            end_session(request._request)
-            return None
-        return found
+        return found if found and get_member(request._request) else None
 
 
 @contextmanager

@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from config.api import PageSerializer
 
+from .consents import REQUIRED_KINDS
 from .models import ConsentVersion, DeletionRequest, User
 
 Kind = ConsentVersion.Kind
@@ -22,7 +23,9 @@ class AdminLoginSerializer(PasswordSerializer):
     email = serializers.CharField(max_length=254)
 
 
-class OtpSerializer(serializers.Serializer):
+class CodeSerializer(serializers.Serializer):
+    """OTP와 이메일 코드"""
+
     code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False)
 
 
@@ -72,4 +75,16 @@ class ConsentSerializer(serializers.Serializer):
         versions = {item["kind"]: item["version"] for item in consents}
         if len(versions) != len(consents):
             raise serializers.ValidationError("Same kind twice.", code="duplicate")
+        return versions
+
+
+class SignupSerializer(ConsentSerializer):
+    """Google 가입. 약관과 개인정보에 모두 동의해야 한다. 녹음 동의는 여기서 받지 않는다."""
+
+    def validate_consents(self, consents):
+        versions = super().validate_consents(consents)
+        if set(versions) - set(REQUIRED_KINDS):
+            raise serializers.ValidationError("Not needed here.", code="invalid_choice")
+        if set(versions) != set(REQUIRED_KINDS):
+            raise serializers.ValidationError("Agree to both.", code="required")
         return versions

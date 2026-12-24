@@ -56,7 +56,9 @@
     "forgot": "忘记密码？请联系 United Pilates。",
     "or": "或",
     "google": "使用 Google 继续",
-    "googleError": "Google 登录未完成，请重试。"
+    "googleError": "Google 登录未完成，请重试。",
+    "googleUnverified": "您的 Google 账号邮箱尚未验证。请先在 Google 完成验证，然后重试。",
+    "googleExternal": "目前无法使用此邮箱注册。请使用 Gmail 或 Google Workspace 账号，或联系 United Pilates。"
   },
   "terms": {
     "header": "开始之前",
@@ -99,6 +101,7 @@
     "identity": "确认是您本人",
     "sendCode": "通过邮件获取验证码",
     "codeSent": "验证码已发送至 {{email}}，5 分钟内有效。",
+    "cannotOpen": "如果您无法打开此邮箱，请联系 United Pilates。",
     "resend": "重新发送",
     "resendIn": "{{seconds}} 秒后可重新发送",
     "code": "6 位验证码",
