@@ -122,6 +122,21 @@ VITE_USE_TEST_MOTION=true
 | `uv run python backend/manage.py clear_login_attempts` | 1시간이 지난 로그인 시도 기록 | 1시간마다 |
 | `uv run python backend/manage.py clearsessions` | 만료된 세션. 끝난 가입 대기의 이름과 이메일도 여기서 지움 | 1시간마다 |
 
+## 녹음 파일 (개발용)
+
+`backend/.env`에 `RECORDING_STORAGE=local`을 적으면 녹음을 `backend/recordings` 안에 **DB마다 다른 폴더**(`db-…`)로 저장합니다. 이 폴더는 GitHub에 올라가지 않습니다. **직접 만든 테스트 녹음만** 저장합니다.
+
+```powershell
+uv run python backend/manage.py clear_recordings
+uv run python backend/manage.py clear_recordings --delete
+```
+
+첫 명령은 지금 DB의 폴더와 정리할 개수만 보여 주고, `--delete`를 붙이면 실제로 옮기고 지웁니다. `--delete`는 "5. 테스트 회원 만들기"의 세 조건을 모두 만족하는 로컬 테스트 DB에서만 됩니다.
+
+- 정리 명령은 지금 연결된 DB의 폴더만 봅니다. 다른 DB의 폴더와 `backend/recordings` 바로 아래에 있던 파일은 옮기거나 지우지 않습니다.
+- `POSTGRES_HOST`나 `POSTGRES_PORT`를 바꾸거나 DB를 새로 만들면 폴더도 새로 생깁니다. `localhost`와 `127.0.0.1`도 다른 폴더입니다. 예전 녹음은 예전 폴더에 그대로 있고, 새 폴더에서는 재생되지 않습니다.
+- 더 쓰지 않는 폴더는 저절로 지워지지 않습니다. 필요 없으면 확인한 뒤 직접 지웁니다.
+
 ## 서버 실행
 
 ```powershell
@@ -206,7 +221,9 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 |---|---|
 | 녹음 제출, 기록 상세, 다시 분석 | api.md 5장의 형식이 확정되면 |
 | 평가 결과 저장, 전사문 테이블 | 녹음·AI 평가 형식이 확정되면. 저장할 때 회원과 동의 기록의 회원, 실행 번호, 평가 기준 버전이 맞는지 서버에서 확인 |
-| 녹음 재생 주소 | 파일 저장소를 연결할 때 |
+| S3 저장 | AWS 권한과 패키지가 승인되면. `practice/storage.py`의 `get()`에 추가 |
+| WAV가 아닌 녹음 받기 | 녹음 형식과 길이를 재는 방법이 확정되면. `practice/audio.py`에 추가 |
+| 녹음 정리 명령의 자동 실행 | 운영에서 지우는 것이 승인되면 |
 | 실제 Google 계정 확인, 실제 이메일 발송 | Google 클라이언트와 이메일 발송 계정을 받으면 |
 | 관리자 등록·복구용 화면(QR) | 납품 전에 검토 |
 | 오래된 관리자 활동 기록 삭제 | 보관 기간이 승인되면. 그전에는 DB가 삭제를 막음 |

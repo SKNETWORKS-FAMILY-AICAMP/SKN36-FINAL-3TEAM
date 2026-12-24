@@ -30,6 +30,12 @@ def get_open_request(user):
     )
 
 
+def has_started(user):
+    """관리자가 삭제를 시작했는지. 접수만 했거나 취소했으면 거짓"""
+    request = get_open_request(user)
+    return not user.is_active or (request is not None and request.status != Status.RECEIVED)
+
+
 def lock_user(user):
     """같은 회원의 로그인, 동의, 설정, 탈퇴가 동시에 오면 하나씩 처리한다. 최신 회원 줄을 돌려준다."""
     return User.objects.select_for_update().get(pk=user.pk)
