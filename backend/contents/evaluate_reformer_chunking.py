@@ -28,7 +28,7 @@ def section_candidates(chunks):
             if "승인 대기" not in line and "approval pending" not in line.casefold()
         ).strip()
         if text:
-            candidates.append({**chunk, "text": text})
+            candidates.append({**chunk, "text": f"{chunk['section']}\n{text}"})
     return candidates
 
 
@@ -115,9 +115,9 @@ def render_markdown(report):
         "",
         f"실행 시각 {run['started_at']} · 질문 {run['case_count']}개 · 상위 {conditions['top_k']}개",
         "",
-        f"- **A**는 동작·소제목 기준이고, **B**는 같은 본문을 동작·PDF 쪽 단위로 "
+        f"- **A**는 소제목과 본문을 한 청크에 담고, **B**는 이 청크들을 같은 동작·PDF 쪽 안에서 이어 붙여 "
         f"{conditions['chunk_size']}자씩 나누고 {conditions['overlap']}자씩 겹칩니다.",
-        "- A와 B는 같은 동작과 사전 지정 키워드로 검색합니다. 본문에서 찾은 키워드 묶음 수로 "
+        "- A와 B는 같은 동작과 사전 지정 키워드로 검색합니다. 소제목과 본문에서 찾은 키워드 묶음 수로 "
         "정렬하고, 동점은 청크 순서를 따릅니다.",
         "- 동작명이 없는 청크, 136쪽, 승인 대기 표시가 있는 줄은 공통으로 제외합니다.",
         "- 상위 청크에 정답 PDF 쪽수와 근거 구절이 함께 있으면 근거 적중으로 집계합니다. "
