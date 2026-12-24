@@ -134,6 +134,48 @@ def summarize(attempt, now):
     }
 
 
+# ----- 연습 하나 (api.md 5장) -----
+
+
+def get_attempt(user, attempt_id):
+    """내 연습. 없거나 남의 것이면 None"""
+    rows = Attempt.objects.select_related("user", "result", "recording", "processing_consent_record")
+    return rows.filter(user=user, pk=attempt_id).first()
+
+
+def describe(attempt, now, blocked):
+    """상태에 해당하지 않는 값은 null로 보내지 않고 뺀다. blocked는 다시 분석할 수 없는 까닭
+
+    TODO(PENDING): 전사문(transcript)은 테이블이 확정되면 completed, deferred에 추가
+    TODO(PENDING): 판정 보류를 다시 평가하는 방법이 확정되면 canRetry에 반영
+    """
+    recording = getattr(attempt, "recording", None)
+    body = {
+        "attemptId": str(attempt.pk),
+        "motionId": attempt.motion_id,
+        "level": attempt.level,
+        "createdAt": attempt.created_at,
+        "status": attempt.status,
+        "rubricVersion": attempt.rubric_version,
+        "runNo": attempt.run_no,
+        "saveOriginal": attempt.save_original,
+        "canPlay": can_play(attempt, now),
+        "canRetry": attempt.status == Attempt.Status.FAILED and blocked is None,
+        "retryBlockedReason": blocked,
+        "recordingExpiresAt": (
+            recording.expires_at if recording and recording.deleted_at is None else None
+        ),
+    }
+    if attempt.status == Attempt.Status.COMPLETED:
+        result = attempt.result
+        body["overallScore"] = result.overall_score
+        body["criteria"] = result.criteria
+        body["correction"] = result.correction
+    if attempt.status == Attempt.Status.FAILED:
+        body["failureReason"] = attempt.failure_reason
+    return body
+
+
 def can_play(attempt, now):
     """완료된 연습의 보관된 원본만 재생할 수 있다."""
     recording = getattr(attempt, "recording", None)

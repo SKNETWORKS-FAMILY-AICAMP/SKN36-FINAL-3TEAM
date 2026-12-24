@@ -25,6 +25,21 @@ it('바꾸는 요청에 CSRF 토큰을 넣는다', async () => {
   expect(options?.headers).toMatchObject({ 'X-CSRFToken': 'old' })
 })
 
+it('녹음 파일은 그대로, 나머지는 JSON으로 보낸다', async () => {
+  fetchMock.mockImplementation(async () => respond(200, {}))
+  const form = new FormData()
+  await request('POST', '/practice/attempts', form)
+  await request('POST', '/consents', { language: 'en' })
+  await request('POST', '/auth/logout')
+  const [sentForm, json, empty] = fetchMock.mock.calls.map(([, options]) => options)
+  expect(sentForm?.body).toBe(form)
+  expect(sentForm?.headers).toEqual({ Accept: 'application/json', 'X-CSRFToken': 'old' })
+  expect(json?.body).toBe('{"language":"en"}')
+  expect(json?.headers).toMatchObject({ 'Content-Type': 'application/json', 'X-CSRFToken': 'old' })
+  expect(empty?.body).toBeUndefined()
+  expect(empty?.headers).not.toHaveProperty('Content-Type')
+})
+
 it('화면이 스스로 보내는 요청을 구분한다', async () => {
   fetchMock.mockImplementation(async () => respond(200, {}))
   await request('GET', '/admin/auth/session', undefined, { background: true })

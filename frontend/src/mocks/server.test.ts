@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MOCK_EMAIL_CODE, MOCK_PASSWORD } from './deletion'
 import { mockFetch } from './server'
 import { readMockState, signInMockMember, updateMockState } from './state'
@@ -18,6 +18,10 @@ beforeEach(() => {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => items.set(key, value),
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 it('첫 로그인은 약관에 동의해야 끝난다', async () => {
@@ -152,4 +156,75 @@ it('삭제를 시작한 Google 회원도 다시 로그인하거나 가입할 수
   const signup = await send('POST', '/auth/google/signup', { language: 'en', consents: agree('v1') })
   expect(signup.body.code).toBe('INVALID_STATE')
   expect(readMockState().account).toBeNull()
+})
+
+function record(requestKey: string, level = 'beginner', audio = new Blob(['x'])) {
+  const form = new FormData()
+  Object.entries({ motionId: 'reformer-001', level, saveOriginal: 'true', requestKey }).forEach(([key, value]) => form.set(key, value))
+  form.set('audio', audio)
+  return send('POST', '/practice/attempts', form)
+}
+
+it('녹음을 제출하면 분석을 거쳐 난이도에 맞는 결과가 나온다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  await signIn('student')
+  expect((await record('a')).body.code).toBe('RECORDING_CONSENT_REQUIRED')
+  await send('POST', '/consents', { language: 'en', consents: [{ kind: 'recording_ai', version: 'v1', agreed: true }] })
+
+  const { status, body } = await record('a')
+  expect([status, body.status]).toEqual([202, 'queued'])
+  const read = async (id: string) => (await send('GET', `/practice/attempts/${id}`)).body
+  expect(await read(body.attemptId)).toMatchObject({ status: 'queued', canRetry: false, retryBlockedReason: 'in_progress' })
+  expect((await record('a')).body.attemptId).toBe(body.attemptId)
+  expect((await record('a', 'advanced')).body.code).toBe('INVALID_STATE')
+  // 크기가 같아도 소리가 다르면 다른 제출이다.
+  for (const other of ['y', 'xx']) {
+    expect(await record('a', 'beginner', new Blob([other]))).toMatchObject({ status: 409, body: { code: 'INVALID_STATE' } })
+  }
+
+  const deferred = (await record('b', 'intermediate')).body.attemptId
+  const failed = (await record('c', 'advanced')).body.attemptId
+  vi.setSystemTime(Date.now() + 3000)
+  const done = await read(body.attemptId)
+  expect(done).toMatchObject({ status: 'completed', rubricVersion: 'v0.5-test', overallScore: 87, canPlay: true })
+  expect(done.criteria.map(({ key }: { key: string }) => key)).toEqual(['completeness', 'accuracy', 'structure', 'teaching', 'naturalness'])
+  expect(await read(deferred)).toMatchObject({ status: 'deferred', canRetry: false })
+  expect(await read(deferred)).not.toHaveProperty('overallScore')
+  expect(await read(failed)).toMatchObject({ status: 'failed', failureReason: 'ai_error', canRetry: true })
+
+  const retry = (id: string, runNo: number) => send('POST', `/practice/attempts/${id}/retry`, { runNo })
+  expect((await retry(deferred, 1)).body.code).toBe('RETRY_NOT_AVAILABLE')
+  expect((await retry(failed, 2)).body.code).toBe('VALIDATION_ERROR')
+  expect((await retry(failed, 1)).status).toBe(202)
+  expect((await retry(failed, 1)).status).toBe(202)
+  expect(await read(failed)).toMatchObject({ status: 'queued', runNo: 2 })
+
+  await signIn('korean')
+  expect(await read(failed)).toMatchObject({ code: 'NOT_FOUND' })
+})
+
+it('처음 녹음이 지워졌으면 같은 번호를 받지 않고 기존 기록을 알려 준다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  await signIn('student')
+  await send('POST', '/consents', { language: 'en', consents: [{ kind: 'recording_ai', version: 'v1', agreed: true }] })
+  const { attemptId } = (await record('gone', 'intermediate')).body
+  vi.setSystemTime(Date.now() + 3000)
+  expect((await record('gone', 'intermediate')).body).toEqual({ attemptId, status: 'deferred' })
+  vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
+  expect(await record('gone', 'intermediate')).toMatchObject({
+    status: 409,
+    body: { code: 'INVALID_STATE', details: { reason: 'recording_unavailable', attemptId } },
+  })
+  expect((await record('gone', 'intermediate', new Blob(['longer']))).body.details).toBeNull()
+  expect((await send('GET', `/practice/attempts/${attemptId}`)).body.status).toBe('deferred')
+})
+
+it('예시 기록의 상세는 목록과 같은 점수를 보여 준다', async () => {
+  updateMockState({ account: 'up', agreed })
+  const { items } = (await send('GET', '/practice/attempts?page=1&pageSize=20')).body
+  for (const item of items) {
+    const { body } = await send('GET', `/practice/attempts/${item.attemptId}`)
+    expect(body.status).toBe(item.status)
+    expect(body.overallScore ?? null).toBe(item.overallScore)
+  }
 })

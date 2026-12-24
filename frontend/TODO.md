@@ -24,6 +24,7 @@
 | `src/mocks/state.ts` | 계정별 언어, 동의, 탈퇴 상태의 브라우저 저장 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
 | `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
 | `src/app/router.tsx` | 개발용 화면 `/dev`, `/dev/google` 삭제 | 실제 로그인으로 모든 화면을 확인할 수 있으면 |
+| `src/pages/dev/AttemptPanel.tsx` | 녹음 제출과 결과 확인 화면 삭제 | 녹음 화면과 피드백 화면이 API에 연결되면 |
 | `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 콘텐츠 API를 연결하고 개발 기본 설정을 실제 서버로 바꾸면 |
 
 ## TODO(INTEGRATION) 실제 API와 백엔드 연동
@@ -31,7 +32,6 @@
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
 | `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | 실제 Google 로그인을 확인하고 콘텐츠 API가 만들어지면 |
-| `src/services/api/client.ts` | 녹음 파일(`FormData`)을 그대로 보내기 | 녹음 제출 API가 만들어지면 |
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | 이메일 발송 계정을 받으면 |
 | `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
@@ -49,6 +49,8 @@
 | `src/mocks/server.ts` | 위 주소에 맞춰 Mock 수정 | Google 가입 API가 확정되면 |
 | `src/i18n/index.ts` | 한국어·중국어 문구 | 번역 검수를 받으면 |
 | `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역, 로그인 만료 처리 | 챗봇 담당과 협의하면 |
+| `src/services/api/practice.ts` | 녹음 제출, 결과 조회, 다시 분석의 주소와 형식 | `api.md` 5장이 확정되면 |
+| `src/mocks/practice.ts` | 녹음 제출, 결과 조회, 다시 분석 Mock | `api.md` 5장이 확정되면 |
 | `src/services/api/content.ts` | 동작 목록 주소 | 콘텐츠 목록 API가 확정되면 |
 | `src/types/content.ts` | 동작 정보 형식 | 콘텐츠 API가 확정되면 |
 | `src/pages/record/RecordPage.tsx` | 난이도 전달 방식 | 전달 방식이 확정되면 |

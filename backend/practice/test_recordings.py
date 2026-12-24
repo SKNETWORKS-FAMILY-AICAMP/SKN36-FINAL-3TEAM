@@ -25,12 +25,12 @@ from practice.tests import API, PracticeTestCase
 HOUR = timedelta(hours=1)
 
 
-def make_wav(seconds=1.0, rate=8000, channels=1):
+def make_wav(seconds=1.0, rate=16_000, channels=1, width=2):
     """소리가 없는 합성 녹음"""
     file = io.BytesIO()
     with wave.open(file, "wb") as sound:
-        sound.setparams((channels, 2, rate, 0, "NONE", ""))
-        sound.writeframes(bytes(round(seconds * rate) * channels * 2))
+        sound.setparams((channels, width, rate, 0, "NONE", ""))
+        sound.writeframes(bytes(round(seconds * rate) * channels * width))
     return file.getvalue()
 
 
@@ -97,9 +97,31 @@ class AudioTests(RecordingTestCase):
     def test_length_is_read_from_the_file(self):
         for seconds, expected in [(1, 1000), (0.0001, 1), (59.9999, 60_000), (60, 60_000)]:
             with self.subTest(seconds):
-                self.assertEqual(audio.check(upload(make_wav(seconds, 10_000))), ("wav", expected))
-        self.assertEqual(audio.check(upload(make_wav(2, 48_000, 2), "x.mp3")), ("wav", 2000))
-        self.assertApiError(422, "AUDIO_TOO_LONG", audio.check, upload(make_wav(60.0001, 10_000)))
+                self.assertEqual(audio.check(upload(make_wav(seconds))), ("wav", expected))
+        self.assertEqual(audio.check(upload(make_wav(2), "x.mp3")), ("wav", 2000))
+        self.assertApiError(422, "AUDIO_TOO_LONG", audio.check, upload(make_wav(60.0001)))
+
+    def test_only_16khz_mono_16bit(self):
+        for options in [
+            {"rate": 8000}, {"rate": 15_999}, {"rate": 44_100}, {"rate": 48_000}, {"channels": 2},
+            {"width": 1}, {"width": 3}, {"rate": 48_000, "channels": 2},
+        ]:  # fmt: skip
+            with self.subTest(options):
+                self.assertApiError(422, "INVALID_AUDIO", recordings.save_temp, upload(make_wav(**options)))
+        self.assertEqual(self.files(), [])
+
+    def test_old_recordings_still_play(self):
+        """형식을 정하기 전에 저장한 녹음은 다시 확인하지 않는다. 옮기고 재생할 수 있다."""
+        for name, content in [("kept", make_wav(rate=8000)), ("moving", make_wav(rate=48_000, channels=2))]:
+            kind = "original" if name == "kept" else "temp"
+            key = f"{kind}/{name}.wav"
+            storage.get().save(key, ContentFile(content))
+            recording = self.add_recording(kind=kind, s3_key=key)
+            self.settle(recording)
+            with self.subTest(name):
+                url = recordings.get_play_url(self.user, recording.attempt_id)["url"]
+                sound = self.client.get(url)
+                self.assertEqual((sound.status_code, b"".join(sound.streaming_content)), (200, content))
 
     def test_what_is_not_audio(self):
         good = make_wav()
@@ -127,6 +149,19 @@ class AudioTests(RecordingTestCase):
         self.assertApiError(422, "INVALID_AUDIO", audio.check, upload(bytes(content)))
 
     def test_too_large(self):
+        self.assertEqual(audio.MAX_BYTES, 12_582_912)  # 12MiB. 12MB(12,000,000)가 아니다.
+        # 크기 제한 바로 앞뒤. 12MB를 조금 넘는 파일은 크기가 아니라 길이 때문에 거절한다.
+        header = len(make_wav(0))
+        for size, status, code in [
+            (12_000_002, 422, "AUDIO_TOO_LONG"),
+            (12_582_912, 422, "AUDIO_TOO_LONG"),
+            (12_582_914, 413, "FILE_TOO_LARGE"),
+        ]:
+            with self.subTest(size):
+                content = make_wav((size - header) / 32_000)
+                self.assertEqual(len(content), size)
+                self.assertApiError(status, code, audio.check, upload(content))
+        self.assertEqual(len(make_wav(60)), 1_920_044)
         with patch("practice.audio.MAX_BYTES", len(make_wav())):
             audio.check(upload())
             self.assertApiError(413, "FILE_TOO_LARGE", audio.check, upload(make_wav(1.1)))

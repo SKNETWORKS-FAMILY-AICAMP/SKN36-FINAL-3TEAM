@@ -212,7 +212,7 @@ django-allauth 설정:
 | `save_original` | Save & get feedback은 참, Feedback only는 거짓 |
 | `request_key` | 화면이 보낸 요청 번호. 같은 회원 안에서 중복 금지 |
 | `status` | `queued` / `processing` / `completed` / `deferred` / `failed` (✅) |
-| `retry_count` | 회원이 "다시 분석"을 누른 횟수. 0부터 시작. 최대 횟수는 ⬜ 담당자 확인 필요 (추천 3회) |
+| `retry_count` | 회원이 "다시 분석"을 누른 횟수. 0부터 시작. 최대 3회 (🟡). 서버의 자동 재시도는 세지 않음 |
 | `run_no` | 실행 번호. 1부터 시작, 다시 `queued`가 되면 1 증가 |
 | `rubric_version` | 이번 실행에 쓸 평가 기준 버전. `queued`가 될 때 정하고 분석 중에는 바꾸지 않음 |
 | `failure_reason` | `ai_error` 재시도 가능 / `consent_outdated` 다시 동의하고 임시 파일이 남아 있으면 재시도 가능 / `consent_withdrawn`, `account_deletion` 재시도 불가 |
@@ -280,7 +280,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 만료된 임시 파일 삭제 | 지우기 직전에 회원 줄을 잠그고 다시 확인. 만료 직전에 누른 "다시 분석"의 파일은 지우지 않음. `queued`, `processing`인 연습의 파일은 끝난 뒤 처리. Save이고 완료됐으면 보관으로 옮기고, 아니면 삭제. 분석 최대 실행 시간을 넘으면 `failed`로 바꾸고 삭제 |
 | S3에 복사하는 동안 삭제가 시작됨 | DB 갱신을 거절하고 방금 만든 복사본을 삭제 |
 
-- 정기 작업이 최대 실행 시간을 넘은 `processing` 연습을 찾아 정리합니다. 시간과 강제 종료 방법은 [backend.md](backend.md) 6장의 결정을 따릅니다. (⬜) `queued`에서 오래 기다리는 연습도 정리할지 함께 정합니다. (⬜)
+- 정기 작업이 최대 실행 시간을 넘은 `processing` 연습을 찾아 정리합니다. `queued`에서 오래 기다린 연습도 같습니다. 시간은 [backend.md](backend.md) 6장을 따릅니다. (🟡) 강제 종료 방법은 아직 정하지 않았습니다. (⬜)
 - S3 작업은 DB를 잠근 채로 하지 않습니다.
 - 삭제 항목 `recording`은 진행 중인 S3 업로드·복사가 모두 끝났고 S3에 남은 파일이 없는 것을 확인한 뒤 `success`로 바꿉니다.
 
@@ -292,7 +292,7 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 서버 | 업로드된 파일의 실제 길이 확인. 화면이 보낸 값을 믿지 않음 |
 | DB | `duration_ms` 60000 이하 |
 
-60초를 넘은 파일은 저장하지 않습니다. (✅) 길이를 재는 방법과 안내 방식은 녹음 담당자가 정합니다. (⬜)
+60초를 넘은 파일은 저장하지 않습니다. (✅) 길이를 재는 방법은 [backend.md](backend.md) 7장을 따릅니다. 안내 방식은 녹음 담당자가 정합니다. (⬜)
 
 연습이 `completed`이고, 녹음이 `original`이며, `deleted_at`이 비어 있고, `expires_at`이 비어 있거나 지나지 않았을 때만 재생할 수 있습니다. `original`은 보관 폴더에 복사된 것을 확인한 뒤에만 바꿉니다.
 
@@ -317,8 +317,8 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 |---|---|
 | `attempt` | 연습. 하나에 결과 하나 |
 | `run_no` | 결과를 만든 실행 번호 |
-| `overall_score` | 종합 점수. 0~100 |
-| `criteria` | 4개 기준의 점수와 이유. api.md와 같은 JSON |
+| `overall_score` | 종합 점수. 0~100. `v0.5-test`부터 서버가 계산 |
+| `criteria` | 항목별 점수와 이유. 항목은 `rubric_version`마다 다르고 `v0.5-test`는 5개. api.md와 같은 JSON |
 | `correction` | 고친 문장 |
 | `rubric_version` | 평가 기준 버전 (✅). 연습 기록의 값과 같아야 저장 |
 | `evaluation_model` | 사용한 평가 모델 이름과 버전 |
@@ -433,7 +433,7 @@ Google 회원의 본인 확인 코드입니다. 보낼 때마다 한 줄을 만�
 | 잘못된 상태 | 연습의 `status`는 정해진 5개만 |
 | 잘못된 점수 | `overall_score`는 0~100 |
 | 너무 긴 녹음 | `duration_ms`는 1~60000 |
-| 너무 많은 재시도 | ⬜ 최대 횟수가 확정되면 추가. 지금은 `retry_count`가 0 이상인지만 확인 |
+| 너무 많은 재시도 | DB는 `retry_count`가 0 이상인지만 확인. 최대 횟수는 바뀔 수 있어 서버 코드에서 확인 (🟡) |
 | 잘못된 실행 번호 | 연습의 `run_no`는 1 이상 |
 | 잘못된 난이도 | `beginner`, `intermediate`, `advanced`만 |
 | 잘못된 회원 유형 | `student`, `general`, 빈칸만 |
@@ -467,7 +467,7 @@ Google 회원의 본인 확인 코드입니다. 보낼 때마다 한 줄을 만�
 | 항목 | 어디 |
 |---|---|
 | 콘텐츠·큐잉 연동 전에 확정할 것 (실제 동작 목록과 번호) | [backend.md](backend.md) 4장, 10장 |
-| 전사문 수정, 자동 재시도, 분석 최대 실행 시간과 대기 시간, 분석 실행 도구 | [backend.md](backend.md) 6장 |
+| 전사문 수정, 분석 실행 도구와 강제 종료 방법, 파일럿 제안인 횟수와 시간의 확정 | [backend.md](backend.md) 6장 |
 | 원본 보관 기간, 동의 철회, 탈퇴 후 보관 등 기관 승인 항목 | [security.md](security.md) 9장 |
 
 마케팅 동의와 챗봇 대화 저장 테이블은 이번에 만들지 않습니다. (🟡)

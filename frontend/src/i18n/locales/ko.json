@@ -134,6 +134,13 @@
     "intermediateHint": "키워드만",
     "advancedHint": "힌트 없음"
   },
+  "criterion": {
+    "completeness": "큐잉 완성도",
+    "accuracy": "정확성과 전문 지식",
+    "structure": "구성과 흐름",
+    "teaching": "큐잉 표현의 다양성과 지도 능력",
+    "naturalness": "자연스러움과 명확성"
+  },
   "apparatus": {
     "mat": "매트",
     "reformer": "리포머"

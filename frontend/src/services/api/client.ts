@@ -70,15 +70,16 @@ async function send(method: Method, path: string, body: unknown, renewCsrf: bool
 
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (background) headers['X-Background'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // 녹음 파일(FormData)은 그대로 보냅니다. Content-Type은 브라우저가 구분 값과 함께 넣습니다.
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') headers['X-CSRFToken'] = await getCsrfToken(renewCsrf)
 
-  // TODO(INTEGRATION): 녹음 제출 API가 만들어지면 FormData는 JSON으로 바꾸지 않고 그대로 보냄
   return fetch(`${API_BASE}${path}`, {
     method,
     headers,
     credentials: 'same-origin',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || isForm ? body : JSON.stringify(body),
   })
 }
 

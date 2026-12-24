@@ -1,5 +1,20 @@
 import { expect, it } from 'vitest'
-import { getMockAttempts, getMockDashboard } from './practice'
+import en from '../i18n/locales/en.json'
+import ko from '../i18n/locales/ko.json'
+import zh from '../i18n/locales/zh.json'
+import { criterionKeys } from '../types/practice'
+import { createMockAudioUrl, getMockAttempts, getMockDashboard } from './practice'
+
+it('평가 항목의 이름이 세 언어에 모두 있다', () => {
+  for (const { criterion } of [en, ko, zh]) expect(Object.keys(criterion)).toEqual([...criterionKeys])
+})
+
+it('시험 소리는 16kHz, 모노, 16비트 WAV다', async () => {
+  const view = new DataView(await (await fetch(createMockAudioUrl())).arrayBuffer())
+  expect(view.byteLength).toBe(44 + 32_000)
+  expect([20, 22, 34].map((offset) => view.getUint16(offset, true))).toEqual([1, 1, 16])
+  expect([4, 24, 28, 40].map((offset) => view.getUint32(offset, true))).toEqual([32_036, 16_000, 32_000, 32_000])
+})
 
 it('점수는 완료된 기록만 쓰고, 잔디는 모든 제출을 센다', () => {
   const dashboard = getMockDashboard(true)
