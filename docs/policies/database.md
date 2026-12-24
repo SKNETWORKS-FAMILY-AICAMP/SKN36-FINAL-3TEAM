@@ -32,6 +32,7 @@
 accounts_user                       회원, 관리자
 ├── accounts_consentrecord          동의 기록
 │   └── accounts_consentversion     동의 문구와 버전
+├── accounts_adminotp               관리자 OTP
 ├── accounts_adminlog               관리자 활동 기록
 ├── accounts_deletionrequest        탈퇴 요청
 │   └── accounts_deletionitem       삭제 항목별 결과
@@ -41,7 +42,7 @@ accounts_user                       회원, 관리자
     └── practice_evaluationresult   평가 결과 (0~1개)
 ```
 
-- Google 로그인, OTP, 세션 테이블은 도구가 자동으로 만듭니다.
+- Google 로그인, 세션 테이블은 도구가 자동으로 만듭니다.
 - 수강생 코드, 결제, pgvector는 만들지 않습니다. (✅)
 
 ## 2. 공통 규칙
@@ -103,9 +104,19 @@ django-allauth 설정:
 
 ### 관리자 OTP (django-otp)
 
-- OTP 연결은 `otp_totp_totpdevice`에 저장합니다. `confirmed`가 참이면 등록이 끝난 것입니다.
+`accounts_adminotp`에 관리자마다 한 줄을 저장합니다. (🟡) django-otp의 기본 테이블(`otp_totp_totpdevice`)은 비밀 키를 암호화하지 않으므로 쓰지 않습니다. 번호 계산과 통과 확인은 django-otp를 씁니다.
+
+| 칸 | 내용 |
+|---|---|
+| `user` | 관리자. 중복 금지 |
+| `secret` | 암호화한 비밀 키. 암호화하지 않은 값은 DB가 거절 |
+| `last_step` | 마지막으로 쓴 번호의 순서. 같은 번호를 다시 쓰지 못하게 함 |
+| `failures` | 이어서 틀린 횟수. 성공하면 0 |
+| `name`, `confirmed` | django-otp의 기본 칸. 쓰지 않음 |
+
+- 인증 앱의 번호를 확인한 뒤에만 줄을 만듭니다. 초기화하면 줄을 지우고 새로 만듭니다.
 - 이번 로그인에서 OTP를 통과했는지는 세션으로 확인합니다.
-- OTP 비밀 값은 화면, API, 로그에 내보내지 않습니다.
+- OTP 비밀 키는 화면, API, 로그에 내보내지 않습니다. 등록할 때 서버 명령을 실행한 터미널에 한 번 보여 주는 것만 예외입니다. (✅)
 
 ### `accounts_adminlog`
 
@@ -113,14 +124,14 @@ django-allauth 설정:
 
 | 칸 | 내용 |
 |---|---|
-| `admin` | 관리자 |
-| `action` | `login`, `login_failed`, `member_view`, `permission_change`, `content_update`, `content_delete`, `deletion_start` 등 |
+| `admin` | 관리자의 내부 번호. 서버 명령으로 한 일은 비움 |
+| `action` | `login`, `login_failed`, `otp_failed`, `otp_locked`, `otp_register`, `otp_reset`, `member_view`, `permission_change`, `content_update`, `content_delete`, `deletion_start` 등 |
 | `target_type`, `target_id` | 대상 종류와 번호. 이름, 이메일, 바뀐 내용 전체는 적지 않음 |
 | `result` | `success` / `failed` |
 | `ip` | 접속 IP |
 | `created_at` | 시각 |
 
-로그인 실패처럼 관리자를 알 수 없으면 `admin`을 비웁니다. 보관 기간은 90일입니다. (🟡)
+없는 이메일로 로그인해 관리자를 알 수 없을 때도 `admin`을 비웁니다. 저장한 줄은 DB가 수정과 삭제를 막습니다. (🟡) 보관 기간은 ⬜ 기관 승인이 필요하며, 승인 전에는 지우지 않습니다 ([security.md](security.md) 8장, 9장).
 
 ### `accounts_loginattempt`
 
@@ -408,6 +419,8 @@ S3 작업이 실패하면 DB를 성공으로 바꾸지 않습니다.
 | 탈퇴 상태와 시각이 다름 | `cancelled_at`, `started_at`, `completed_at`은 그 상태일 때만 채움 |
 | 탈퇴 시각의 순서가 뒤바뀜 | `cancelled_at`은 `requested_at`부터, `completed_at`은 `started_at`부터 가능 |
 | 삭제 항목 두 번 | `request` + `item` 중복 금지 |
+| 관리자 OTP 두 개, 암호화하지 않은 OTP 키 | `user` 중복 금지, `secret`은 암호문만 |
+| 활동 기록 수정, 삭제 | 거절 |
 | 관리자 이메일 없음 | `is_staff`가 참이면 `email` 필수 |
 | 관리자 이메일 중복 | `is_staff`가 참이면 이메일 중복 금지 (대소문자 구분 없음) |
 | 회원 줄 삭제 | 연결된 기록이 있으면 거절 (`PROTECT`) |

@@ -16,6 +16,14 @@ class LoginSerializer(PasswordSerializer):
     username = serializers.CharField(max_length=150)
 
 
+class AdminLoginSerializer(PasswordSerializer):
+    email = serializers.CharField(max_length=254)
+
+
+class OtpSerializer(serializers.Serializer):
+    code = serializers.RegexField(r"\A[0-9]{6}\Z", trim_whitespace=False)
+
+
 class SettingsSerializer(serializers.Serializer):
     language = serializers.ChoiceField(choices=User.Language.choices)
 

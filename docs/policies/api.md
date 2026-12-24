@@ -77,6 +77,7 @@
 | 403 | `RECORDING_CONSENT_REQUIRED` | 녹음 동의 필요 | 녹음 동의 창 |
 | 403 | `REAUTH_REQUIRED` | 탈퇴 전 본인 확인 필요 | 본인 확인 |
 | 403 | `OTP_REQUIRED` | OTP를 아직 통과하지 않음 | OTP 입력 |
+| 403 | `OTP_LOCKED` | OTP를 여러 번 틀려 잠김. 새로 등록해야 함 | 서버 담당에게 문의하라고 안내 |
 | 403 | `CSRF_FAILED` | CSRF 토큰이 없거나 틀림 | 쿠키를 다시 받아 1번만 다시 요청 |
 | 403 | `FORBIDDEN` | 권한 없음 | 안내 |
 | 404 | `NOT_FOUND` | 없거나 남의 데이터. 구분하지 않음 | 안내 |
@@ -138,7 +139,7 @@
 | 동의 전 가능 | `BeforeConsent` |
 | 회원 | 적지 않음 (`Member`) |
 
-관리자 권한은 관리자 로그인과 함께 추가합니다.
+관리자 API는 `APIView` 대신 `backend/accounts/admin_auth.py`의 `AdminView`로 만들고, 주소는 `/admin/`으로 시작합니다. 권한을 적지 않으면 OTP까지 통과한 관리자만 쓸 수 있고, 응답하기 직전에 권한을 다시 확인합니다. 한 일은 `admin_log.write()`로 남깁니다.
 
 ## 3. 로그인, 동의, 설정
 
@@ -716,7 +717,7 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | 주소 | 요청 필드 | 응답 200 | 오류 |
 |---|---|---|---|
 | `/admin/auth/login` | `email` string, `password` string | `{ "otpRequired": true }` | 401 `INVALID_CREDENTIALS` (회원 계정도 같음), 429 |
-| `/admin/auth/otp` | `code` string, 숫자 6자리 | 아래 | 401 `INVALID_CREDENTIALS`, 429 |
+| `/admin/auth/otp` | `code` string, 숫자 6자리 | 아래 | 401 `INVALID_CREDENTIALS`, 401 `AUTH_REQUIRED` (비밀번호를 통과한 지 5분이 지남), 403 `OTP_LOCKED`, 429, 503 |
 | `/admin/auth/session` | 없음 | 아래 | 401 `AUTH_REQUIRED`, 403 `OTP_REQUIRED` |
 
 ```json

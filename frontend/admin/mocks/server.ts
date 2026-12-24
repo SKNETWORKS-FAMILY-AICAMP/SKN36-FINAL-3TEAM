@@ -4,7 +4,7 @@ import { mockMembers, readMockState, updateMockState, type MockDeletion, type Mo
 
 // api.md 7장과 같은 주소, 필드, 오류를 돌려주는 가짜 서버입니다. 실제 회원 정보는 쓰지 않습니다.
 
-// TODO(TEMP): 개발용 관리자 계정과 OTP. 관리자 API가 만들어지면 삭제
+// TODO(TEMP): 개발용 관리자 계정과 OTP. 개발 기본 설정을 실제 서버로 바꾸면 삭제
 export const MOCK_ADMIN_EMAIL = 'admin@example.com'
 export const MOCK_PASSWORD = 'pilates123'
 export const MOCK_OTP = '123456'
@@ -12,7 +12,7 @@ export const MOCK_OTP = '123456'
 const MINUTE = 60 * 1000
 const IDLE_LIMIT = 15 * MINUTE
 const MAX_LOGIN = 4 * 60 * MINUTE
-// TODO(PENDING): OTP 실패 횟수와 잠금 시간. 서버의 제한 기준이 확정되면 맞춰서 수정
+// TODO(PENDING): OTP 실패 횟수와 잠금 시간. 기준이 확정되면 서버와 맞춰서 수정 (5분 대기와 20번 잠금은 서버에만 있음)
 const OTP_MAX_FAILURES = 5
 const OTP_LOCK = 5 * MINUTE
 const WAIT = 7 * 24 * 60 * MINUTE
