@@ -45,6 +45,7 @@ urlpatterns = [
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("practice.urls")),
     # 위에 없는 주소. 항상 /api/v1 주소의 마지막에 둔다.
+    path("api/v1/", include("contents.urls")),
     re_path(r"^api/v1/", ApiNotFoundView.as_view()),
 ]
 

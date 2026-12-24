@@ -1,0 +1,48 @@
+.list {
+  display: grid;
+  gap: 1rem;
+  max-width: 42rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.card:hover strong {
+  text-decoration: underline;
+}
+
+.card img {
+  width: min(35%, 8rem);
+  border-radius: 0.5rem;
+}
+
+.detail {
+  max-width: 42rem;
+}
+
+.detail img,
+.detail video {
+  display: block;
+  width: 100%;
+  margin-block: 1rem;
+  border-radius: 1rem;
+}
+
+.detail a {
+  display: inline-block;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  color: inherit;
+  font-weight: 600;
+}
