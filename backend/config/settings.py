@@ -31,6 +31,11 @@ def read_count(name):
     return int(value)
 
 
+def read_list(name):
+    """쉼표로 구분한 환경변수. 없으면 빈 목록"""
+    return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
@@ -60,6 +65,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
     'allauth.usersessions',
+    'django_otp',
     'rest_framework',
 ]
 
@@ -69,6 +75,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django_otp.middleware.OTPMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
@@ -124,6 +131,12 @@ SESSION_SAVE_EVERY_REQUEST = True
 # 운영에서는 HTTPS로만 쿠키를 보낸다.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+
+# 관리자 (docs/policies/security.md 2장)
+# OTP 비밀 키를 암호화하는 키. 맨 앞의 키로 암호화하고, 나머지는 예전 값을 읽을 때만 쓴다.
+# 없거나 틀려도 서버는 켜지지만 관리자 로그인과 등록이 막힌다. 회원 기능은 영향이 없다.
+OTP_ENCRYPTION_KEYS = read_list('OTP_ENCRYPTION_KEYS')
 
 
 # django-allauth

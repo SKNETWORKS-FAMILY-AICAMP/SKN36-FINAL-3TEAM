@@ -61,7 +61,7 @@ function createState(): MockState {
   }
 }
 
-// TODO(TEMP): 예시 회원과 탈퇴 요청. 관리자 API가 만들어지면 정리
+// TODO(TEMP): 예시 회원과 탈퇴 요청. 관리자 회원·탈퇴 API가 만들어지면 정리
 export const mockMembers: MockMember[] = Array.from({ length: 45 }, (_, index) => {
   const number = index + 1
   const isStudent = number % 3 !== 0

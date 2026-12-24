@@ -12,6 +12,7 @@ from django.http import HttpRequest
 from rest_framework.permissions import BasePermission
 
 from config.api import ApiError, SessionAuthentication
+from config.sessions import ADMIN, KIND
 
 from .consents import get_missing_kinds
 from .deletion import get_open_request, lock_user
@@ -73,6 +74,12 @@ def is_admin(user):
     return user.is_staff or user.is_superuser
 
 
+def is_expired(session):
+    """로그인한 지 1년이 지났는지. 로그인 시각을 모르면 알 수 없으므로 지난 것으로 본다."""
+    login_at = session.get(LOGIN_AT)
+    return login_at is None or time.time() - login_at >= MAX_LOGIN_SECONDS
+
+
 class MemberAuthentication(SessionAuthentication):
     """회원 API의 로그인 확인. 관리자 계정과 로그인한 지 1년이 지난 세션은 받지 않는다.
 
@@ -81,11 +88,9 @@ class MemberAuthentication(SessionAuthentication):
 
     def authenticate(self, request):
         found = super().authenticate(request)  # CSRF도 여기서 검사한다.
-        if found is None or is_admin(found[0]):
+        if found is None or is_admin(found[0]) or request.session.get(KIND) == ADMIN:
             return None
-        login_at = request.session.get(LOGIN_AT)
-        # 로그인 시각을 모르면 1년이 지났는지 알 수 없으므로 다시 로그인하게 한다.
-        if login_at is None or time.time() - login_at >= MAX_LOGIN_SECONDS:
+        if is_expired(request.session):
             end_session(request._request)
             return None
         return found
@@ -108,7 +113,7 @@ def lock_request(view):
         fresh = HttpRequest()
         fresh.session = type(request.session)(request.session.session_key)
         user = get_user(fresh)
-        if user != request.user or is_admin(user):
+        if user != request.user or is_admin(user) or is_expired(fresh.session):
             raise ApiError(401, "AUTH_REQUIRED")
         request.user = user
         view.check_permissions(request)  # 탈퇴 중이거나 새 약관에 동의하지 않았으면 403

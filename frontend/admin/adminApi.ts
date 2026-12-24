@@ -2,7 +2,7 @@ import { getErrorCode, request } from '../src/services/api/client'
 import { markActive } from './session/activity'
 import type { AdminSession, Deletion, DeletionStatus, DeletionSummary, Member, MemberType, Page } from './types'
 
-// TODO(INTEGRATION): 관리자 API가 만들어지면 실제 서버에서 로그인, OTP, 권한, 탈퇴 처리 확인
+// TODO(INTEGRATION): 관리자 회원·탈퇴 API가 만들어지면 실제 서버에서 회원 조회와 탈퇴 요청 확인
 
 export const PAGE_SIZE = 20
 

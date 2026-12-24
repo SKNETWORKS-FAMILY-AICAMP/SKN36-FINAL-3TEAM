@@ -47,9 +47,9 @@ def make_key(kind, value):
     return salted_hmac(f"accounts.login.{kind}", value, algorithm="sha256").hexdigest()
 
 
-def make_id_key(username):
+def make_id_key(username, kind="id"):
     """대소문자나 전각 문자를 바꿔 횟수를 피하지 못하게 한다. 로그인 자체에는 쓰지 않는다."""
-    return make_key("id", unicodedata.normalize("NFKC", username).strip().casefold())
+    return make_key(kind, unicodedata.normalize("NFKC", username).strip().casefold())
 
 
 def get_ip(request):
@@ -102,9 +102,13 @@ def get_wait(attempts, limit, now):
 
 
 @transaction.atomic
-def begin_attempt(request, username):
-    """막혔으면 429. 아니면 시도를 저장한다. 비밀번호를 확인하기 전에 부른다."""
-    id_key, ip_key = make_id_key(username), make_ip_key(request)
+def begin_attempt(request, username, kind="id"):
+    """막혔으면 429. 아니면 시도를 저장한다. 비밀번호를 확인하기 전에 부른다.
+
+    kind가 다르면 횟수를 따로 센다. 회원은 id, 관리자는 admin(비밀번호)과 otp를 쓴다.
+    IP 횟수는 모두 합쳐서 센다.
+    """
+    id_key, ip_key = make_id_key(username, kind), make_ip_key(request)
     lock(id_key, ip_key)
     now = timezone.now()
     wait = max(

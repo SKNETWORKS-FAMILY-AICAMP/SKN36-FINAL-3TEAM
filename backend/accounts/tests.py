@@ -134,7 +134,7 @@ class UserModelTests(TestCase):
 
 
 class DevelopmentOnlyUrlTests(SimpleTestCase):
-    """관리자 페이지와 테스트 챗봇은 개발 환경에서만 열린다."""
+    """테스트 챗봇은 개발 환경에서만 열리고, Django 기본 관리자 페이지는 어디서도 열리지 않는다."""
 
     def tearDown(self):
         self.reload_urls()
@@ -166,7 +166,13 @@ class DevelopmentOnlyUrlTests(SimpleTestCase):
                 "sources": ["Sample Manual · Sample Stretch · Caution · p. 7"],
             },
         )
-        self.assertEqual(Client().get("/admin/login/").status_code, 200)
+
+    @override_settings(DEBUG=True)
+    def test_default_admin_page_is_closed_in_development_too(self):
+        """OTP를 거치지 않고 들어갈 수 있는 Django 기본 관리자 페이지는 열지 않는다."""
+        self.reload_urls()
+        self.assertEqual(Client().get("/admin/").status_code, 404)
+        self.assertEqual(Client().get("/admin/login/").status_code, 404)
 
     @override_settings(DEBUG=True)
     def test_chat_without_search_data(self):

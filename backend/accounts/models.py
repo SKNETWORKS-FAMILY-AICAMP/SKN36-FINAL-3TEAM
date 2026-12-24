@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django_otp.models import Device
 
 
 class User(AbstractUser):
@@ -291,3 +292,77 @@ class DeletionRequest(models.Model):
                 name="deletion_request_completed_after_start",
             ),
         ]
+
+
+class AdminOtp(Device):
+    """관리자 OTP 테이블 (accounts_adminotp)
+
+    관리자마다 한 줄. 인증 앱의 번호를 확인한 뒤에만 저장하므로 줄이 있으면 등록이 끝난 것이다.
+    초기화하면 줄을 지우고 새로 만든다. 저장은 accounts/admin_otp.py의 함수로만 한다.
+    """
+
+    MAX_FAILURES = 20  # 연속으로 이만큼 틀리면 잠근다. 새 키를 등록해야 풀린다.
+
+    # 암호화한 비밀 키. 원래 값은 저장하지 않는다.
+    secret = models.TextField()
+    # 마지막으로 쓴 번호의 순서. 이 번호까지는 다시 쓸 수 없다.
+    last_step = models.BigIntegerField()
+    failures = models.PositiveSmallIntegerField(default=0)  # 연속 실패 횟수
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user"], name="admin_otp_user_unique"),
+            # 암호문(Fernet)은 항상 gAAAAA로 시작한다. 암호화하지 않은 값은 저장되지 않는다.
+            models.CheckConstraint(
+                condition=Q(secret__startswith="gAAAAA"), name="admin_otp_secret_encrypted"
+            ),
+        ]
+
+    @property
+    def is_locked(self):
+        return self.failures >= self.MAX_FAILURES
+
+
+class AdminLog(models.Model):
+    """관리자 활동 기록 테이블 (accounts_adminlog)
+
+    이름, 이메일, 검색어, 비밀번호, OTP는 적지 않는다. 저장한 줄은 고치거나 지울 수 없다.
+    SQL로 해도 DB가 막는다. (0007, 0008 마이그레이션의 트리거)
+    보관 기간이 승인되면, 기간이 지난 줄만 지울 수 있게 새 마이그레이션으로 바꾼다.
+    저장은 accounts/admin_log.py의 함수로만 한다.
+    """
+
+    class Result(models.TextChoices):
+        SUCCESS = "success", "Success"
+        FAILED = "failed", "Failed"
+
+    # 서버 명령으로 했거나 누구인지 알 수 없으면 비운다.
+    admin = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    action = models.CharField(max_length=30)
+    target_type = models.CharField(max_length=30, blank=True, default="")
+    target_id = models.CharField(max_length=64, blank=True, default="")
+    result = models.CharField(max_length=10, choices=Result.choices)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["created_at"], name="admin_log_created_at")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(result__in=["success", "failed"]), name="admin_log_result_valid"
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("Admin logs cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Admin logs cannot be deleted.")

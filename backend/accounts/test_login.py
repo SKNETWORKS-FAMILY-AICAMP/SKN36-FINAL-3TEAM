@@ -510,6 +510,22 @@ class SessionTests(ApiTestCase):
         self.assertEqual(UserSession.objects.count(), 0)
         self.assertEqual(self.browser.login().status_code, 200)
 
+    def test_one_year_passes_while_waiting_to_save(self):
+        self.browser.login()
+        real, now = auth.lock_user, time.time()
+
+        def lock(user):
+            clock = patch("accounts.auth.time.time", lambda: now + 365 * 24 * 60 * 60)
+            clock.start()
+            self.addCleanup(clock.stop)
+            return real(user)
+
+        with patch("accounts.auth.lock_user", lock):
+            response = self.browser.send("patch", "/me/settings", {"language": "ko"})
+        self.assertError(response, 401, "AUTH_REQUIRED")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.language, "en")
+
     def test_session_without_login_time_is_rejected(self):
         session = self.browser.client.session
         del session["login_at"]

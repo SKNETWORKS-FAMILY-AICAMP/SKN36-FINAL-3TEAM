@@ -43,6 +43,7 @@ export function formatDateTime(value: string | null) {
 
 const errorText: Record<string, string> = {
   RATE_LIMITED: '시도 횟수가 많아요. 잠시 뒤 다시 시도해 주세요.',
+  OTP_LOCKED: '여러 번 틀려서 OTP가 잠겼어요. 서버 담당에게 새로 등록해 달라고 문의해 주세요.',
   NETWORK_ERROR: '연결하지 못했어요. 인터넷을 확인하고 다시 시도해 주세요.',
   TEMPORARILY_UNAVAILABLE: '지금은 이용할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
 }
