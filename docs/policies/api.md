@@ -250,7 +250,7 @@
 { "pending": true, "displayName": "Sample", "email": "sample@example.com" }
 ```
 
-가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. 가입 대기는 30분 뒤에 끝납니다. (🟡) 서버에 Google 설정이 없으면 `POST /auth/google/start`는 `/login?error=google`로 이동합니다.
+가입 대기 중이 아니면 `pending`은 `false`, 나머지는 `null`입니다. 가입 대기는 30분 뒤에 끝나고, 그 뒤에는 가입할 수 없습니다. (🟡) DB에서 지워지는 때는 [security.md](security.md) 1장에 있습니다. 서버에 Google 설정이 없으면 `POST /auth/google/start`는 `/login?error=google`로 이동합니다.
 
 `/signup/terms` 화면은 아래 순서로 확인합니다. **401만 보고 Google 신규 가입으로 판단하지 않습니다.**
 
