@@ -11,6 +11,7 @@ dependencies = [
     "psycopg[binary]>=3.3,<4",
     "python-dotenv>=1.2,<2",
     "segno>=1.6.6,<2",
+    "neo4j>=5.26,<6",
 ]
 
 # 운영 서버에는 설치하지 않는다. (uv sync --no-dev)
