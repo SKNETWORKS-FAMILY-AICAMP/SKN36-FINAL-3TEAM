@@ -342,3 +342,13 @@ uv run --locked python backend/contents/neo4j_ingestion.py
 스크립트는 `bolt://127.0.0.1:7687`에 접속합니다. 비밀번호는 실행 중에 입력하며 화면에 표시되지 않습니다.
 
 같은 합성 데이터를 두 번 적재합니다. 두 번째 적재에서 새 노드와 관계가 각각 0개이고, `demo-motion-76`의 청크·교재명·쪽수가 조회되면 `검증 통과`가 표시됩니다.
+
+## 로컬 Neo4j 합성 데이터 벡터 검색 검증
+
+로컬 Ollama에 `bge-m3:latest` 모델이 있고 Neo4j가 실행 중일 때, 프로젝트 루트에서 아래 명령을 실행합니다.
+
+```powershell
+uv run --locked python -m backend.contents.neo4j_vector_search
+```
+
+실행 중 입력하는 비밀번호는 로컬 Neo4j 접속에 사용합니다. 합성 청크 두 건과 질문을 1024차원으로 임베딩하고, 합성 검증용 벡터 인덱스에서 동작 ID·교재명·쪽수를 조회합니다. 관련 청크가 1위이고 두 결과의 출처가 일치하면 `검증 통과`가 표시됩니다.
