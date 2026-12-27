@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     'allauth.usersessions',
     'django_otp',
     'rest_framework',
+    'inquiries',
 ]
 
 MIDDLEWARE = [

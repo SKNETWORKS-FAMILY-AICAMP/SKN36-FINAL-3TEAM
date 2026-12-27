@@ -1,4 +1,16 @@
 {
+  "inquiry": {
+    "title": "1:1 inquiries",
+    "body": "Message",
+    "send": "Send inquiry",
+    "invalid": "Enter up to 2,000 characters.",
+    "sent": "Inquiry sent.",
+    "history": "My inquiries",
+    "empty": "No inquiries yet.",
+    "pending": "Awaiting a reply",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "language": {
     "label": "Language",
     "error": "The language could not be saved. Please try again."
