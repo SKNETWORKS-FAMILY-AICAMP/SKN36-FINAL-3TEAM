@@ -47,6 +47,18 @@ class ContentApiTests(TestCase):
             },
         )
 
+    def test_keyword_search_filters_before_pagination(self):
+        self.client.force_login(self.member)
+        for keyword, total in (("  PARALLEL  ", 1), ("reformer-001", 1), ("missing", 0)):
+            with self.subTest(keyword=keyword):
+                response = self.client.get(CONTENTS_URL, {"q": keyword})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["total"], total)
+                self.assertEqual(
+                    [item["motionId"] for item in response.json()["items"]],
+                    ["reformer-001"] if total else [],
+                )
+
     def test_detail_returns_same_motion_without_video(self):
         self.client.force_login(self.member)
         response = self.client.get(FOOTWORK_URL)

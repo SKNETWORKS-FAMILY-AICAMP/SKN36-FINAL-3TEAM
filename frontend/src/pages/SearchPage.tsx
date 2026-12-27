@@ -1,11 +1,40 @@
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import LoadError from '../components/LoadError'
 import PageTitle from '../components/PageTitle'
 import SearchForm from '../components/SearchForm'
-import { MessageView } from '../components/StatusView'
+import { LoadingView, MessageView } from '../components/StatusView'
+import { searchMotions } from '../services/api/content'
+import { useLoad } from '../services/useLoad'
+import cards from './content/ContentPage.module.css'
 import styles from './SearchPage.module.css'
 
-// TODO(INTEGRATION): 검색어만 표시. 검색 API가 만들어지면 결과 표시
+function SearchResults({ query }: { query: string }) {
+  const { t } = useTranslation()
+  const load = useCallback(() => searchMotions(query), [query])
+  const results = useLoad(load)
+
+  if (results.status === 'loading') return <LoadingView />
+  if (results.status === 'error') return <LoadError code={results.code} onRetry={results.reload} />
+  if (results.data.length === 0) return <MessageView kind="empty" title={t('search.noResults')} />
+
+  return (
+    <ul className={cards.list}>
+      {results.data.map(({ motionId, name, apparatus }) => (
+        <li key={motionId}>
+          <Link className={cards.card} to={`/content/${encodeURIComponent(motionId)}`}>
+            <div>
+              <strong>{name}</strong>
+              <div>{t(`apparatus.${apparatus}`)}</div>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function SearchPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()
@@ -14,13 +43,8 @@ export default function SearchPage() {
   return (
     <>
       <PageTitle>{query ? t('search.resultFor', { query }) : t('page.search')}</PageTitle>
-      {/* 태블릿·웹은 위쪽 공통 검색칸을 씁니다. */}
       <div className={styles.mobileSearch}><SearchForm outlined /></div>
-      <MessageView
-        kind="empty"
-        title={t('status.preparingTitle')}
-        description={t('status.preparingDescription')}
-      />
+      {query && <SearchResults query={query} />}
     </>
   )
 }

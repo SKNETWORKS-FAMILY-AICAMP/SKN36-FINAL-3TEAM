@@ -17,3 +17,17 @@ export async function getMotions(): Promise<Motion[]> {
     throw error
   }
 }
+
+export async function searchMotions(query: string): Promise<Motion[]> {
+  const params = new URLSearchParams({ q: query, pageSize: '100' })
+  type SearchPage = { items: Motion[]; pageSize: number; total: number }
+  const first = await request<SearchPage>('GET', `/contents?${params}`)
+  const items = [...first.items]
+  const pages = Math.ceil(first.total / first.pageSize)
+  for (let page = 2; page <= pages; page += 1) {
+    params.set('page', String(page))
+    const result = await request<SearchPage>('GET', `/contents?${params}`)
+    items.push(...result.items)
+  }
+  return items
+}

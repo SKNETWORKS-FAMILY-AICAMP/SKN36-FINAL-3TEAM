@@ -214,7 +214,7 @@
     "version": "Consent version: {{version}}",
     "agreeAction": "Agree & start"
   },
-  "search": { "resultFor": "Results for “{{query}}”" },
+  "search": { "resultFor": "Results for “{{query}}”", "noResults": "No results found." },
   "status": {
     "loading": "Loading…",
     "preparingTitle": "This page is coming soon",

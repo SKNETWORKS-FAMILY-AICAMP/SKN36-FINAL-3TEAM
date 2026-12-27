@@ -1,6 +1,7 @@
 """콘텐츠 목록과 상세 조회."""
 
 from django.conf import settings
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,15 +17,25 @@ FOOTWORK = {
 }
 
 
+class ContentQuerySerializer(PageSerializer):
+    q = serializers.CharField(required=False, allow_blank=True, max_length=200)
+
+
 class ContentListView(APIView):
     """GET /contents: 연습에서 선택할 수 있는 콘텐츠 목록."""
 
     def get(self, request):
-        query = PageSerializer(data=request.query_params)
+        query = ContentQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         page = query.validated_data["page"]
         page_size = query.validated_data["pageSize"]
         motions = [FOOTWORK] if settings.DEBUG else []
+        keyword = query.validated_data.get("q", "").casefold()
+        if keyword:
+            motions = [
+                motion for motion in motions
+                if keyword in motion["name"].casefold() or keyword in motion["motionId"].casefold()
+            ]
         start = (page - 1) * page_size
         return Response(
             {
