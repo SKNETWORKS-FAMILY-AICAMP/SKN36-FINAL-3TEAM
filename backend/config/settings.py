@@ -45,6 +45,7 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 # 값이 없으면 꺼진다. 로컬에서는 .env에 DJANGO_DEBUG=True를 적는다.
 DEBUG = os.environ.get('DJANGO_DEBUG', '').lower() == 'true'
+CONTENT_DEMO_SOURCE = os.environ.get('CONTENT_DEMO_SOURCE', '').lower() == 'true'
 
 # 이 서버로 들어올 수 있는 주소. 비우면 개발에서는 내 컴퓨터만 되고, 운영에서는 모든 요청을 거절한다.
 ALLOWED_HOSTS = read_list('ALLOWED_HOSTS')

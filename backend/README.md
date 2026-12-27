@@ -297,6 +297,10 @@ uv run python backend/manage.py test backend
 
 임시 DB(`test_pilates_dev`)를 만들어 쓰고 지웁니다. 개발 DB의 데이터는 바뀌지 않습니다.
 
+## 콘텐츠 상세 교재 출처 로컬 검증
+
+로컬 Django에서 `DJANGO_DEBUG=True`와 `CONTENT_DEMO_SOURCE=True`를 설정한 뒤 서버를 시작하면, `reformer-001` 상세에 합성 교재명·판본·쪽수가 표시됩니다. 기본 설정에서는 출처가 생략되며 상세와 연습 진입은 그대로 사용할 수 있습니다. 합성 출처는 실제 교재의 서지 정보를 나타내지 않습니다.
+
 ## 로컬 리포머 교재 검색
 
 1. 팀에서 공유한 리포머 최종 PDF를 저장소 루트의 `data/reformer/`에 둡니다. 같은 폴더에 PDF를 여러 개 두었다면 추출 명령에 `--pdf "파일명.pdf"`를 붙여 사용할 파일을 지정합니다.

@@ -215,6 +215,7 @@
     "agreeAction": "Agree & start"
   },
   "help": {"empty": "No FAQs are available yet."},
+  "content": {"source": "Textbook source", "pages": "Page(s) {{pages}}"},
   "search": { "resultFor": "Results for “{{query}}”", "noResults": "No results found." },
   "status": {
     "loading": "Loading…",

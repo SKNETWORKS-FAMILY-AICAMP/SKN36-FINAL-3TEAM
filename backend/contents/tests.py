@@ -12,7 +12,7 @@ CONTENTS_URL = "/api/v1/contents"
 FOOTWORK_URL = f"{CONTENTS_URL}/reformer-001"
 
 
-@override_settings(DEBUG=True)
+@override_settings(DEBUG=True, CONTENT_DEMO_SOURCE=False)
 class ContentApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -73,6 +73,20 @@ class ContentApiTests(TestCase):
                 "videoUrl": None,
             },
         )
+
+    @override_settings(CONTENT_DEMO_SOURCE=True)
+    def test_detail_returns_demo_source_for_same_motion(self):
+        self.client.force_login(self.member)
+        response = self.client.get(FOOTWORK_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["motionId"], "reformer-001")
+        self.assertEqual(response.json()["source"], {
+            "title": "Synthetic Reformer Manual",
+            "edition": "Demo v1",
+            "pageStart": 3,
+            "pageEnd": 4,
+        })
+        self.assertNotIn("source", self.client.get(CONTENTS_URL).json()["items"][0])
 
     def test_unknown_motion_is_not_found(self):
         self.client.force_login(self.member)
