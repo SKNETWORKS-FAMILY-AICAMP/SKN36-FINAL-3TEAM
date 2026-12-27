@@ -219,3 +219,14 @@ it('Google 가입이 거절된 까닭을 세 언어로 안내하고, 모르는 �
     expect(screen.queryByRole('alert')).toBeNull()
   }
 })
+
+it('키워드 검색 결과에서 상세로 이동하며 일치 결과가 없으면 안내한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/search?q=PARALLEL')
+  const match = await screen.findByRole('link', { name: /Footwork \(Parallel Heels\)/ })
+  fireEvent.click(match)
+  await waitForPath('/content/reformer-001')
+
+  await openPage('/search?q=no-matching-motion')
+  await screen.findByText('No results found.')
+})

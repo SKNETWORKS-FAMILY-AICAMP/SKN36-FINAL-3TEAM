@@ -202,7 +202,22 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   if (url.pathname === '/me/consents') return myConsents(state)
 
   if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice, Date.now(), state.username))
-  if (url.pathname === '/contents') return json(200, { items: mockMotions })
+  if (url.pathname === '/contents') {
+    const query = (url.searchParams.get('q') ?? '').trim()
+    if (query.length > 200) return fail(400, 'VALIDATION_ERROR')
+    const keyword = query.toLowerCase()
+    const page = Number(url.searchParams.get('page') ?? 1)
+    const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
+    if (!Number.isInteger(page) || page < 1 || page > 1_000_000 ||
+        !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return fail(400, 'VALIDATION_ERROR')
+    }
+    const items = mockMotions.filter(({ name, motionId }) =>
+      name.toLowerCase().includes(keyword) || motionId.toLowerCase().includes(keyword),
+    )
+    const start = (page - 1) * pageSize
+    return json(200, { items: items.slice(start, start + pageSize), page, pageSize, total: items.length })
+  }
   const motionId = url.pathname.match(/^\/contents\/([^/]+)$/)?.[1]
   if (motionId) {
     const motion = mockMotions.find((item) => encodeURIComponent(item.motionId) === motionId)
