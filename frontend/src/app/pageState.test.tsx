@@ -241,13 +241,13 @@ it('도움말에서 FAQ 질문을 펼쳐 답변을 확인한다', async () => {
 it('콘텐츠 출처 유무와 관계없이 같은 동작의 연습 링크를 표시한다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/content/reformer-001')
-  const practice = await screen.findByRole('link', { name: "Practice ›", exact: true })
+  const practice = await screen.findByRole('link', { name: /^Practice ›$/ })
   expect(practice.getAttribute('href')).toBe('/practice/record/reformer-001')
   expect(screen.queryByText(/Synthetic Reformer Manual/)).toBeNull()
 
   vi.stubEnv('VITE_CONTENT_DEMO_SOURCE', 'true')
   await openPage('/content/reformer-001')
   await screen.findByText('Textbook source: Synthetic Reformer Manual · Demo v1 · Page(s) 3–4')
-  const withSource = await screen.findByRole('link', { name: "Practice ›", exact: true })
+  const withSource = await screen.findByRole('link', { name: /^Practice ›$/ })
   expect(withSource.getAttribute('href')).toBe('/practice/record/reformer-001')
 })
