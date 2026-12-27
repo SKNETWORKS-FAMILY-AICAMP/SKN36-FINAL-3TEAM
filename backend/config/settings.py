@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'accounts',
     'practice',
+    'contents',
     'allauth',
     'allauth.account',
     'allauth.socialaccount',

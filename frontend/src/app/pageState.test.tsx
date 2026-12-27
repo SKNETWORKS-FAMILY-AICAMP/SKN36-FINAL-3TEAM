@@ -230,3 +230,10 @@ it('키워드 검색 결과에서 상세로 이동하며 일치 결과가 없으
   await openPage('/search?q=no-matching-motion')
   await screen.findByText('No results found.')
 })
+
+it('도움말에서 FAQ 질문을 펼쳐 답변을 확인한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/help')
+  fireEvent.click(await screen.findByText('Where can I find my practice history?'))
+  expect(screen.getByText('Open My Page to see your practice history.').closest('details')?.open).toBe(true)
+})
