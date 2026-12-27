@@ -249,7 +249,11 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   const motionId = url.pathname.match(/^\/contents\/([^/]+)$/)?.[1]
   if (motionId) {
     const motion = mockMotions.find((item) => encodeURIComponent(item.motionId) === motionId)
-    return motion ? json(200, { ...motion, videoUrl: null }) : fail(404, 'NOT_FOUND')
+    if (!motion) return fail(404, 'NOT_FOUND')
+    const source = import.meta.env.VITE_CONTENT_DEMO_SOURCE === 'true' && motion.motionId === 'reformer-001'
+      ? { title: 'Synthetic Reformer Manual', edition: 'Demo v1', pageStart: 3, pageEnd: 4 }
+      : undefined
+    return json(200, { ...motion, videoUrl: null, source })
   }
   if (url.pathname === '/practice/attempts') {
     const page = Number(url.searchParams.get('page') ?? 1)

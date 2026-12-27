@@ -17,6 +17,16 @@ FOOTWORK = {
 }
 
 
+DEMO_SOURCES = {
+    "reformer-001": {
+        "title": "Synthetic Reformer Manual",
+        "edition": "Demo v1",
+        "pageStart": 3,
+        "pageEnd": 4,
+    },
+}
+
+
 class ContentQuerySerializer(PageSerializer):
     q = serializers.CharField(required=False, allow_blank=True, max_length=200)
 
@@ -53,4 +63,8 @@ class ContentDetailView(APIView):
     def get(self, request, motion_id):
         if not settings.DEBUG or motion_id != FOOTWORK["motionId"]:
             raise NotFound()
-        return Response({**FOOTWORK, "videoUrl": None})
+        detail = {**FOOTWORK, "videoUrl": None}
+        source = DEMO_SOURCES.get(motion_id) if settings.CONTENT_DEMO_SOURCE else None
+        if source is not None:
+            detail["source"] = source
+        return Response(detail)

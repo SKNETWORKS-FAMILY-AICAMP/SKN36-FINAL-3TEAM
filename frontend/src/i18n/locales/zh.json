@@ -227,6 +227,7 @@
     "agreeAction": "同意并开始"
   },
   "help": {"empty": "暂无常见问题。"},
+  "content": {"source": "教材出处", "pages": "第 {{pages}} 页"},
   "search": { "resultFor": "“{{query}}”的搜索结果", "noResults": "未找到搜索结果。" },
   "status": {
     "loading": "加载中…",

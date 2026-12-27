@@ -21,11 +21,20 @@ function ContentDetail({ motionId }: { motionId: string }) {
     return <LoadError code={motion.code} onRetry={motion.reload} />
   }
 
-  const { motionId: id, name, apparatus, videoUrl } = motion.data
+  const { motionId: id, name, apparatus, videoUrl, source } = motion.data
   return (
     <section className={styles.detail}>
       <h1>{name}</h1>
       <p>{t(`apparatus.${apparatus}`)}</p>
+      {source && (
+        <p>
+          {t('content.source')}: {source.title} · {source.edition} · {t('content.pages', {
+            pages: source.pageStart === source.pageEnd
+              ? String(source.pageStart)
+              : `${source.pageStart}–${source.pageEnd}`,
+          })}
+        </p>
+      )}
       {videoUrl ? (
         <video controls preload="metadata" src={videoUrl} aria-label={t('page.video')} />
       ) : (

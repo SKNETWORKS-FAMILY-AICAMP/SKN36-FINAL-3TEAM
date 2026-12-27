@@ -227,6 +227,7 @@
     "agreeAction": "동의하고 시작"
   },
   "help": {"empty": "등록된 자주 묻는 질문이 없습니다."},
+  "content": {"source": "교재 출처", "pages": "{{pages}}쪽"},
   "search": { "resultFor": "“{{query}}” 검색 결과", "noResults": "검색 결과가 없습니다." },
   "status": {
     "loading": "불러오는 중…",
