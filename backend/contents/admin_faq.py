@@ -35,7 +35,9 @@ class AdminFaqSerializer(serializers.ModelSerializer):
 
 class AdminFaqListView(admin_auth.AdminView):
     def get(self, request):
-        return Response({"items": AdminFaqSerializer(Faq.objects.all(), many=True).data})
+        items = AdminFaqSerializer(Faq.objects.all(), many=True).data
+        admin_auth.save_log(self, "faq_list")
+        return Response({"items": items})
 
     def post(self, request):
         serializer = AdminFaqSerializer(data=request.data)
