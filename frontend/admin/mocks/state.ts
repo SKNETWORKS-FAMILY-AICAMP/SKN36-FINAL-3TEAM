@@ -1,3 +1,4 @@
+import type { AdminFaq } from '../adminApi'
 import type { DeletionItem, MemberType } from '../types'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -34,6 +35,7 @@ export type MockState = {
   otpFailures: number
   /** 이 시각까지 OTP를 받지 않음 */
   otpLockedUntil: number
+  faqs?: AdminFaq[]
   deletions: MockDeletion[]
   failure: 'none' | 'server' | 'network'
 }

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from contents.admin_faq import AdminFaqDetailView, AdminFaqListView
+
 from . import admin_views
 
 # 앞에 /api/v1/admin/이 붙는다.
@@ -8,6 +10,8 @@ urlpatterns = [
     path("auth/otp", admin_views.AdminOtpView.as_view()),
     path("auth/session", admin_views.AdminSessionView.as_view()),
     path("auth/logout", admin_views.AdminLogoutView.as_view()),
+    path("faqs", AdminFaqListView.as_view()),
+    path("faqs/<int:faq_id>", AdminFaqDetailView.as_view()),
     path("members/search", admin_views.MemberSearchView.as_view()),
     path("members/<int:user_id>", admin_views.MemberView.as_view()),
     path("deletions", admin_views.DeletionsView.as_view()),

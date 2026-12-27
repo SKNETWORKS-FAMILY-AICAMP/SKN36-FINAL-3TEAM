@@ -8,6 +8,7 @@ import MemberPage from './pages/MemberPage'
 import MembersPage from './pages/MembersPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OtpPage from './pages/OtpPage'
+import FaqPage from './pages/FaqPage'
 import PreparingPage from './pages/PreparingPage'
 import AdminGate from './session/AdminGate'
 import AdminProvider from './session/AdminProvider'
@@ -26,9 +27,10 @@ const routes: RouteObject[] = [
           { path: '/members/:userId', element: <MemberPage /> },
           { path: '/deletions', element: <DeletionsPage /> },
           { path: '/deletions/:requestId', element: <DeletionPage /> },
-          // TODO(PENDING): 현황, 콘텐츠·FAQ, 문의 화면은 기능 담당과 범위를 정하면 연결
+          // TODO(PENDING): 현황, 콘텐츠, 문의 화면은 기능 담당과 범위를 정하면 연결
           { path: '/dashboard', element: <PreparingPage title="운영 현황" /> },
-          { path: '/contents', element: <PreparingPage title="콘텐츠 관리" /> },
+          { path: '/contents', element: <Navigate to="/contents/faqs" replace /> },
+          { path: '/contents/faqs', element: <FaqPage /> },
           { path: '/inquiries', element: <PreparingPage title="문의 관리" /> },
           { path: '*', element: <NotFoundPage /> },
         ],
