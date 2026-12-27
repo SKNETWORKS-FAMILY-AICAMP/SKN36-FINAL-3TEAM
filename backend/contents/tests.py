@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 
 from accounts import consents
 from accounts.test_consents import add_version
+from contents.models import Faq
 
 
 CONTENTS_URL = "/api/v1/contents"
@@ -92,3 +93,40 @@ class ContentApiTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, status)
                 self.assertEqual(response.json()["code"], code)
+
+
+class FaqApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for kind in consents.Kind.values:
+            add_version(kind, days=-400)
+        cls.member = get_user_model().objects.create_user(
+            "UP-FAQ-001", member_type="student", language="ko"
+        )
+        consents.save_consents(
+            cls.member, "ko", {kind: "v1" for kind in consents.Kind.values}
+        )
+        cls.faq = Faq.objects.create(
+            question_en="English question", answer_en="English answer",
+            question_ko="한국어 질문", answer_ko="한국어 답변",
+        )
+
+    def test_default_language_and_english_fallback(self):
+        self.client.force_login(self.member)
+        for params, question, answer in (
+            ({}, "한국어 질문", "한국어 답변"),
+            ({"language": "zh"}, "English question", "English answer"),
+        ):
+            with self.subTest(params=params):
+                response = self.client.get("/api/v1/faqs", params)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["items"], [
+                    {"id": str(self.faq.pk), "question": question, "answer": answer},
+                ])
+
+    def test_faq_requires_login_and_valid_language(self):
+        self.assertEqual(self.client.get("/api/v1/faqs").status_code, 401)
+        self.client.force_login(self.member)
+        response = self.client.get("/api/v1/faqs", {"language": "xx"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "VALIDATION_ERROR")

@@ -214,6 +214,7 @@
     "version": "同意文本版本：{{version}}",
     "agreeAction": "同意并开始"
   },
+  "help": {"empty": "暂无常见问题。"},
   "search": { "resultFor": "“{{query}}”的搜索结果", "noResults": "未找到搜索结果。" },
   "status": {
     "loading": "加载中…",

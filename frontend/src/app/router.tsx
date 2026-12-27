@@ -3,6 +3,7 @@ import ContentDetailPage from '../pages/content/ContentDetailPage'
 import ContentsPage from '../pages/content/ContentsPage'
 import DeletionPendingPage from '../pages/DeletionPendingPage'
 import LoginPage from '../pages/login/LoginPage'
+import HelpPage from '../pages/HelpPage'
 import HistoryPage from '../pages/my/HistoryPage'
 import MyPage from '../pages/my/MyPage'
 import NotFoundPage from '../pages/NotFoundPage'
@@ -81,7 +82,7 @@ const routes: RouteObject[] = [
             beforeConsent: true,
             hideChatbot: true,
           }, <DeleteAccountPage />),
-          page('/help', { titleKey: 'page.help', section: 'my', back: '/my' }),
+          page('/help', { titleKey: 'page.help', section: 'my', back: '/my' }, <HelpPage />),
         ],
       },
     ],

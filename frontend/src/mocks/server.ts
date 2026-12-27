@@ -202,6 +202,14 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   if (url.pathname === '/me/consents') return myConsents(state)
 
   if (url.pathname === '/me/dashboard') return json(200, getMockDashboard(state.hasPractice, Date.now(), state.username))
+  if (url.pathname === '/faqs') {
+    const language = url.searchParams.get('language') ?? state.language
+    if (!['en', 'ko', 'zh'].includes(language)) return fail(400, 'VALIDATION_ERROR')
+    const item = language === 'ko'
+      ? { question: '연습 기록은 어디에서 확인하나요?', answer: '마이페이지에서 확인할 수 있습니다.' }
+      : { question: 'Where can I find my practice history?', answer: 'Open My Page to see your practice history.' }
+    return json(200, { items: [{ id: '1', ...item }] })
+  }
   if (url.pathname === '/contents') {
     const query = (url.searchParams.get('q') ?? '').trim()
     if (query.length > 200) return fail(400, 'VALIDATION_ERROR')
