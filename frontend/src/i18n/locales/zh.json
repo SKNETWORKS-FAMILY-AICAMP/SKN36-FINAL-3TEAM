@@ -1,4 +1,16 @@
 {
+  "inquiry": {
+    "title": "一对一咨询",
+    "body": "咨询内容",
+    "send": "提交咨询",
+    "invalid": "请输入不超过 2000 字的内容。",
+    "sent": "咨询已提交。",
+    "history": "我的咨询",
+    "empty": "暂无咨询。",
+    "pending": "等待回复",
+    "previous": "上一页",
+    "next": "下一页"
+  },
   "language": {
     "label": "语言",
     "error": "无法保存语言，请重试。"

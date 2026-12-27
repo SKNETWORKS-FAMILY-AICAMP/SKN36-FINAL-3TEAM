@@ -54,6 +54,13 @@ export default function SettingsPage() {
 
       <ul className={styles.links}>
         <li>
+          <Link to="/my/inquiries">
+            <Icon name="mail" size={22} />
+            <span>{t('inquiry.title')}</span>
+            <Icon name="chevron" size={20} />
+          </Link>
+        </li>
+        <li>
           <Link to="/help">
             <Icon name="mail" size={22} />
             <span>{t('page.help')}</span>

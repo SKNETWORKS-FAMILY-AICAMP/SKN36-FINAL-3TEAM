@@ -7,6 +7,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from config.views import ApiNotFoundView
+from inquiries.views import MemberInquiriesView
 from contents.reformer_search import ReformerCorpusUnavailable, search_reformer
 
 
@@ -44,6 +45,7 @@ urlpatterns = [
     path("api/v1/admin/", include("accounts.admin_urls")),
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("practice.urls")),
+    path("api/v1/me/inquiries", MemberInquiriesView.as_view(), name="member-inquiries"),
     # 위에 없는 주소. 항상 /api/v1 주소의 마지막에 둔다.
     path("api/v1/", include("contents.urls")),
     re_path(r"^api/v1/", ApiNotFoundView.as_view()),

@@ -6,6 +6,7 @@ import LoginPage from '../pages/login/LoginPage'
 import HelpPage from '../pages/HelpPage'
 import HistoryPage from '../pages/my/HistoryPage'
 import MyPage from '../pages/my/MyPage'
+import InquiriesPage from '../pages/my/InquiriesPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import PracticePage from '../pages/practice/PracticePage'
 import PreparingPage from '../pages/PreparingPage'
@@ -73,6 +74,7 @@ const routes: RouteObject[] = [
           // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
           page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }),
           page('/search', { titleKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
+          page('/my/inquiries', { titleKey: 'inquiry.title', section: 'my', back: '/settings' }, <InquiriesPage />),
           page('/settings', { titleKey: 'page.settings', section: 'my', back: '/my' }, <SettingsPage />),
           page('/settings/delete-account', {
             titleKey: 'page.deleteAccount',

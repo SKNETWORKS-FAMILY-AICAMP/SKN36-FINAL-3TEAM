@@ -197,6 +197,26 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   }
   const attempt = await handleAttempt(method, url.pathname, body, { ...state, canRecord: session.recordingConsentValid })
   if (attempt) return attempt
+  if (url.pathname === '/me/inquiries' && state.username) {
+    const byMember = state.inquiries ?? {}
+    const items = byMember[state.username] ?? []
+    if (method === 'POST') {
+      const input = body as { body?: unknown } | null
+      const message = typeof input?.body === 'string' ? input.body.trim() : ''
+      if (!message || message.length > 2000) return fail(400, 'VALIDATION_ERROR')
+      const item = { id: String(items.length + 1), body: message, createdAt: new Date().toISOString(), answer: null }
+      updateMockState({ inquiries: { ...byMember, [state.username]: [item, ...items] } })
+      return json(201, item)
+    }
+    if (method === 'GET') {
+      const page = Number(url.searchParams.get('page') ?? 1)
+      if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return fail(400, 'VALIDATION_ERROR')
+      const pageSize = 20
+      const start = (page - 1) * pageSize
+      return json(200, { items: items.slice(start, start + pageSize), page, pageSize, total: items.length })
+    }
+  }
+
   if (method !== 'GET') return fail(404, 'NOT_FOUND')
 
   if (url.pathname === '/me/consents') return myConsents(state)

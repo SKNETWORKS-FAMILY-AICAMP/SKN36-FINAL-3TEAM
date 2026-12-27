@@ -20,6 +20,20 @@ function checkedCount() {
   return screen.getAllByRole<HTMLInputElement>('checkbox').filter(({ checked }) => checked).length
 }
 
+it('1:1 문의를 등록하면 새로고침 후에도 내 목록에 표시한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/my/inquiries')
+  const field = await screen.findByRole('textbox', { name: 'Message' })
+  const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send inquiry' })
+  fireEvent.change(field, { target: { value: '   ' } })
+  expect(send.disabled).toBe(true)
+  fireEvent.change(field, { target: { value: 'My test inquiry' } })
+  fireEvent.click(send)
+  await screen.findByText('My test inquiry')
+  await openPage('/my/inquiries')
+  await screen.findByText('My test inquiry')
+})
+
 it('Google 로그인 버튼을 연속으로 눌러도 한 번만 시작하고, 돌아오면 다시 누를 수 있다', async () => {
   await openPage('/login')
   const go = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
