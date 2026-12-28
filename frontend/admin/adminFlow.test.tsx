@@ -331,3 +331,21 @@ it('7일이 지났어도 서버가 시작할 수 없다고 하면 처리할 요�
   expect(button.disabled).toBe(true)
   expect(screen.queryByText(/7일이 지나야/)).toBeNull()
 })
+
+it('문의 상세에서 답변을 한 번 등록하고 새로고침 후 다시 조회한다', async () => {
+  await signIn()
+  press(screen.getByRole('link', { name: /^문의$/ }))
+  await screen.findByText('답변 대기')
+  press(await screen.findByRole('link', { name: '문의 #1' }))
+  const field = await screen.findByRole('textbox', { name: '답변 내용' })
+  fireEvent.change(field, { target: { value: '마이페이지에서 확인할 수 있어요.' } })
+  const submit = screen.getByRole('button', { name: '답변 등록' })
+  press(submit)
+  press(submit)
+  await screen.findByRole('heading', { name: '답변 완료' })
+  expect(server.mock.calls.filter(([method, path]) => method === 'POST' && path === '/admin/inquiries/1/reply')).toHaveLength(1)
+
+  await openPage('/inquiries/1')
+  await screen.findByText('마이페이지에서 확인할 수 있어요.')
+  expect(screen.queryByRole('button', { name: '답변 등록' })).toBeNull()
+})

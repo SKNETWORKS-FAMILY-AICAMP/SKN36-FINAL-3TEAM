@@ -1,5 +1,5 @@
 import { fail, json } from '../../src/mocks/response'
-import type { AdminFaq, FaqInput, MemberFilter } from '../adminApi'
+import type { AdminFaq, AdminInquiry, FaqInput, MemberFilter } from '../adminApi'
 import type { AdminSession, Deletion, DeletionItem, DeletionStatus, Member } from '../types'
 import { mockMembers, readMockState, updateMockState, type MockDeletion, type MockState } from './state'
 
@@ -180,6 +180,31 @@ function handle(method: string, path: string, body: unknown, background: boolean
     const faq: AdminFaq = { ...values, id: faqId ?? String(faqs.length + 1) }
     updateMockState({ faqs: [...faqs.filter(({ id }) => id !== faq.id), faq] })
     return json(faqId ? 200 : 201, faq)
+  }
+  const inquiryPath = url.pathname.match(/^\/admin\/inquiries(?:\/(\d+)(\/reply)?)?$/)
+  if (inquiryPath) {
+    const inquiries: AdminInquiry[] = state.inquiries ?? [{
+      id: '1', userId: '3', body: '연습 기록은 어디서 확인할 수 있나요?',
+      createdAt: '2026-12-28T02:00:00Z', answer: null, answeredAt: null,
+    }]
+    const [, id, reply] = inquiryPath
+    if (!id && method === 'GET') {
+      return toPage(inquiries, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
+    }
+    const inquiry = inquiries.find((item) => item.id === id)
+    if (!inquiry) return fail(404, 'NOT_FOUND')
+    if (method === 'GET' && !reply) return json(200, inquiry)
+    if (method === 'POST' && reply) {
+      const answer = (body as { answer?: unknown } | null)?.answer
+      if (typeof answer !== 'string' || !answer.trim() || answer.trim().length > 2000) {
+        return fail(400, 'VALIDATION_ERROR')
+      }
+      if (inquiry.answer || inquiry.answeredAt) return fail(409, 'INVALID_STATE')
+      const updated = { ...inquiry, answer: answer.trim(), answeredAt: new Date().toISOString() }
+      updateMockState({ inquiries: inquiries.map((item) => item.id === id ? updated : item) })
+      return json(200, updated)
+    }
+    return fail(405, 'METHOD_NOT_ALLOWED')
   }
   if (route === 'GET /admin/auth/session') return json(200, toSession(state))
   if (route === 'POST /admin/members/search') {

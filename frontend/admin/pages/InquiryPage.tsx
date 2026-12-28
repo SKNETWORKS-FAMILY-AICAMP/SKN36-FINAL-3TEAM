@@ -1,0 +1,88 @@
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import Button from '../../src/components/Button'
+import Notice from '../../src/components/Notice'
+import { getErrorCode } from '../../src/services/api/client'
+import { getInquiry, replyToInquiry, type AdminInquiry } from '../adminApi'
+import { useTitle } from '../layout/useTitle'
+import { formatDateTime, getErrorText } from '../text'
+import DetailState from './DetailState'
+import styles from './InquiriesPage.module.css'
+import { useDetail } from './useDetail'
+
+export default function InquiryPage() {
+  useTitle('문의 상세')
+  const { inquiryId = '' } = useParams()
+  const load = useCallback((automatic: boolean) => getInquiry(inquiryId, automatic), [inquiryId])
+  const detail = useDetail(load)
+
+  return (
+    <>
+      <Link to="/inquiries">목록으로</Link>
+      <h1 className={styles.title}>문의 상세</h1>
+      {detail.status === 'ready'
+        ? <InquiryReply key={inquiryId} inquiry={detail.data} reload={detail.reload} />
+        : <DetailState detail={detail} listPath="/inquiries" name="문의" />}
+    </>
+  )
+}
+
+function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () => void }) {
+  const [saved, setSaved] = useState(inquiry)
+  const [draft, setDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inFlight = useRef(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const answer = draft.trim()
+    if (!answer || saved.answer || inFlight.current) return
+    inFlight.current = true
+    setSaving(true)
+    setError('')
+    try {
+      setSaved(await replyToInquiry(inquiry.id, answer))
+    } catch (cause) {
+      const code = getErrorCode(cause)
+      setError(code === 'INVALID_STATE' ? '이미 답변이 등록된 문의예요.' : getErrorText(code))
+    } finally {
+      inFlight.current = false
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={styles.detail}>
+      <section className={styles.card} aria-labelledby="inquiry-heading">
+        <h2 id="inquiry-heading">문의 #{inquiry.id}</h2>
+        <p className={styles.meta}>
+          회원 번호 {inquiry.userId} · <time dateTime={inquiry.createdAt}>{formatDateTime(inquiry.createdAt)}</time>
+        </p>
+        <p className={styles.message}>{inquiry.body}</p>
+      </section>
+      <section className={styles.card} aria-labelledby="reply-heading">
+        <h2 id="reply-heading">{saved.answer ? '답변 완료' : '답변 등록'}</h2>
+        {saved.answer ? (
+          <>
+            <p className={styles.meta}>{formatDateTime(saved.answeredAt)}</p>
+            <p className={styles.message}>{saved.answer}</p>
+          </>
+        ) : (
+          <form className={styles.reply} onSubmit={submit}>
+            <label htmlFor="admin-inquiry-answer">답변 내용</label>
+            <textarea id="admin-inquiry-answer" value={draft} onChange={(event) => setDraft(event.target.value)}
+              maxLength={2000} rows={5} disabled={saving} required />
+            <div><Button type="submit" loading={saving} disabled={!draft.trim()}>답변 등록</Button></div>
+          </form>
+        )}
+        {error && (
+          <div className={styles.reply}>
+            <Notice kind="alert">{error}</Notice>
+            <div><Button variant="secondary" onClick={reload}>문의 다시 불러오기</Button></div>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

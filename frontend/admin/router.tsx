@@ -3,6 +3,8 @@ import RouteErrorPage from '../src/pages/RouteErrorPage'
 import AdminLayout from './layout/AdminLayout'
 import DeletionPage from './pages/DeletionPage'
 import DeletionsPage from './pages/DeletionsPage'
+import InquiriesPage from './pages/InquiriesPage'
+import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import MemberPage from './pages/MemberPage'
 import MembersPage from './pages/MembersPage'
@@ -31,7 +33,8 @@ const routes: RouteObject[] = [
           { path: '/dashboard', element: <PreparingPage title="운영 현황" /> },
           { path: '/contents', element: <Navigate to="/contents/faqs" replace /> },
           { path: '/contents/faqs', element: <FaqPage /> },
-          { path: '/inquiries', element: <PreparingPage title="문의 관리" /> },
+          { path: '/inquiries', element: <InquiriesPage /> },
+          { path: '/inquiries/:inquiryId', element: <InquiryPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

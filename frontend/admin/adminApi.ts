@@ -91,3 +91,24 @@ export function saveFaq(faq: FaqInput, id: string | null) {
     ? post<AdminFaq>('/admin/faqs', faq)
     : send<AdminFaq>('PATCH', `/admin/faqs/${encodeURIComponent(id)}`, faq, false)
 }
+
+export type AdminInquiry = {
+  id: string
+  userId: string
+  body: string
+  createdAt: string
+  answer: string | null
+  answeredAt: string | null
+}
+
+export function getInquiries(page: number, automatic: boolean) {
+  return get<Page<AdminInquiry>>(`/admin/inquiries?page=${page}&pageSize=${PAGE_SIZE}`, automatic)
+}
+
+export function getInquiry(id: string, automatic: boolean) {
+  return get<AdminInquiry>(`/admin/inquiries/${encodeURIComponent(id)}`, automatic)
+}
+
+export function replyToInquiry(id: string, answer: string) {
+  return post<AdminInquiry>(`/admin/inquiries/${encodeURIComponent(id)}/reply`, { answer })
+}
