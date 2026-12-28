@@ -197,7 +197,7 @@ Resources:
       NatGatewayId: !Ref NatGateway
 
   # ---------- 보안 그룹 ----------
-  # 들어오는 규칙은 아직 없다. CloudFront에서 오는 요청은 STEP 5에서 04-web.yaml이 연다.
+  # 들어오는 규칙은 여기에 없다. CloudFront에서 오는 요청만 04-web.yaml이 연다.
   AppSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:

@@ -1,0 +1,318 @@
+# 회원 사이트와 관리자 사이트의 CloudFront. 인터넷에서 서버로 가는 길은 이것 하나뿐이다.
+# 만드는 순서는 README.md의 "CloudFront"에 있다. 화면 파일은 STEP 6에서 올린다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - CloudFront for the member and admin sites
+
+Parameters:
+  # dev만 받는다. 이 파일은 CloudFront와 서버 사이를 HTTP로 연결하므로 운영에 쓰지 않는다.
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  # AWS는 CloudFront가 쓰는 중인 VPC origin을 고치지 못하게 한다.
+  # 서버를 다시 만들 때는 false로 떼고, 만든 뒤 true로 다시 붙인다. 두 사이트의 주소는 바뀌지 않는다.
+  ConnectServer:
+    Type: String
+    Description: "false disconnects the server so that it can be replaced"
+    Default: "true"
+    AllowedValues: ["true", "false"]
+  # AWS가 VPC origin과 함께 만드는 그룹이라 스택을 만든 뒤에야 알 수 있다. 비어 있으면 서버는 아무 요청도 받지 않는다.
+  CloudFrontSecurityGroupId:
+    Type: String
+    Description: ID of CloudFront-VPCOrigins-Service-SG. Leave empty the first time (see README.md)
+    Default: ""
+    AllowedPattern: "(sg-[0-9a-f]+)?"
+    ConstraintDescription: must be empty or a security group ID
+
+Conditions:
+  IsConnected: !Equals [!Ref ConnectServer, "true"]
+  IsOpen: !And
+    - !Condition IsConnected
+    - !Not [!Equals [!Ref CloudFrontSecurityGroupId, ""]]
+
+Resources:
+  # ---------- 서버로 가는 길 ----------
+  ServerOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    Condition: IsConnected
+    Properties:
+      VpcOriginEndpointConfig:
+        # 서버마다 이름이 달라야, 떼면서 지우지 못한 예전 연결이 남아도 새 서버를 붙일 수 있다.
+        Name: !Sub
+          - united-pilates-${EnvironmentName}-${ServerId}
+          - ServerId: !ImportValue
+              Fn::Sub: united-pilates-${EnvironmentName}-server
+        Arn: !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-server-arn
+        HTTPPort: 8000
+        HTTPSPort: 443
+        # AWS 내부망의 HTTP. 개발 환경과 합성 데이터에만 허용한 예외다. 운영은 https-only로 따로 만든다.
+        OriginProtocolPolicy: http-only
+
+  # IP 범위가 아니라 이 VPC의 CloudFront 그룹만 허용한다.
+  ServerFromCloudFront:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: IsOpen
+    Properties:
+      GroupId: !ImportValue
+        Fn::Sub: united-pilates-${EnvironmentName}-app-sg
+      IpProtocol: tcp
+      FromPort: 8000
+      ToPort: 8000
+      SourceSecurityGroupId: !Ref CloudFrontSecurityGroupId
+      Description: Only from the CloudFront VPC origin
+
+  # ---------- 화면 파일 ----------
+  # 회원 화면은 member/, 관리자 화면은 admin/에 둔다. 다시 빌드할 수 있는 파일이라 스택을 지우면 함께 지운다.
+  WebFiles:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+
+  WebFilesAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub united-pilates-${EnvironmentName}-web
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # 사이트마다 자기 폴더만 읽는다.
+  WebFilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebFiles
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${WebFiles.Arn}/member/*"
+            Condition:
+              StringEquals:
+                "aws:SourceArn": !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${MemberSite}
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${WebFiles.Arn}/admin/*"
+            Condition:
+              StringEquals:
+                "aws:SourceArn": !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${AdminSite}
+
+  # ---------- 회원과 관리자 API 나누기 ----------
+  # 회원 주소에서는 관리자 API를, 관리자 주소에서는 회원 API를 쓸 수 없다. 로그인과 권한은 Django가 따로 확인한다.
+  MemberApiOnly:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub united-pilates-${EnvironmentName}-member-api
+      AutoPublish: true
+      FunctionConfig: { Comment: Blocks the admin API on the member site, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        // %61dmin처럼 바꿔 적어도 Django가 읽는 주소로 풀어서 비교한다.
+        function handler(event) {
+          try {
+            const path = decodeURIComponent(event.request.uri);
+            return /^\/api\/v1\/admin(\/|$)/.test(path) ? NOT_FOUND : event.request;
+          } catch (error) {
+            return NOT_FOUND;
+          }
+        }
+
+        // backend/config/api.py의 오류 형식과 같다.
+        const NOT_FOUND = {
+          statusCode: 404,
+          statusDescription: 'Not Found',
+          headers: {
+            'content-type': { value: 'application/json' },
+            'cache-control': { value: 'no-store' },
+          },
+          body: { encoding: 'text', data: '{"code":"NOT_FOUND","message":"Not found.","details":null}' },
+        };
+
+  AdminApiOnly:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub united-pilates-${EnvironmentName}-admin-api
+      AutoPublish: true
+      FunctionConfig: { Comment: Allows only the admin API on the admin site, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        function handler(event) {
+          return /^\/api\/v1\/(admin\/|auth\/csrf$)/.test(event.request.uri) ? event.request : NOT_FOUND;
+        }
+
+        // backend/config/api.py의 오류 형식과 같다.
+        const NOT_FOUND = {
+          statusCode: 404,
+          statusDescription: 'Not Found',
+          headers: {
+            'content-type': { value: 'application/json' },
+            'cache-control': { value: 'no-store' },
+          },
+          body: { encoding: 'text', data: '{"code":"NOT_FOUND","message":"Not found.","details":null}' },
+        };
+
+  # ---------- 사이트 ----------
+  MemberSite:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "united-pilates-${EnvironmentName} member site"
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        # 다른 값은 호주와 한국 중 일부가 빠져 느려진다.
+        PriceClass: PriceClass_All
+        # *.cloudfront.net 주소의 기본 인증서. 도메인을 쓰기 전까지는 최소 TLS 버전을 고를 수 없다.
+        ViewerCertificate: { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: files
+            DomainName: !GetAtt WebFiles.RegionalDomainName
+            OriginPath: /member
+            OriginAccessControlId: !GetAtt WebFilesAccess.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - !If
+            - IsConnected
+            - Id: server
+              DomainName: !ImportValue
+                Fn::Sub: united-pilates-${EnvironmentName}-server-dns
+              VpcOriginConfig: { VpcOriginId: !GetAtt ServerOrigin.Id }
+              OriginCustomHeaders:
+                # 브라우저와는 늘 HTTPS라는 것을 Django에 알린다. 방문자가 보낸 같은 이름의 값은 덮어쓴다.
+                - { HeaderName: X-Forwarded-Proto, HeaderValue: https }
+            - !Ref AWS::NoValue
+        # 화면 파일. 쿠키와 ? 뒤는 S3로 보내지 않는다.
+        DefaultCacheBehavior:
+          TargetOriginId: files
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+          Compress: true
+        CacheBehaviors:
+          - !If
+            - IsConnected
+            - PathPattern: /api/*
+              TargetOriginId: server
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+              OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # AllViewer
+              FunctionAssociations:
+                - { EventType: viewer-request, FunctionARN: !GetAtt MemberApiOnly.FunctionARN }
+            - !Ref AWS::NoValue
+          - !If
+            - IsConnected
+            - PathPattern: /healthz
+              TargetOriginId: server
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+              OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # AllViewer
+            - !Ref AWS::NoValue
+        # 오류를 저장하지 않고, 다른 화면으로 바꾸지도 않는다. API의 JSON 오류가 그대로 간다.
+        CustomErrorResponses:
+          - { ErrorCode: 400, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 403, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 404, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 405, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 414, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 500, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 501, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 502, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 503, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 504, ErrorCachingMinTTL: 0 }
+
+  AdminSite:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "united-pilates-${EnvironmentName} admin site"
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        # 다른 값은 호주와 한국 중 일부가 빠져 느려진다.
+        PriceClass: PriceClass_All
+        # *.cloudfront.net 주소의 기본 인증서. 도메인을 쓰기 전까지는 최소 TLS 버전을 고를 수 없다.
+        ViewerCertificate: { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: files
+            DomainName: !GetAtt WebFiles.RegionalDomainName
+            OriginPath: /admin
+            OriginAccessControlId: !GetAtt WebFilesAccess.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - !If
+            - IsConnected
+            - Id: server
+              DomainName: !ImportValue
+                Fn::Sub: united-pilates-${EnvironmentName}-server-dns
+              VpcOriginConfig: { VpcOriginId: !GetAtt ServerOrigin.Id }
+              OriginCustomHeaders:
+                # 브라우저와는 늘 HTTPS라는 것을 Django에 알린다. 방문자가 보낸 같은 이름의 값은 덮어쓴다.
+                - { HeaderName: X-Forwarded-Proto, HeaderValue: https }
+            - !Ref AWS::NoValue
+        # 화면 파일. 쿠키와 ? 뒤는 S3로 보내지 않는다.
+        DefaultCacheBehavior:
+          TargetOriginId: files
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+          Compress: true
+        CacheBehaviors:
+          - !If
+            - IsConnected
+            - PathPattern: /api/*
+              TargetOriginId: server
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # CachingDisabled
+              OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # AllViewer
+              FunctionAssociations:
+                - { EventType: viewer-request, FunctionARN: !GetAtt AdminApiOnly.FunctionARN }
+            - !Ref AWS::NoValue
+        # 오류를 저장하지 않고, 다른 화면으로 바꾸지도 않는다. API의 JSON 오류가 그대로 간다.
+        CustomErrorResponses:
+          - { ErrorCode: 400, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 403, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 404, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 405, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 414, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 500, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 501, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 502, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 503, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 504, ErrorCachingMinTTL: 0 }
+
+  # ---------- 서버가 읽는 설정 ----------
+  # 만든 뒤 서버를 다시 켜야 적용된다. 회원 주소를 맨 앞에 둔다. up-check가 첫 주소로 확인한다.
+  AllowedHosts:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/ALLOWED_HOSTS"
+      Type: String
+      Value: !Sub "${MemberSite.DomainName},${AdminSite.DomainName}"
+
+Outputs:
+  MemberAddress:
+    Value: !Sub "https://${MemberSite.DomainName}"
+  AdminAddress:
+    Value: !Sub "https://${AdminSite.DomainName}"
+  WebFilesBucket:
+    Description: Upload the built screens to member/ and admin/ (STEP 6)
+    Value: !Ref WebFiles
+  MemberSiteId:
+    Value: !Ref MemberSite
+  AdminSiteId:
+    Value: !Ref AdminSite
+  ServerAccess:
+    Description: Whether CloudFront can reach the server
+    Value: !If [IsOpen, "open to CloudFront only", "closed"]
