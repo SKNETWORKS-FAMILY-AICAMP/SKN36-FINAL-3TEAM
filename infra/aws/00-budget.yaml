@@ -1,0 +1,75 @@
+# 비용 알림. 가장 먼저 만든다.
+# 프로젝트 전용 AWS 계정의 전체 비용(모든 리전과 서비스, 세금 포함)을 기준으로 한다. 일부만 골라내지 않는다.
+# 다른 용도와 함께 쓰는 계정에 만들면 그 비용까지 더해지므로 전용 계정에서만 쓴다.
+# 사용한 금액이 한도의 50%, 80%, 100%가 되거나, 월말 예상 금액이 100%를 넘으면 이메일을 보낸다.
+# 알림만 보내고 리소스를 멈추지는 않는다. AWS 청구 자료가 하루에 한 번 이상 갱신되므로 알림이 늦을 수 있다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - monthly cost alerts for the whole AWS account
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  # 공개 저장소이므로 실제 주소는 이 파일에 적지 않고 AWS 화면에서만 넣는다.
+  AlertEmail:
+    Type: String
+    Description: Email address that receives cost alerts
+    AllowedPattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+    ConstraintDescription: Enter one email address
+  MonthlyLimitUsd:
+    Type: Number
+    Description: Monthly limit in USD for the whole AWS account, including tax
+    Default: 100
+    MinValue: 1
+
+Resources:
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub united-pilates-${EnvironmentName}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyLimitUsd
+          Unit: USD
+        # 크레딧을 빼기 전 금액으로 본다. 포함하면 크레딧이 남은 동안 0달러로 보여 알림이 오지 않는다.
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: true
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: PERCENTAGE
+            Threshold: 50
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: PERCENTAGE
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: PERCENTAGE
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        # 월말 예상은 사용 기록이 약 5주 쌓인 뒤부터 온다.
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: PERCENTAGE
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail

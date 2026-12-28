@@ -1,0 +1,263 @@
+# 개발 서버의 네트워크. 비용이 나오는 것은 NAT Gateway와 그 공인 IP뿐이며, 처음에는 만들지 않는다.
+# EC2를 만들 때(STEP 3) CreateNatGateway를 true로 바꿔 스택을 업데이트한다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - VPC, subnets, routes, security groups
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  CreateNatGateway:
+    Type: String
+    Description: "true creates a NAT Gateway and one public IPv4 (about 47 USD per month)"
+    Default: "false"
+    AllowedValues: ["true", "false"]
+
+Conditions:
+  HasNat: !Equals [!Ref CreateNatGateway, "true"]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}" }
+
+  # CloudFront VPC origin은 VPC에 인터넷 게이트웨이가 있어야 쓸 수 있다.
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}" }
+
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  # ---------- Subnet: 역할마다 가용 영역 2개 ----------
+  # 가용 영역은 시드니의 a와 b로 고정한다. AWS가 주는 목록의 순서를 쓰면,
+  # 목록이 바뀐 뒤 업데이트할 때 Subnet이 새로 만들어질 수 있다.
+  # Public에는 NAT Gateway만 둔다. 실수로 서버를 만들어도 공인 IP가 자동으로 붙지 않는다.
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      CidrBlock: 10.20.0.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-public-a" }
+
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}b"
+      CidrBlock: 10.20.1.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-public-b" }
+
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      CidrBlock: 10.20.10.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-app-a" }
+
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}b"
+      CidrBlock: 10.20.11.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-app-b" }
+
+  DbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      CidrBlock: 10.20.20.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-db-a" }
+
+  DbSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Sub "${AWS::Region}b"
+      CidrBlock: 10.20.21.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-db-b" }
+
+  # ---------- 라우팅 ----------
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-public" }
+
+  PublicInternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetARoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable }
+
+  PublicSubnetBRoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable }
+
+  AppRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-app" }
+
+  AppSubnetARoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetA, RouteTableId: !Ref AppRouteTable }
+
+  AppSubnetBRoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTable }
+
+  # DB는 VPC 안에서만 통신한다. 인터넷으로 가는 길을 넣지 않는다.
+  DbRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-db" }
+
+  DbSubnetARoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetA, RouteTableId: !Ref DbRouteTable }
+
+  DbSubnetBRoute:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetB, RouteTableId: !Ref DbRouteTable }
+
+  # S3로 가는 무료 통로. 녹음 파일이 NAT를 거치지 않아 처리 요금이 나오지 않는다.
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref AppRouteTable]
+
+  # ---------- NAT Gateway: CreateNatGateway가 true일 때만 ----------
+  NatEip:
+    Type: AWS::EC2::EIP
+    Condition: HasNat
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-nat" }
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Condition: HasNat
+    DependsOn: PublicInternetRoute
+    Properties:
+      AllocationId: !GetAtt NatEip.AllocationId
+      SubnetId: !Ref PublicSubnetA
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}" }
+
+  AppInternetRoute:
+    Type: AWS::EC2::Route
+    Condition: HasNat
+    Properties:
+      RouteTableId: !Ref AppRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
+  # ---------- 보안 그룹 ----------
+  # 들어오는 규칙은 아직 없다. CloudFront에서 오는 요청은 STEP 5에서 04-web.yaml이 연다.
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Django server
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS (Google, AWS services, packages)" }
+        - { IpProtocol: tcp, FromPort: 587, ToPort: 587, CidrIp: 0.0.0.0/0, Description: "SES email (STARTTLS)" }
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-app" }
+
+  # 나가는 규칙을 비워 두면 AWS가 모두 허용하므로, 자기 자신만 가리키는 규칙을 넣어 막는다.
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: "No outbound traffic" }
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-db" }
+
+  # 서로를 가리키는 두 규칙은 그룹을 만든 뒤에 따로 넣는다.
+  AppToDb:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !GetAtt AppSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId: !GetAtt DbSecurityGroup.GroupId
+      Description: PostgreSQL
+
+  DbFromApp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !GetAtt DbSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !GetAtt AppSecurityGroup.GroupId
+      Description: Only from the Django server
+
+# 다음 스택이 이 값을 가져다 쓴다. 쓰는 스택이 있으면 AWS가 이 스택의 삭제를 거절한다.
+Outputs:
+  VpcId:
+    Value: !Ref Vpc
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-vpc" }
+  AppSubnetAId:
+    Value: !Ref AppSubnetA
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-app-subnet-a" }
+  DbSubnetIds:
+    Value: !Join [",", [!Ref DbSubnetA, !Ref DbSubnetB]]
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-db-subnets" }
+  AppSecurityGroupId:
+    Value: !GetAtt AppSecurityGroup.GroupId
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-app-sg" }
+  DbSecurityGroupId:
+    Value: !GetAtt DbSecurityGroup.GroupId
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-db-sg" }
+  NatGatewayState:
+    Description: NAT Gateway billing state
+    Value: !If [HasNat, "on (billed)", "off"]
