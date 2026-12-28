@@ -191,6 +191,22 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   const session = toSession(state)
   if (session.deletionPending) return fail(403, 'ACCOUNT_DELETION_PENDING')
   if (session.requiredConsents.length > 0) return fail(403, 'CONSENT_REQUIRED')
+  if (method === 'POST' && url.pathname === '/chat') {
+    const question = (body as { question?: unknown } | null)?.question
+    if (typeof question !== 'string' || !question.trim() || Array.from(question.trim()).length > 100) {
+      return fail(400, 'VALIDATION_ERROR')
+    }
+    if (/\bhundreds?\b|헌드레드/i.test(question) && /\b(?:set\s*up|starting position)\b|준비|시작\s*자세/i.test(question)) {
+      return json(200, {
+        answer: 'The sample note includes a preparation check for Hundreds.',
+        sources: ['샘플 자료 · Hundreds · 준비 · p. 1'],
+      })
+    }
+    return json(200, {
+      answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
+      sources: [],
+    })
+  }
   if (method === 'POST' && url.pathname === '/me/consents/recording_ai/withdraw') {
     if (isRecordingConsentValid(state)) updateMockState({ recordingWithdrawnAt: new Date().toISOString() })
     return myConsents(readMockState())
