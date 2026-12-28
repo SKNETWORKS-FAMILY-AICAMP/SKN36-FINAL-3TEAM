@@ -349,3 +349,25 @@ it('문의 상세에서 답변을 한 번 등록하고 새로고침 후 다시 �
   await screen.findByText('마이페이지에서 확인할 수 있어요.')
   expect(screen.queryByRole('button', { name: '답변 등록' })).toBeNull()
 })
+
+it('콘텐츠를 등록한 뒤 다시 열어 수정하고 FAQ로 이동할 수 있다', async () => {
+  await signIn()
+  await openPage('/contents')
+  await screen.findByText('등록된 콘텐츠가 없어요.')
+  type('motionId', 'mat-001')
+  type('name', 'Sample Mat')
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+
+  await openPage('/contents')
+  await pressButton('Sample Mat (mat-001)')
+  const id = screen.getByLabelText<HTMLInputElement>('동작 ID')
+  expect(id.readOnly).toBe(true)
+  expect(id.value).toBe('mat-001')
+  type('name', 'Sample Mat Updated')
+  await pressButton('저장')
+  await screen.findByRole('button', { name: 'Sample Mat Updated (mat-001)' })
+
+  press(screen.getByRole('link', { name: 'FAQ 관리' }))
+  await screen.findByRole('heading', { name: 'FAQ 관리' })
+})

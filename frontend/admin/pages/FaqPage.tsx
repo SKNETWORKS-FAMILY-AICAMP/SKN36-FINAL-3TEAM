@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Notice from '../../src/components/Notice'
@@ -8,7 +9,7 @@ import { getFaqs, saveFaq, type AdminFaq, type FaqInput } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { getErrorText } from '../text'
 import { useAdminLoad } from './useAdminLoad'
-import styles from './FaqPage.module.css'
+import styles from './ContentForm.module.css'
 
 const languages = [['en', '영어'], ['ko', '한국어'], ['zh', '중국어']] as const
 
@@ -68,6 +69,7 @@ export default function FaqPage() {
     <>
       <div className={styles.heading}>
         <h1>FAQ 관리</h1>
+        <Link to="/contents">콘텐츠 관리</Link>
         <button type="button" disabled={saving} onClick={() => select(null)}>새 FAQ</button>
       </div>
       {list.status === 'loading' && <LoadingView />}

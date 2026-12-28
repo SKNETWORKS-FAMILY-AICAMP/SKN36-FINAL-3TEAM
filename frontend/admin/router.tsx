@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import RouteErrorPage from '../src/pages/RouteErrorPage'
 import AdminLayout from './layout/AdminLayout'
+import ContentPage from './pages/ContentPage'
 import DeletionPage from './pages/DeletionPage'
 import DeletionsPage from './pages/DeletionsPage'
 import InquiriesPage from './pages/InquiriesPage'
@@ -29,9 +30,9 @@ const routes: RouteObject[] = [
           { path: '/members/:userId', element: <MemberPage /> },
           { path: '/deletions', element: <DeletionsPage /> },
           { path: '/deletions/:requestId', element: <DeletionPage /> },
-          // TODO(PENDING): 현황, 콘텐츠, 문의 화면은 기능 담당과 범위를 정하면 연결
+          // TODO(PENDING): 운영 지표의 집계 원천이 확정되면 연결
           { path: '/dashboard', element: <PreparingPage title="운영 현황" /> },
-          { path: '/contents', element: <Navigate to="/contents/faqs" replace /> },
+          { path: '/contents', element: <ContentPage /> },
           { path: '/contents/faqs', element: <FaqPage /> },
           { path: '/inquiries', element: <InquiriesPage /> },
           { path: '/inquiries/:inquiryId', element: <InquiryPage /> },

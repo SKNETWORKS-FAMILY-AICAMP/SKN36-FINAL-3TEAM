@@ -159,6 +159,12 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
 
+NEO4J_URI = os.environ.get('NEO4J_URI', '')
+NEO4J_USER = os.environ.get('NEO4J_USER', '')
+NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', '')
+NEO4J_DATABASE = os.environ.get('NEO4J_DATABASE', 'neo4j')
+
+
 # 관리자 (docs/policies/security.md 2장)
 # OTP 비밀 키를 암호화하는 키. 맨 앞의 키로 암호화하고, 나머지는 예전 값을 읽을 때만 쓴다.
 # 없거나 틀려도 서버는 켜지지만 관리자 로그인과 등록이 막힌다. 회원 기능은 영향이 없다.

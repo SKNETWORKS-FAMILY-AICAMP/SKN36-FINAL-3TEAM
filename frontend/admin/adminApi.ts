@@ -112,3 +112,23 @@ export function getInquiry(id: string, automatic: boolean) {
 export function replyToInquiry(id: string, answer: string) {
   return post<AdminInquiry>(`/admin/inquiries/${encodeURIComponent(id)}/reply`, { answer })
 }
+
+export type AdminContent = {
+  motionId: string
+  name: string
+  apparatus: 'mat' | 'reformer'
+  textbookTitle: string
+  textbookEdition: string
+  cueing: string
+  videoUrl: string
+}
+
+export function getContents(page: number, automatic: boolean) {
+  return get<Page<AdminContent>>(`/admin/contents?page=${page}&pageSize=${PAGE_SIZE}`, automatic)
+}
+
+export function saveContent(content: AdminContent, editing: boolean) {
+  if (!editing) return post<AdminContent>('/admin/contents', content)
+  const { motionId, ...fields } = content
+  return send<AdminContent>('PATCH', `/admin/contents/${encodeURIComponent(motionId)}`, fields, false)
+}

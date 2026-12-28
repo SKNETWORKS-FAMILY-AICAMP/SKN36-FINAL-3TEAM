@@ -1,5 +1,6 @@
 from django.urls import path
 
+from contents.admin_catalog import AdminContentDetailView, AdminContentListView
 from contents.admin_faq import AdminFaqDetailView, AdminFaqListView
 from inquiries.admin_views import AdminInquiryDetailView, AdminInquiryListView, AdminInquiryReplyView
 
@@ -11,6 +12,8 @@ urlpatterns = [
     path("auth/otp", admin_views.AdminOtpView.as_view()),
     path("auth/session", admin_views.AdminSessionView.as_view()),
     path("auth/logout", admin_views.AdminLogoutView.as_view()),
+    path("contents", AdminContentListView.as_view()),
+    path("contents/<slug:motion_id>", AdminContentDetailView.as_view()),
     path("faqs", AdminFaqListView.as_view()),
     path("faqs/<int:faq_id>", AdminFaqDetailView.as_view()),
     path("inquiries", AdminInquiryListView.as_view()),
