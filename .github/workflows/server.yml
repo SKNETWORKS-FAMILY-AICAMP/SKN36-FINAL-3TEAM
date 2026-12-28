@@ -1,10 +1,10 @@
-# 서버 설치, 배포, 되돌리기, 강제 종료를 쓰고 버리는 GitHub 서버에서 실제로 실행해 본다.
+# 서버 설치, 배포, 되돌리기, 강제 종료, 마이그레이션을 쓰고 버리는 GitHub 서버에서 실제로 실행해 본다.
 # AWS에는 연결하지 않는다. 값은 모두 가짜이고 GitHub Secrets도 쓰지 않는다.
 name: Server deploy
 
 on:
   pull_request:
-    paths: ["infra/aws/server/**", ".github/workflows/server.yml", "uv.lock"]
+    paths: ["infra/aws/server/**", "backend/**/migrations/**", ".github/workflows/server.yml", "uv.lock"]
 
 permissions:
   contents: read
@@ -17,9 +17,16 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [test_server.sh, test_database.sh]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install PostgreSQL 16
+        if: matrix.test == 'test_database.sh'
+        run: sudo apt-get update -q && sudo apt-get install -qy postgresql-16
       - name: Install, deploy, roll back, interrupt
-        run: sudo UP_THROWAWAY_SERVER=yes bash infra/aws/server/test_server.sh
+        run: sudo UP_THROWAWAY_SERVER=yes bash infra/aws/server/${{ matrix.test }}

@@ -1,6 +1,7 @@
 """서버 실행, DB, API를 따로 확인한다. sudo up-check로 실행한다.
 
-/healthz는 서버가 켜졌는지만 알려 주고 DB는 보지 않는다. 그래서 배포가 성공해도 DB와 API는 여기서 따로 확인한다.
+/healthz는 서버가 켜졌는지만 알려 주고 DB는 보지 않는다. 그래서 DB와 API는 여기서 따로 확인한다.
+배포할 때는 deploy.sh가 전환한 뒤에 실행하고, 실패하면 배포를 끝내지 않는다.
 하나라도 실패하면 종료 코드가 1이다. 아직 만들지 않은 것은 NOT CHECKED로 적고 실패로 세지 않는다.
 """
 
@@ -28,8 +29,8 @@ class NoRedirect(HTTPRedirectHandler):
 OPENER = build_opener(ProxyHandler({}), NoRedirect)
 
 
-def get(path, status, host="localhost"):
-    """정한 상태 코드가 아니면 실패"""
+def get(path, status, host="localhost", not_ready=None):
+    """정한 상태 코드가 아니면 실패. 503이고 not_ready의 문구가 있으면 아직 준비하지 않은 것이다."""
     # CloudFront가 붙이는 헤더. 없으면 HTTPS로 옮기라는 답이 온다.
     headers = {"Host": host, "X-Forwarded-Proto": "https", "X-Forwarded-For": "127.0.0.1"}
     try:
@@ -39,8 +40,11 @@ def get(path, status, host="localhost"):
     except OSError as error:
         raise AssertionError(f"{path}: no response ({type(error).__name__})") from None
     with response:
+        body = response.read()
+        if not_ready and response.status == 503 and not_ready.encode() in body:
+            raise NotReady(not_ready)
         assert response.status == status, f"{path} answered {response.status}, not {status}"
-        return response.headers, response.read()
+        return response.headers, body
 
 
 def check_server():
@@ -51,6 +55,10 @@ def check_database():
     """새로 연결해 본다. 인증서와 주소가 맞지 않으면 실패한다(verify-full)."""
     if os.environ["POSTGRES_HOST"] == "db.invalid":
         raise NotReady("RDS is not created yet")
+    query("SELECT 1")
+
+
+def query(statement):
     import psycopg
 
     try:
@@ -64,18 +72,21 @@ def check_database():
             sslrootcert=os.environ["POSTGRES_SSLROOTCERT"],
             connect_timeout=10,
         ) as connection:
-            connection.execute("SELECT 1")
+            return connection.execute(statement).fetchone()[0]
     except psycopg.Error as error:
         raise AssertionError(str(error).strip()) from None
 
 
 def check_migrations():
+    """적용하지 않은 마이그레이션이 없고, 이 계정이 적용 기록을 고칠 수 없어야 한다."""
     if os.environ["POSTGRES_HOST"] == "db.invalid":
         raise NotReady("RDS is not created yet")
     result = subprocess.run(
         [sys.executable, "manage.py", "migrate", "--check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
     assert result.returncode == 0, "unapplied migrations, or no connection"
+    can_change = query("SELECT has_table_privilege('django_migrations', 'INSERT, UPDATE, DELETE, TRUNCATE')")
+    assert not can_change, "this account can change django_migrations. Run up-setup-db"
 
 
 def check_api():
@@ -91,7 +102,7 @@ def check_api():
     assert any(cookie.startswith("csrftoken=") for cookie in cookies), "/api/v1/auth/csrf sent no csrftoken cookie"
 
     path = "/api/v1/consents/current?language=en"
-    headers, body = get(path, 200, host)
+    headers, body = get(path, 200, host, not_ready="Consent text is missing.")
     assert headers.get_content_type() == "application/json", f"{path} sent {headers.get_content_type()}, not JSON"
     check_consents(path, body)
 

@@ -13,13 +13,14 @@ SECRETS = {"DJANGO_SECRET_KEY": "a=b $\"'# c", "POSTGRES_PASSWORD": "test-only"}
 
 
 class WithEnvTests(unittest.TestCase):
-    def run_main(self, parameters):
+    def run_main(self, parameters, getpwnam=lambda name: None):
         with (
             patch.object(with_env, "read_parameter_store", return_value=parameters),
             patch.object(with_env.sys, "argv", ["with_env.py", "gunicorn", "--version"]),
             patch.object(with_env.os, "chdir"),
             patch.dict(with_env.os.environ),
             patch.object(with_env.os, "execvpe") as run,
+            patch.object(with_env.pwd, "getpwnam", getpwnam),
         ):
             with_env.main()
         return run.call_args.args
@@ -42,6 +43,10 @@ class WithEnvTests(unittest.TestCase):
     def test_stops_without_a_secret(self):
         with self.assertRaisesRegex(SystemExit, "POSTGRES_PASSWORD"):
             self.run_main({"DJANGO_SECRET_KEY": "x"})
+
+    def test_stops_on_a_server_made_by_step_3(self):
+        with self.assertRaisesRegex(SystemExit, "too old"):
+            self.run_main(SECRETS, getpwnam={}.__getitem__)
 
     def test_debug_cannot_be_turned_on(self):
         for value in ("True", "true", ""):
@@ -66,7 +71,9 @@ class WithEnvTests(unittest.TestCase):
 
     def test_server_role_allows_the_same_names(self):
         template = Path(with_env.__file__).parent.parent / "02-server.yaml"
-        names = re.findall(r"parameter/united-pilates/\$\{EnvironmentName\}/app/(\S+)", template.read_text(encoding="utf-8"))
+        names = re.findall(
+            r"parameter/united-pilates/\$\{EnvironmentName\}/app/(\S+)", template.read_text(encoding="utf-8")
+        )
         self.assertEqual(sorted(names), sorted(with_env.ALLOWED))
 
 

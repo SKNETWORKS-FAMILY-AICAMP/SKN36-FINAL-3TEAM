@@ -7,6 +7,8 @@ from django.db import connection
 from .models import User
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+# 공용 개발 DB에만 만드는 권한 (infra/aws/server/setup_db.py)
+TEST_DATA_ROLE = "dev_test_data"
 
 # create_test_data가 만드는 가짜 회원과 동의 문구. 실제 회원, 승인된 문구와 구분할 때도 쓴다.
 TEST_MEMBERS = {"UP-TEST-001": "Test One", "UP-TEST-002": "Test Two"}  # 아이디: 이름
@@ -16,9 +18,9 @@ TEST_TEXT_PREFIX = "[TEST ONLY]"
 
 
 def require_test_db():
-    """개발 환경에서, .env에 테스트 전용이라고 적은 내 컴퓨터의 DB가 아니면 멈춘다."""
+    """테스트 전용이라고 적은 내 컴퓨터의 DB나 공용 개발 DB가 아니면 멈춘다."""
     if not settings.DEBUG:
-        raise CommandError("개발 환경(DJANGO_DEBUG=True)에서만 실행할 수 있습니다.")
+        return require_shared_dev_db()
     if connection.settings_dict["HOST"] not in LOCAL_HOSTS:
         raise CommandError("내 컴퓨터의 DB(127.0.0.1)에서만 실행할 수 있습니다.")
     # 테스트 전용 DB라고 .env에 직접 적은 DB에서만 실행한다.
@@ -27,6 +29,29 @@ def require_test_db():
             "backend/.env의 TEST_DATA_DB에 적은 DB에서만 실행할 수 있습니다. "
             "실제 회원이 없는 테스트 전용 DB일 때만 POSTGRES_DB와 같은 이름을 적으세요."
         )
+
+
+def require_shared_dev_db():
+    """공용 개발 서버(DJANGO_DEBUG=False)에서 쓴다. 운영에서는 아래 두 가지가 모두 없어서 멈춘다.
+
+    1. 서버의 환경변수에 적은 테스트 전용 DB의 주소와 이름
+    2. 그 DB에만 만들어 둔 권한. 환경변수를 잘못 옮겨 적어도 운영 DB에는 이 권한이 없다.
+    """
+    database = connection.settings_dict
+    if not settings.TEST_DATA_HOST or not settings.TEST_DATA_DB:
+        raise CommandError(
+            "내 컴퓨터(DJANGO_DEBUG=True)나 공용 개발 서버(TEST_DATA_HOST, TEST_DATA_DB)에서만 실행할 수 있습니다."
+        )
+    if (database["HOST"], database["NAME"]) != (settings.TEST_DATA_HOST, settings.TEST_DATA_DB):
+        raise CommandError("TEST_DATA_HOST와 TEST_DATA_DB에 적은 DB에서만 실행할 수 있습니다.")
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_roles"
+            " WHERE rolname = %s AND pg_has_role(current_user, oid, 'member'))",
+            [TEST_DATA_ROLE],
+        )
+        if not cursor.fetchone()[0]:
+            raise CommandError(f"이 DB의 계정에는 테스트 데이터를 만들 권한({TEST_DATA_ROLE})이 없습니다.")
 
 
 def get_test_member(username):

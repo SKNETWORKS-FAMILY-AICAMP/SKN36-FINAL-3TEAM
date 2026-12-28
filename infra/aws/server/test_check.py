@@ -74,6 +74,13 @@ class CheckTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check.check_api()
 
+    def test_empty_consent_text_is_not_a_failure(self):
+        for message, error in [("Consent text is missing.", check.NotReady), ("Something else", AssertionError)]:
+            answer = (503, JSON, json.dumps({"error": {"message": message}}))
+            with self.subTest(message), patch.dict(FakeServer.answers, {CONSENTS: answer}):
+                with self.assertRaises(error):
+                    check.check_api()
+
     def test_csrf_needs_its_cookie(self):
         with patch.dict(FakeServer.answers, {CSRF: (204, {}, "")}), self.assertRaises(AssertionError):
             check.check_api()

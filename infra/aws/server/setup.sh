@@ -8,8 +8,11 @@ umask 022
 UV_VERSION=0.11.32
 here=$(cd "$(dirname "$0")" && pwd)
 
-# Django를 실행하는 계정. 로그인할 수 없고, 코드와 설정을 바꿀 수 없다.
-id united-pilates &>/dev/null || useradd --system --no-create-home --shell /sbin/nologin united-pilates
+# Django를 실행하는 계정과 DB 구조를 바꾸는 계정. 로그인할 수 없고, 코드와 설정을 바꿀 수 없다.
+# 계정이 다르므로, Django 서버가 뚫려도 마이그레이션할 때 입력한 비밀번호를 읽을 수 없다.
+for user in united-pilates united-pilates-migrate; do
+  id "$user" &>/dev/null || useradd --system --no-create-home --shell /sbin/nologin "$user"
+done
 
 # uv. 내려받은 파일이 공식 파일과 같은지 확인한다.
 case $(uname -m) in
@@ -37,7 +40,7 @@ systemctl restart systemd-journald
 # 서버에 접속해서 쓰는 명령. up-deploy는 마지막으로 성공한 배포가 남긴 파일이고, 나머지는 지금 버전의 파일이다.
 install -m 755 "$here/deploy.sh" /opt/united-pilates/deploy.sh
 ln -sfn /opt/united-pilates/deploy.sh /usr/bin/up-deploy
-for name in manage check; do
+for name in manage check setup-db; do
   ln -sfn "/opt/united-pilates/current/infra/aws/server/$name.sh" "/usr/bin/up-$name"
 done
 

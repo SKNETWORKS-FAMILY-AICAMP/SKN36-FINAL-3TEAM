@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts import consents, deletion
+from accounts.checks import check_test_data
 from accounts.models import ConsentRecord, ConsentVersion
 from config.api import ApiError
 
@@ -443,3 +444,46 @@ class CreateTestDataTests(TestCase):
         ):
             self.run_command()
         self.assertEqual(User.objects.count(), 0)
+
+
+class SharedDevDbTests(TestCase):
+    """공용 개발 서버(DJANGO_DEBUG=False)에서는 주소, 이름, DB 권한이 모두 맞아야 테스트 데이터를 만든다."""
+
+    def run_command(self, host="db.dev.example.com", name=None, role=None):
+        database = {**connection.settings_dict, "HOST": "db.dev.example.com"}
+        with (
+            patch.object(connection, "settings_dict", database),
+            patch("accounts.local_only.TEST_DATA_ROLE", role or connection.settings_dict["USER"]),
+            override_settings(
+                DEBUG=False,
+                TEST_DATA_HOST=host,
+                TEST_DATA_DB=connection.settings_dict["NAME"] if name is None else name,
+            ),
+        ):
+            call_command("create_test_data", stdout=StringIO())
+
+    def test_creates_test_data_on_the_shared_dev_database(self):
+        self.run_command()  # 권한 이름 자리에 지금 계정을 넣어, 권한이 있는 경우를 만든다.
+        self.assertEqual(User.objects.count(), 2)
+
+    def test_refuses_when_any_condition_is_missing(self):
+        for label, change, message in [
+            ("주소 없음(운영)", {"host": ""}, "TEST_DATA_HOST"),
+            ("이름 없음(운영)", {"name": ""}, "TEST_DATA_DB"),
+            ("다른 주소", {"host": "db.prod.example.com"}, "TEST_DATA_HOST"),
+            ("다른 DB", {"name": "pilates_prod"}, "TEST_DATA_DB"),
+            ("DB에 권한이 없음", {"role": "no_such_role"}, "no_such_role"),
+        ]:
+            with self.subTest(label), self.assertRaisesMessage(CommandError, message):
+                self.run_command(**change)
+        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(ConsentVersion.objects.count(), 0)
+
+    def test_deploy_check_warns_when_test_data_is_allowed(self):
+        for values, expected in [
+            ({"TEST_DATA_HOST": "", "TEST_DATA_DB": ""}, []),
+            ({"TEST_DATA_HOST": "db.dev.example.com", "TEST_DATA_DB": ""}, ["accounts.W005"]),
+            ({"TEST_DATA_HOST": "", "TEST_DATA_DB": "pilates_dev"}, ["accounts.W005"]),
+        ]:
+            with self.subTest(values), override_settings(**values):
+                self.assertEqual([item.id for item in check_test_data(None)], expected)

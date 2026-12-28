@@ -142,6 +142,8 @@ if POSTGRES_SSLROOTCERT or not DEBUG:
 
 # 테스트 데이터를 만들어도 되는 DB 이름. 비어 있으면 create_test_data를 실행할 수 없다.
 TEST_DATA_DB = os.environ.get('TEST_DATA_DB', '')
+# 공용 개발 서버에서만 적는 DB 주소. 운영에서는 둘 다 비운다 (accounts/local_only.py).
+TEST_DATA_HOST = os.environ.get('TEST_DATA_HOST', '')
 
 
 # 회원 모델. 첫 마이그레이션 이후에는 바꾸지 않는다.
