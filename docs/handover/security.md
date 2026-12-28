@@ -1,0 +1,114 @@
+# 보안 적용 내용과 검증 방법
+
+기준은 [security.md](../policies/security.md)에 있습니다. 여기에는 **코드에 적용된 것**과 **확인하는 방법**을 적습니다.
+
+## 적용한 것
+
+| 막을 것 | 적용한 방법 | 코드 |
+|---|---|---|
+| 비밀번호 반복 시도 | ID와 IP마다 횟수 제한. 동시에 보내도 셈 | `accounts/login_limits.py` |
+| 로그인 가로채기 | 로그인할 때 세션 번호를 새로 만듦. 쿠키는 HTTPS로만 보내고 화면 코드가 읽지 못함 | `accounts/auth.py`, `config/settings.py` |
+| 다른 사이트에서 보낸 요청 | 저장 요청마다 CSRF 토큰 확인. 로그인도 포함 | `config/api.py` |
+| 다른 회원의 정보 조회 | 로그인한 회원으로만 찾음. 남의 것도 404 | `practice/records.py`, `practice/recordings.py` |
+| 동의하지 않은 이용 | API의 기본 권한이 "동의한 회원" | `accounts/auth.py`, `config/settings.py` |
+| 관리자 계정 도용 | OTP 필수, 15분·4시간 제한, 쿠키 분리 | `accounts/admin_auth.py`, `admin_otp.py` |
+| 관리자의 기록 없는 조회 | 기록을 저장해야 응답. 저장한 기록은 DB가 수정·삭제를 거절 | `accounts/admin_log.py`, 마이그레이션 0007·0008 |
+| 권한이 바뀌는 순간의 저장 | 회원 줄을 잠그고 로그인과 권한을 다시 확인 | `auth.lock_request`, `admin_auth.lock_request` |
+| 개인정보가 저장되는 캐시 | API 응답에 `no-store` | `config/sessions.py` |
+| 로그에 남는 개인정보 | 허용한 문구만 남기고 나머지는 숨김. 주소의 `?` 뒤도 지움 | `config/logs.py`, `infra/aws/server/gunicorn.conf.py` |
+| 운영에서 개발 기능 사용 | 테스트 API, 가짜 데이터, Django 관리자 페이지를 막음 | `config/urls.py`, `accounts/local_only.py` |
+| 빠진 설정으로 배포 | `check --deploy`가 오류로 알림 | `accounts/checks.py` |
+| 서버로 직접 접속 | Private Subnet, 열린 포트 없음 | `infra/aws/01-network.yaml` |
+| 서버가 뚫렸을 때의 피해 | 서버 계정은 DB 구조를 바꿀 수 없고 정해진 비밀 값만 읽음 | `infra/aws/02-server.yaml`, `server/setup_db.py` |
+| DB 연결 가로채기 | 인증서를 확인하는 연결만 허용(`verify-full`) | `config/settings.py`, `03-database.yaml` |
+
+`accounts/`, `practice/`, `config/`는 `backend/` 안의 폴더입니다.
+
+## 개발 환경과 운영 환경의 차이
+
+공용 개발 서버와 운영 환경은 아직 만들지 않았습니다. 공용 개발 서버 칸은 `infra/aws`의 파일에 적은 값이고, 운영 칸은 [security.md](../policies/security.md) 8장과 코드의 검사 기준이고, 확인한 결과가 아닙니다.
+
+| 항목 | 로컬 개발 | 공용 개발 서버 (AWS) | 운영 |
+|---|---|---|---|
+| `DJANGO_DEBUG` | `True` | `False`. 아니면 서버가 켜지지 않음 | `False` |
+| 데이터 | 직접 만든 테스트 데이터 | 가짜 회원과 합성 데이터만 | 실제 회원. 필수 작업과 승인이 끝난 뒤 |
+| 테스트 데이터 만들기 | `TEST_DATA_DB`에 적은 내 컴퓨터의 DB에서만 | `TEST_DATA_HOST`, `TEST_DATA_DB`, DB 권한 `dev_test_data`가 모두 있어야 함 | **세 가지 모두 두지 않음** |
+| 브라우저와의 연결 | HTTP | HTTPS. HTTP는 HTTPS로 이동 | HTTPS |
+| 쿠키의 `Secure` | 끔 | 켬 | 켬 |
+| HSTS | 0 | 3600초 | 3600초로 시작해 늘림 |
+| CloudFront와 서버 사이 | 해당 없음 | AWS 내부망 HTTP 예정. 합성 데이터에만 허용한 예외 | **HTTPS 필수** |
+| DB 연결 | 인증서 확인 안 함(기본값) | `verify-full` | `verify-full` |
+| 서버의 DB 계정 | 테이블을 만들고 바꿀 수 있음 | 데이터 읽기·쓰기만 | 데이터 읽기·쓰기만. 관리자 활동 기록은 추가와 조회만 |
+| 비밀 값 | `backend/.env` | Parameter Store SecureString | 개발과 다른 값. 저장 위치는 결정 필요 |
+| 개발용 화면과 API(`/dev`, `/api/chat/`) | 열림 | 없음 | 없음 |
+| 오류 로그 | 터미널에 자세히 나옴 | 허용한 문구와 코드 위치만 | 공용 개발 서버와 같음 |
+| 서버 로그 보관 | 저장하지 않음 | 14일 | 결정 필요 |
+| 이메일 | 터미널에 출력하거나 보내지 않음 | 아직 보내지 않음 | 실제 발송(SMTP) |
+| DB 백업 | 없음 | 7일 | 추천은 7일. 확정 필요 |
+| `check --deploy` | 필요 없음 | `accounts.W005`(테스트 데이터 가능)는 정상 | 오류와 `W002`~`W005`가 하나도 없어야 함 |
+
+- 회원·관리자 권한 확인, OTP, CSRF, 로그인 횟수 제한, 세션 시간은 **모든 환경에서 같습니다.** 개발이라고 끄지 않습니다.
+- 공용 개발 서버의 설정 파일(`infra/aws/server/settings.env`, `03-database.yaml`)을 운영에 그대로 쓰지 않습니다. 테스트 데이터 설정이 함께 들어갑니다.
+
+## 비밀 값
+
+| 환경 | 두는 곳 |
+|---|---|
+| 로컬 | `backend/.env`. GitHub에 올라가지 않음 |
+| AWS 개발 서버 | Parameter Store의 SecureString. 서버가 켜질 때 읽고 디스크에 저장하지 않음 |
+
+- 서버가 읽을 수 있는 이름은 `infra/aws/server/with_env.py`의 `ALLOWED`와 `02-server.yaml` 두 곳에 적습니다. 추가할 때 함께 고칩니다.
+- 개발과 운영은 서로 다른 값을 씁니다.
+- 비밀 값이 GitHub나 채팅에 올라가면 지우는 것으로 끝내지 않고 **바로 새로 만들어 바꿉니다.** 방법은 [operations.md](operations.md#비밀-값-바꾸기)에 있습니다.
+
+## 검증 방법
+
+### 1. 자동 테스트
+
+```powershell
+uv run python backend/manage.py test backend
+```
+
+| 확인하는 것 | 파일 |
+|---|---|
+| 로그인, 횟수 제한, 세션, CSRF | `backend/accounts/test_login.py`, `backend/config/tests.py` |
+| Google 로그인과 가입 | `backend/accounts/test_google.py`. 실제 Google에는 연결하지 않음 |
+| 관리자 OTP, 권한, 활동 기록 | `backend/accounts/test_admin.py`, `test_admin_members.py` |
+| 동의, 탈퇴 | `backend/accounts/test_consents.py`, `test_deletion.py` |
+| 녹음, 평가 결과, 다른 회원 차단 | `backend/practice/tests.py`, `test_attempts.py`, `test_attempt_api.py`, `test_recordings.py` |
+| 서버의 비밀 값 허용 목록, 배포 확인, 마이그레이션 판단 | `infra/aws/server/test_with_env.py`, `test_check.py`, `test_check_migrations.py` |
+| 배포 복구와 DB 권한 | `infra/aws/server/test_server.sh`, `test_database.sh`. **쓰고 버리는 서버에서만** 실행 |
+
+### 2. 운영 설정 검사
+
+운영과 같은 환경변수를 넣고 실행합니다. 오류와 경고의 뜻은 [security.md](../policies/security.md) 8장에 있습니다.
+
+```powershell
+uv run --no-dev python backend/manage.py check --deploy
+```
+
+### 3. 실제 환경에서 확인
+
+자동 테스트로는 알 수 없는 것입니다. 아래 두 목록을 모두 확인해야 하며 **지금은 모두 미검증**입니다.
+
+- [security.md](../policies/security.md) 10장의 "(배포 전)" 항목
+- [infra/aws/README.md](../../infra/aws/README.md#실제-aws에서-확인할-것)의 "실제 AWS에서 확인할 것"
+
+### 새 기능을 넣을 때
+
+- [ ] 로그인하지 않은 요청과 다른 회원의 번호로 보낸 요청이 거절된다.
+- [ ] 권한을 따로 적은 API(`permission_classes`)는 까닭이 있다.
+- [ ] 저장하는 기능은 `lock_request()` 안에서 저장한다.
+- [ ] 새 로그 문구를 `config/logs.py`의 `ALLOWED_TEXTS`에 넣었고, 개인정보가 들어가지 않는다.
+- [ ] 관리자 기능은 `AdminView`를 쓰고 활동 기록을 남긴다.
+
+## 정책과 아직 다른 곳
+
+| 정책 | 지금 |
+|---|---|
+| 배포 서버의 비밀 값은 AWS Secrets Manager(추천) | 개발 서버는 Parameter Store SecureString. 운영에서 쓸 곳은 정해야 함 |
+| CloudFront와 서버 사이도 HTTPS | 개발 환경은 AWS 내부망에서 HTTP로 할 예정. 합성 데이터만 쓰고, 운영 전에 HTTPS 적용 |
+| 서버의 DB 계정은 관리자 활동 기록에 추가와 조회 권한만 | 수정·삭제 권한이 있고 DB 트리거가 막음 |
+| 배포 과정에서 `check --deploy`를 실행 | PR 자동 검사만 가짜 값으로 실행. 개발 서버의 `up-deploy`는 기본 `check`만 하므로 운영 배포를 만들 때 넣어야 함 |
+| 회원별 사용량 제한(녹음, 챗봇) | 없음. 실제 회원에게 열기 전에 필요 |
+| 만료된 세션 목록의 IP와 브라우저 정보를 자동 삭제 | 없음. 보관 기간 미정 |

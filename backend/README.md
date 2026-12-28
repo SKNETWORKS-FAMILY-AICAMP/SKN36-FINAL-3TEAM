@@ -85,7 +85,7 @@ docker exec pilates-db createdb -U pilates_app pilates_local_test
 
 연습 기록에는 회원의 녹음 동의가 필요합니다. 명령이 대신 동의하지 않으므로 화면에서 먼저 동의합니다.
 
-1. 아래 "화면과 연결"대로 `frontend/.env.development.local`에 두 줄을 모두 적고 서버를 켭니다.
+1. 아래 "화면과 연결"대로 `frontend/.env.development.local`과 `backend/.env`를 맞추고 서버를 켭니다.
 2. `UP-TEST-001`로 로그인해 약관에 동의합니다.
 3. **연습 → 리포머 → Footwork (Parallel Heels)** 를 골라 연습을 시작하고, 녹음 동의 화면에서 동의합니다.
 4. 실행합니다.
@@ -106,16 +106,15 @@ docker exec pilates-db createdb -U pilates_app pilates_local_test
 
 ```text
 VITE_USE_MOCK=false
-VITE_USE_TEST_MOTION=true
 ```
 
-둘째 줄은 콘텐츠 API가 없는 동안 테스트 동작 1개를 보여 줍니다. 적지 않으면 연습 화면은 "준비 중"이고, 기록에는 동작 이름 대신 동작 ID가 나옵니다.
+동작 목록은 콘텐츠 API에서 받습니다. 로컬 Neo4j를 쓰지 않으면 `backend/.env`의 `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`를 **모두 비우고** Django를 다시 켭니다. 그러면 시험용 동작 1개(`reformer-001`)가 나옵니다. 하나라도 적혀 있는데 연결되지 않으면 목록을 불러오지 못합니다(503). Neo4j를 쓰는 방법은 아래 "관리자 콘텐츠 등록·수정"에 있습니다.
 
 - `http://localhost:5173/login`에서 테스트 회원으로 로그인합니다. 처음에는 약관 동의 화면이 나옵니다.
-- 실제로 연결된 것은 로그인, 로그아웃, 동의, 언어 변경, 마이페이지, 연습 기록, 탈퇴 요청과 취소입니다. Google 로그인은 아래 설정을 해야 켜집니다. 기록을 누르면 나오는 피드백 화면은 만들기 전이라 "준비 중"으로 나옵니다.
+- 실제로 연결된 것은 로그인, 로그아웃, 동의, 언어 변경, 마이페이지, 연습 기록, 탈퇴 요청과 취소, 콘텐츠 목록·검색·상세, FAQ, 문의입니다. 챗봇도 실제 서버를 부르고, 준비는 아래 "회원용 챗봇 API 로컬 검증"에 있습니다. Google 로그인은 아래 설정을 해야 켜집니다. 기록을 누르면 나오는 피드백 화면은 만들기 전이라 "준비 중"으로 나옵니다.
 - 탈퇴를 요청해도 데이터는 지워지지 않습니다. 다시 로그인하면 "탈퇴 중" 화면에서 취소할 수 있습니다.
 - 로그인과 탈퇴 본인 확인을 합쳐 비밀번호를 5번 틀리면 5분 동안 둘 다 할 수 없습니다.
-- 가짜 서버로 돌아가려면 두 줄을 지웁니다.
+- 가짜 서버로 돌아가려면 이 줄을 지웁니다.
 
 만료된 기록은 저절로 모두 지워지지 않습니다. 운영에서는 아래 명령을 예약해 실행합니다. 로컬에서는 필요 없습니다.
 
@@ -232,7 +231,7 @@ QR과 키는 다시 볼 수 없습니다. QR에도 같은 키가 들어 있으�
 
 `frontend/.env.development.local`에 `VITE_USE_MOCK=false`를 적고, Django 서버를 켠 뒤 `frontend` 폴더에서 `npm run dev:admin`을 실행합니다. 주소는 `http://localhost:5174`입니다. 로그인할 때는 등록할 때 쓴 번호가 아니라 **다음에 나온 번호**를 씁니다.
 
-로그인, 회원 목록·검색·상세, 탈퇴 요청 조회를 쓸 수 있습니다. 삭제 시작과 다시 처리는 삭제·보관 기준이 승인되기 전이라 서버가 항상 거절합니다. 콘텐츠, 문의, 현황은 아직 "준비 중"입니다.
+로그인, 회원 목록·검색·상세, 탈퇴 요청 조회, 콘텐츠와 FAQ의 등록·수정, 문의 답변을 쓸 수 있습니다. 콘텐츠는 Neo4j가 필요합니다. 삭제 시작과 다시 처리는 삭제·보관 기준이 승인되기 전이라 서버가 항상 거절합니다. 운영 현황은 아직 "준비 중"입니다.
 
 ### 관리자 명령
 
@@ -281,7 +280,7 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 
 운영에서는 HTTP로 온 요청을 HTTPS로 옮깁니다. 앞단 서버가 HTTPS를 풀어 http로 넘기는데 `TRUST_PROTO_HEADER`가 없으면 같은 주소로 끝없이 옮겨집니다.
 
-AWS에 배포할 때 확인할 것:
+AWS에 배포할 때 확인할 것입니다. 공용 개발 서버는 로드밸런서 없이 만들므로 [infra/aws/README.md](../infra/aws/README.md)를 따르고, 아래의 로드밸런서 항목은 로드밸런서를 쓸 때만 봅니다.
 
 - CloudFront의 캐시와 쿠키 전달은 [security.md](../docs/policies/security.md) 8장의 기준으로 설정합니다. 로드밸런서까지 http로 연결하면 `X-Forwarded-Proto`가 `http`가 되어 끝없이 옮겨집니다.
 - 로드밸런서의 인증서에는 CloudFront에 원본으로 적은 주소나 CloudFront가 넘기는 `Host`(실제 서비스 주소)가 들어 있어야 합니다. 아니면 CloudFront가 502로 답합니다.
@@ -301,7 +300,7 @@ uv run python backend/manage.py test backend
 
 ## 콘텐츠 상세 교재 출처 로컬 검증
 
-로컬 Django에서 `DJANGO_DEBUG=True`와 `CONTENT_DEMO_SOURCE=True`를 설정한 뒤 서버를 시작하면, `reformer-001` 상세에 합성 교재명·판본·쪽수가 표시됩니다. 기본 설정에서는 출처가 생략되며 상세와 연습 진입은 그대로 사용할 수 있습니다. 합성 출처는 실제 교재의 서지 정보를 나타내지 않습니다.
+로컬 Django에서 `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`를 모두 비우고 `DJANGO_DEBUG=True`와 `CONTENT_DEMO_SOURCE=True`를 설정한 뒤 서버를 시작하면, `reformer-001` 상세에 합성 교재명·판본·쪽수가 표시됩니다. 기본 설정에서는 출처가 생략되며 상세와 연습 진입은 그대로 사용할 수 있습니다. 합성 출처는 실제 교재의 서지 정보를 나타내지 않습니다.
 
 ## 로컬 리포머 교재 검색
 
@@ -316,9 +315,15 @@ uv run python backend/manage.py test backend
 
    출력 파일은 `data/reformer/reformer_pages.json`, `data/reformer/reformer_section_chunks.json`입니다. 교재가 바뀌면 추출과 청킹을 순서대로 다시 실행합니다.
 
-3. `DJANGO_DEBUG=True`인 로컬 Django 서버와 프론트엔드 개발 서버를 켭니다.
-4. `http://localhost:5173/dev`에서 **로그인됨**을 선택합니다. 회원 화면의 **Ask AI**에서 교재에 있는 동작과 소제목을 질문합니다.
-5. 해당 교재 문단과 출처가 표시되는지 확인합니다. 범위 밖 질문에는 근거 없음 안내가 표시됩니다.
+3. 교재에 있는 동작과 소제목으로 질문을 바꿔 실행합니다.
+
+   ```powershell
+   uv run python -c "import sys; sys.path.insert(0, 'backend/contents'); from reformer_search import search_reformer; print(search_reformer('footwork starting position'))"
+   ```
+
+4. 해당 교재 문단과 출처가 나오는지 확인합니다. 범위 밖 질문에는 근거 없음 안내가 나옵니다.
+
+회원 화면의 챗봇(**Ask AI**)은 이 검색을 쓰지 않습니다. 아래 "회원용 챗봇 API"의 합성 자료만 씁니다.
 
 PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 제외합니다. 테스트를 공유할 때는 직접 작성한 샘플 문장을 사용합니다.
 
@@ -326,7 +331,7 @@ PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 
 
 ## 챗봇 테스트 API
 
-`POST /api/chat/`는 Django 개발 서버에서 로컬 리포머 검색 데이터를 읽습니다. 질문의 동작명과 소제목 키워드에 맞는 문단과 출처를 반환합니다. 질문은 공백을 제외한 내용이 있어야 하고 전체 길이는 100자 이하여야 합니다. React는 CSRF 토큰을 전송합니다.
+`POST /api/chat/`는 Django 개발 서버에서 로컬 리포머 검색 데이터를 읽습니다. 질문의 동작명과 소제목 키워드에 맞는 문단과 출처를 반환합니다. 질문은 공백을 제외한 내용이 있어야 하고 전체 길이는 100자 이하여야 합니다. CSRF 토큰이 필요합니다. 지금 회원 화면은 이 주소를 부르지 않습니다.
 
 | 상태 | 응답 |
 | --- | --- |
