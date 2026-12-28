@@ -50,6 +50,7 @@ export default function ContentPage() {
       textbookEdition: value('textbookEdition'),
       cueing: value('cueing'),
       videoUrl: value('videoUrl'),
+      published: form.has('published'),
     }
     setStatus('')
     setError('')
@@ -115,6 +116,10 @@ export default function ContentPage() {
             </select>
           </label>
         </fieldset>
+        <label className={styles.checkbox}>
+          <input type="checkbox" name="published" disabled={saving} defaultChecked={editing?.published} />
+          회원 목록과 검색에 공개
+        </label>
         <fieldset disabled={saving}>
           <legend>교재·큐잉·영상</legend>
           <label>교재명

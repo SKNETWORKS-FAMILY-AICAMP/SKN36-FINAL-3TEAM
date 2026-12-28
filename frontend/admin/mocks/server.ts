@@ -172,7 +172,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
     const existing = contents.find((item) => item.motionId === motionId)
     if (motionId && !existing) return fail(404, 'NOT_FOUND')
     const fields = (body ?? {}) as Partial<AdminContent>
-    const content = { ...existing, ...fields }
+    const content = { published: false, ...existing, ...fields }
     if (!content.motionId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(content.motionId)
       || !content.name?.trim() || !['mat', 'reformer'].some((value) => value === content.apparatus)
       || (motionId && content.motionId !== motionId)) {

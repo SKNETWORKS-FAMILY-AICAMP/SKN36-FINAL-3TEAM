@@ -6,7 +6,9 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from config.api import PageSerializer
+from config.api import ApiError, PageSerializer
+
+from . import member_catalog
 
 
 # 운영 동작 ID와 저장소 연결이 확인되기 전까지 로컬 통합 검증에만 사용한다.
@@ -39,7 +41,13 @@ class ContentListView(APIView):
         query.is_valid(raise_exception=True)
         page = query.validated_data["page"]
         page_size = query.validated_data["pageSize"]
-        motions = [FOOTWORK] if settings.DEBUG else []
+        if member_catalog.configured():
+            return Response(member_catalog.list_published(
+                page, page_size, query.validated_data.get("q", "")
+            ))
+        if not settings.DEBUG:
+            raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+        motions = [FOOTWORK]
         keyword = query.validated_data.get("q", "").casefold()
         if keyword:
             motions = [
@@ -61,7 +69,14 @@ class ContentDetailView(APIView):
     """GET /contents/{motion_id}: 동작 하나의 상세 정보."""
 
     def get(self, request, motion_id):
-        if not settings.DEBUG or motion_id != FOOTWORK["motionId"]:
+        if member_catalog.configured():
+            motion = member_catalog.get_published(motion_id)
+            if motion is None:
+                raise NotFound()
+            return Response({**motion, "videoUrl": None})
+        if not settings.DEBUG:
+            raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
+        if motion_id != FOOTWORK["motionId"]:
             raise NotFound()
         detail = {**FOOTWORK, "videoUrl": None}
         source = DEMO_SOURCES.get(motion_id) if settings.CONTENT_DEMO_SOURCE else None

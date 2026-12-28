@@ -121,6 +121,7 @@ export type AdminContent = {
   textbookEdition: string
   cueing: string
   videoUrl: string
+  published: boolean
 }
 
 export function getContents(page: number, automatic: boolean) {

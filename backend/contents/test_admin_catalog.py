@@ -25,7 +25,7 @@ class AdminCatalogTests(AdminTestCase):
             self.assertEqual(created.status_code, 201, created.content)
             self.assertEqual(created.json()["motionId"], "mat-001")
             expected = {key: value for key, value in SAMPLE.items() if key != "motionId"}
-            expected.update(textbookTitle="", textbookEdition="", cueing="", videoUrl="")
+            expected.update(textbookTitle="", textbookEdition="", cueing="", videoUrl="", published=False)
             tx.run.assert_called_once_with(catalog.CREATE_CONTENT, motion_id="mat-001", fields=expected)
             tx.run.reset_mock()
 

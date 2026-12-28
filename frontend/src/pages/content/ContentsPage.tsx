@@ -14,7 +14,7 @@ export default function ContentsPage() {
   function renderMotions() {
     if (motions.status === 'loading') return <LoadingView />
     if (motions.status === 'error') {
-      return <LoadError preparing code={motions.code} onRetry={motions.reload} />
+      return <LoadError code={motions.code} onRetry={motions.reload} />
     }
     if (motions.data.length === 0) return <MessageView kind="empty" title={t('practice.empty')} />
     return (

@@ -15,6 +15,7 @@ class ContentSerializer(serializers.Serializer):
     textbookEdition = serializers.CharField(max_length=100, allow_blank=True, default="")
     cueing = serializers.CharField(max_length=5000, allow_blank=True, default="")
     videoUrl = serializers.URLField(max_length=500, allow_blank=True, default="")
+    published = serializers.BooleanField(default=False)
 
     def validate_videoUrl(self, value):
         if value and not value.lower().startswith(("https://", "http://")):

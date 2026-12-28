@@ -1,5 +1,7 @@
 """콘텐츠 목록·상세 응답과 접근 권한."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
@@ -12,7 +14,9 @@ CONTENTS_URL = "/api/v1/contents"
 FOOTWORK_URL = f"{CONTENTS_URL}/reformer-001"
 
 
-@override_settings(DEBUG=True, CONTENT_DEMO_SOURCE=False)
+@override_settings(
+    DEBUG=True, CONTENT_DEMO_SOURCE=False, NEO4J_URI="", NEO4J_USER="", NEO4J_PASSWORD=""
+)
 class ContentApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -93,6 +97,35 @@ class ContentApiTests(TestCase):
         response = self.client.get(f"{CONTENTS_URL}/reformer-999")
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["code"], "NOT_FOUND")
+
+    @override_settings(NEO4J_URI="bolt://unused")
+    def test_uses_catalog_for_list_search_and_detail(self):
+        self.client.force_login(self.member)
+        motion = {"motionId": "mat-001", "name": "Mat Demo", "apparatus": "mat"}
+        catalog_page = {"items": [motion], "page": 2, "pageSize": 1, "total": 2}
+        with patch("contents.member_catalog.list_published", return_value=catalog_page) as read:
+            result = self.client.get(CONTENTS_URL, {"q": "Demo", "page": 2, "pageSize": 1})
+        self.assertEqual(result.json(), catalog_page)
+        read.assert_called_once_with(2, 1, "Demo")
+
+        with patch("contents.member_catalog.get_published", return_value=motion) as read:
+            result = self.client.get(f"{CONTENTS_URL}/mat-001")
+        self.assertEqual(result.json(), {**motion, "videoUrl": None})
+        read.assert_called_once_with("mat-001")
+
+        with patch("contents.member_catalog.get_published", return_value=None):
+            result = self.client.get(FOOTWORK_URL)
+        self.assertEqual(result.status_code, 404)
+
+    @override_settings(NEO4J_URI="bolt://unused")
+    def test_incomplete_catalog_returns_503_without_demo_data(self):
+        self.client.force_login(self.member)
+        self.assert_access_error(503, "TEMPORARILY_UNAVAILABLE")
+
+    @override_settings(DEBUG=False, SECURE_SSL_REDIRECT=False)
+    def test_production_without_catalog_returns_503(self):
+        self.client.force_login(self.member)
+        self.assert_access_error(503, "TEMPORARILY_UNAVAILABLE")
 
     def test_login_is_required(self):
         self.assert_access_error(401, "AUTH_REQUIRED")

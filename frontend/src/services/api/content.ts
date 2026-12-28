@@ -7,10 +7,9 @@ const testMotions: Motion[] = [
   { motionId: 'reformer-001', name: 'Footwork (Parallel Heels)', apparatus: 'reformer' },
 ]
 
-// TODO(PENDING): 임시 주소. 콘텐츠 목록 API가 확정되면 맞춰서 수정
 export async function getMotions(): Promise<Motion[]> {
   try {
-    return (await request<{ items: Motion[] }>('GET', '/contents')).items
+    return await loadMotionPages(new URLSearchParams())
   } catch (error) {
     const useTestMotion = import.meta.env.DEV && import.meta.env.VITE_USE_TEST_MOTION === 'true'
     if (useTestMotion && getErrorCode(error) === 'NOT_FOUND') return testMotions
@@ -18,16 +17,21 @@ export async function getMotions(): Promise<Motion[]> {
   }
 }
 
-export async function searchMotions(query: string): Promise<Motion[]> {
-  const params = new URLSearchParams({ q: query, pageSize: '100' })
-  type SearchPage = { items: Motion[]; pageSize: number; total: number }
-  const first = await request<SearchPage>('GET', `/contents?${params}`)
+type MotionPage = { items: Motion[]; pageSize: number; total: number }
+
+async function loadMotionPages(params: URLSearchParams): Promise<Motion[]> {
+  const query = params.toString()
+  const first = await request<MotionPage>('GET', query ? `/contents?${query}` : '/contents')
   const items = [...first.items]
   const pages = Math.ceil(first.total / first.pageSize)
   for (let page = 2; page <= pages; page += 1) {
     params.set('page', String(page))
-    const result = await request<SearchPage>('GET', `/contents?${params}`)
+    const result = await request<MotionPage>('GET', `/contents?${params}`)
     items.push(...result.items)
   }
   return items
+}
+
+export function searchMotions(query: string): Promise<Motion[]> {
+  return loadMotionPages(new URLSearchParams({ q: query, pageSize: '100' }))
 }
