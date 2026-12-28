@@ -15,12 +15,18 @@ class ContentSerializer(serializers.Serializer):
     textbookEdition = serializers.CharField(max_length=100, allow_blank=True, default="")
     cueing = serializers.CharField(max_length=5000, allow_blank=True, default="")
     videoUrl = serializers.URLField(max_length=500, allow_blank=True, default="")
+    captionsUrl = serializers.URLField(max_length=500, allow_blank=True, default="")
+    englishScript = serializers.CharField(max_length=10000, allow_blank=True, default="")
     published = serializers.BooleanField(default=False)
+    videoPublished = serializers.BooleanField(default=False)
 
-    def validate_videoUrl(self, value):
+    def validate_media_url(self, value):
         if value and not value.lower().startswith(("https://", "http://")):
             raise serializers.ValidationError("Use an HTTP or HTTPS URL.")
         return value
+
+    validate_videoUrl = validate_media_url
+    validate_captionsUrl = validate_media_url
 
 
 def save_content(view, statement, motion_id, fields, action):
@@ -31,12 +37,15 @@ def save_content(view, statement, motion_id, fields, action):
                 if statement == catalog.CREATE_CONTENT:
                     raise ApiError(409, "CONTENT_ID_EXISTS")
                 raise ApiError(404, "NOT_FOUND")
+            item = row["item"]
+            if item.get("videoPublished") and not item.get("videoUrl"):
+                raise serializers.ValidationError({"videoUrl": "A video URL is required to publish video."})
             admin_log.write(
                 action, admin=view.request.user, request=view.request,
                 target_ref=("motion", motion_id),
             )
             tx.commit()
-            return row["item"]
+            return item
 
 
 class AdminContentListView(admin_auth.AdminView):

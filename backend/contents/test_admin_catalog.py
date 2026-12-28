@@ -25,7 +25,10 @@ class AdminCatalogTests(AdminTestCase):
             self.assertEqual(created.status_code, 201, created.content)
             self.assertEqual(created.json()["motionId"], "mat-001")
             expected = {key: value for key, value in SAMPLE.items() if key != "motionId"}
-            expected.update(textbookTitle="", textbookEdition="", cueing="", videoUrl="", published=False)
+            expected.update(
+                textbookTitle="", textbookEdition="", cueing="", videoUrl="", captionsUrl="",
+                englishScript="", published=False, videoPublished=False,
+            )
             tx.run.assert_called_once_with(catalog.CREATE_CONTENT, motion_id="mat-001", fields=expected)
             tx.run.reset_mock()
 
@@ -59,6 +62,17 @@ class AdminCatalogTests(AdminTestCase):
             self.assertError(duplicate, 409, "CONTENT_ID_EXISTS")
             missing = self.browser.send("patch", f"{URL}/mat-001", {"name": "New name"})
             self.assertEqual(missing.status_code, 404)
+        tx.commit.assert_not_called()
+        self.assertFalse(AdminLog.objects.filter(target_type="motion").exists())
+
+    def test_rejects_publishing_without_video_and_rolls_back(self):
+        self.assertEqual(self.browser.enter(self.key).status_code, 200)
+        session = MagicMock()
+        tx = session.begin_transaction.return_value.__enter__.return_value
+        tx.run.return_value.single.return_value = {"item": {"videoPublished": True, "videoUrl": ""}}
+        with patch.object(catalog, "catalog_session", return_value=nullcontext(session)):
+            response = self.browser.send("patch", f"{URL}/mat-001", {"videoPublished": True})
+        self.assertEqual(response.status_code, 400)
         tx.commit.assert_not_called()
         self.assertFalse(AdminLog.objects.filter(target_type="motion").exists())
 

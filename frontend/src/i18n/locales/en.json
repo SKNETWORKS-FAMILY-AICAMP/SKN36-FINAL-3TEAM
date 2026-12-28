@@ -227,7 +227,7 @@
     "agreeAction": "Agree & start"
   },
   "help": {"empty": "No FAQs are available yet."},
-  "content": {"source": "Textbook source", "pages": "Page(s) {{pages}}"},
+  "content": {"source": "Textbook source", "pages": "Page(s) {{pages}}", "englishCaptions": "English captions", "englishScript": "English transcript", "videoUnavailable": "There is no video for this movement yet.", "videoError": "This video could not be played.", "captionsError": "English captions could not be loaded."},
   "search": { "resultFor": "Results for “{{query}}”", "noResults": "No results found." },
   "status": {
     "loading": "Loading…",

@@ -1,3 +1,5 @@
+import sampleVideoUrl from './assets/playback-sample.mp4?url'
+import sampleCaptionsUrl from './assets/playback-sample.vtt?url'
 import type {
   ConsentAgreement,
   ConsentDocument,
@@ -269,7 +271,12 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
     const source = import.meta.env.VITE_CONTENT_DEMO_SOURCE === 'true' && motion.motionId === 'reformer-001'
       ? { title: 'Synthetic Reformer Manual', edition: 'Demo v1', pageStart: 3, pageEnd: 4 }
       : undefined
-    return json(200, { ...motion, videoUrl: null, source })
+    const sample = motion.motionId === 'reformer-001' ? {
+      videoUrl: sampleVideoUrl,
+      captionsUrl: sampleCaptionsUrl,
+      englishScript: 'This is a sample for testing the video player.\nTurn captions off and on using the video controls.',
+    } : { videoUrl: null }
+    return json(200, { ...motion, ...sample, source })
   }
   if (url.pathname === '/practice/attempts') {
     const page = Number(url.searchParams.get('page') ?? 1)

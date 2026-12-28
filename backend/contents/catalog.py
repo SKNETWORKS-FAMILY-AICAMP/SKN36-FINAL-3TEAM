@@ -13,7 +13,10 @@ logger = logging.getLogger(__name__)
 
 FIELDS = (
     "motion { .name, .apparatus, .textbookTitle, .textbookEdition, "
-    ".cueing, .videoUrl, published: coalesce(motion.published, false), motionId: motion.motion_id }"
+    ".cueing, .videoUrl, captionsUrl: coalesce(motion.captionsUrl, ''), "
+    "englishScript: coalesce(motion.englishScript, ''), "
+    "videoPublished: coalesce(motion.videoPublished, false), "
+    "published: coalesce(motion.published, false), motionId: motion.motion_id }"
 )
 
 LIST_CONTENT = f"""

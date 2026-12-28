@@ -172,9 +172,12 @@ function handle(method: string, path: string, body: unknown, background: boolean
     const existing = contents.find((item) => item.motionId === motionId)
     if (motionId && !existing) return fail(404, 'NOT_FOUND')
     const fields = (body ?? {}) as Partial<AdminContent>
-    const content = { published: false, ...existing, ...fields }
+    const content = {
+      captionsUrl: '', englishScript: '', videoPublished: false, published: false, ...existing, ...fields,
+    }
     if (!content.motionId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(content.motionId)
       || !content.name?.trim() || !['mat', 'reformer'].some((value) => value === content.apparatus)
+      || (content.videoPublished && !content.videoUrl?.trim())
       || (motionId && content.motionId !== motionId)) {
       return fail(400, 'VALIDATION_ERROR')
     }

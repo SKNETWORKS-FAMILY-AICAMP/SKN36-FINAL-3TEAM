@@ -3,6 +3,8 @@ import type { Motion } from '../../types/content'
 
 type MotionDetail = Motion & {
   videoUrl: string | null
+  captionsUrl?: string | null
+  englishScript?: string | null
   source?: {
     title: string
     edition: string

@@ -46,3 +46,8 @@
   color: inherit;
   font-weight: 600;
 }
+
+.script {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

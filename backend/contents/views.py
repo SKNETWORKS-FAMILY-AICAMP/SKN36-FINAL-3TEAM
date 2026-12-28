@@ -73,7 +73,7 @@ class ContentDetailView(APIView):
             motion = member_catalog.get_published(motion_id)
             if motion is None:
                 raise NotFound()
-            return Response({**motion, "videoUrl": None})
+            return Response(motion)
         if not settings.DEBUG:
             raise ApiError(503, "TEMPORARILY_UNAVAILABLE")
         if motion_id != FOOTWORK["motionId"]:
