@@ -72,30 +72,30 @@ NAT Gateway는 켜져 있는 시간만큼 비용이 나옵니다. 공인 IP를 �
 
 ### 기준 커밋
 
-**AWS는 STEP 4 PR을 dev에 병합한 커밋부터 구축합니다.** STEP 3만 들어 있는 커밋은 쓰지 않습니다. STEP 3의 서버에는 마이그레이션 계정과 DB를 확인하는 배포 명령이 없습니다.
+**AWS는 Django에 `ADMIN_HOSTS`를 넣은 PR을 dev에 병합한 커밋부터 구축합니다.** 그 전의 코드는 `04-web.yaml`이 따로 넣는 관리자 주소를 몰라서 관리자 사이트가 400이 됩니다. STEP 3만 들어 있는 커밋에는 마이그레이션 계정과 DB를 확인하는 배포 명령도 없습니다.
 
 `CommitSha`에 넣는 커밋은 아래에 모두 맞아야 합니다.
 
-1. dev에 있고, STEP 4 PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **STEP 4 PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
+1. dev에 있고, `ADMIN_HOSTS` PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **`ADMIN_HOSTS` PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
 2. 그 PR의 자동 검사가 모두 통과했습니다. `Server deploy` 두 개도 포함합니다.
 3. 이미 DB가 있으면, 그 DB에 마지막으로 배포한 커밋과 같습니다. 다르면 마이그레이션이 맞지 않아 설치가 실패할 수 있습니다.
 
 로컬에서 확인하는 방법입니다. `git fetch`를 먼저 하고 `<SHA>`를 바꿔 실행합니다. 첫 줄에 파일 이름이, 둘째 줄에 `origin/dev`가 나와야 합니다.
 
 ```bash
-git ls-tree --name-only <SHA> infra/aws/server/check_migrations.py
+git ls-tree --name-only <SHA> backend/config/sites.py
 git branch -r --contains <SHA>
 ```
 
-이보다 오래된 커밋이면 서버 스택 생성이 실패하고, `up-deploy`도 거절합니다. 실제로 구축한 날짜와 SHA는 이 표에 적습니다. SHA는 공개해도 됩니다.
+STEP 4보다 오래된 커밋이면 서버 스택 생성이 실패하고, `up-deploy`도 거절합니다. 실제로 구축한 날짜와 SHA는 이 표에 적습니다. SHA는 공개해도 됩니다.
 
 | 날짜 | 기준 커밋 | 상태 |
 |---|---|---|
-| | STEP 4 PR의 병합 커밋 | 아직 구축하지 않음 |
+| | `ADMIN_HOSTS` PR의 병합 커밋 | 아직 구축하지 않음 |
 
 ### STEP 3에서 STEP 4로 바꾸기
 
-- **아직 AWS에 만들지 않았으면(지금 상태)**: 할 일이 없습니다. STEP 3과 STEP 4 PR을 차례로 병합하고 위의 기준 커밋으로 처음부터 만듭니다.
+- **아직 AWS에 만들지 않았으면(지금 상태)**: 할 일이 없습니다. PR을 차례로 병합하고 위의 기준 커밋으로 처음부터 만듭니다.
 - **STEP 3 커밋으로 서버를 이미 만들었으면**: `up-deploy`로 바꾸지 않습니다. STEP 4 버전은 그 서버에서 실행되지 않고, 이전 버전이 그대로 켜져 있습니다. 서버에는 데이터가 없으므로 다시 만듭니다.
   1. 서버 스택(`united-pilates-dev-server`)의 종료 방지를 끄고 지웁니다. 네트워크 스택과 Parameter Store는 그대로 둡니다.
   2. 최신 `02-server.yaml`과 기준 커밋으로 서버 스택을 다시 만듭니다. 서버의 AWS 권한도 바뀌므로 파일을 새로 올려야 합니다.
@@ -175,7 +175,7 @@ DB가 바뀌어서 멈춘 것이면 화면에 `previous version cannot use the c
 | 확인 | 보는 것 | 쓰는 곳 |
 |---|---|---|
 | `/healthz` | 서버 프로그램이 응답하는지. DB는 보지 않음 | 서버가 켜졌는지 판단 |
-| `sudo up-check` | RDS 연결(`verify-full`), 마이그레이션, 실제 API 2개의 상태 코드와 JSON 필드. 리다이렉트는 실패 | 배포를 끝내도 되는지 판단. 사람이 언제든 실행 |
+| `sudo up-check` | RDS 연결(`verify-full`), 마이그레이션, 회원·관리자 API가 Django에서 나뉘는지, 실제 API 2개의 상태 코드와 JSON 필드. 리다이렉트는 실패 | 배포를 끝내도 되는지 판단. 사람이 언제든 실행 |
 
 `/healthz`가 DB를 보지 않으므로, DB가 잠깐 끊겨도 실행 중인 서버는 꺼지지 않습니다. RDS, CloudFront 주소, 동의 문구처럼 아직 만들지 않은 것은 `NOT CHECKED`로 나오고 실패로 세지 않습니다. `NOT CHECKED`가 있으면 그 항목은 확인된 것이 아닙니다. DB 주소가 있는데 연결되지 않거나, 마이그레이션이 남았거나, API가 오류를 내면 처음 설치라도 `FAILED`이고 배포는 실패합니다.
 
@@ -339,6 +339,26 @@ sudo up-check
 - CloudFront가 `X-Forwarded-Proto: https`를 넣고 실제 접속 IP를 `X-Forwarded-For`의 맨 뒤에 붙입니다. 서버 앞의 프록시는 CloudFront 하나이므로 `TRUSTED_PROXY_COUNT=1`이 맞습니다.
 - 화면 파일은 아직 없어서 화면 주소는 403입니다. 화면 배포, 없는 화면 주소의 처리, 화면의 보안 헤더는 STEP 6에서 추가합니다.
 
+### 회원과 관리자 API를 두 곳에서 막음
+
+| 막는 곳 | 규칙 | 확인하는 명령 |
+|---|---|---|
+| CloudFront 함수 (`04-web.yaml`) | 서버에 오기 전에 404 | `check_web.py`. 두 곳을 거친 결과를 봄 |
+| Django ([sites.py](../../backend/config/sites.py)) | CloudFront의 설정이 틀리거나 빠져도 같은 404 | `sudo up-check`의 `Member and admin`. CloudFront를 거치지 않고 봄 |
+
+- 두 사이트가 함께 쓰는 API는 `/api/v1/auth/csrf` 하나입니다. 늘리면 두 파일을 함께 고칩니다.
+- `up-check`는 `manage.py check --deploy --tag sites`로 주소만 따로 봅니다. Google이나 이메일을 아직 연결하지 않아도 됩니다. `FAILED`이면 배포도 실패하고 이전 버전으로 돌아갑니다.
+
+  | 두 주소의 상태 | `Member and admin` |
+  |---|---|
+  | 둘 다 없고 `SITES_READY`도 없음 (CloudFront를 만들기 전) | `NOT CHECKED` |
+  | 둘 다 없는데 `SITES_READY`가 있음 (만든 뒤에 사라짐) | `FAILED` |
+  | 하나만 없음, 도메인이 아닌 값이 있음, 두 목록이 겹침 | `FAILED` |
+  | 검사 명령이 오류나 시간 초과로 끝나지 않음 | `FAILED` |
+
+- `SITES_READY`는 스택이 두 주소를 넣은 뒤에 만드는 표시입니다. 직접 만들거나 지우지 않습니다. 웹 스택을 지우면 함께 없어지고 다시 "만들기 전"이 됩니다.
+- 주소를 바꿀 때는 두 값을 함께 바꾸고 서버를 다시 켭니다.
+
 ### 만들고 여는 순서
 
 서버와 DB를 먼저 만들고 `sudo up-check`의 DB와 마이그레이션이 `OK`인지 봅니다.
@@ -346,7 +366,7 @@ sudo up-check
 1. `04-web.yaml`로 스택을 만듭니다. 값은 바꾸지 않습니다. 15분 넘게 걸릴 수 있습니다. 이때는 서버가 아직 아무 요청도 받지 않습니다.
 2. 아래 [보안 그룹 확인](#보안-그룹-확인)의 첫 번째 명령으로 AWS가 만든 보안 그룹의 번호를 찾습니다.
 3. 같은 파일로 스택을 업데이트하면서 그 번호를 `CloudFrontSecurityGroupId`에 넣습니다. 변경 목록에 `ServerFromCloudFront`의 `Add`만 있어야 합니다. 이제 이 CloudFront에서 오는 요청만 서버에 들어갑니다. [보안 그룹 확인](#보안-그룹-확인)의 두 번째 명령으로 확인합니다.
-4. 서버에서 `sudo systemctl restart united-pilates`를 실행합니다. 스택이 Parameter Store에 넣은 `ALLOWED_HOSTS`(두 사이트 주소)를 읽습니다. 이어서 `sudo up-check`를 실행하면 API까지 확인됩니다.
+4. 서버에서 `sudo systemctl restart united-pilates`를 실행합니다. 스택이 Parameter Store에 넣은 `ALLOWED_HOSTS`(회원 주소)와 `ADMIN_HOSTS`(관리자 주소)를 읽습니다. 이어서 `sudo up-check`를 실행하면 `Member and admin`과 API까지 확인됩니다.
 5. 스택의 **Outputs**에서 `MemberAddress`와 `AdminAddress`를 보고, 내 컴퓨터에서 실행합니다. 주소는 `https://` 없이 적습니다.
 
    ```powershell
@@ -363,7 +383,7 @@ sudo up-check
 
    약관 문구를 넣지 않았으면 `API and database`가 `NOT CHECKED`이고 결론은 `INCOMPLETE`입니다.
 
-`ALLOWED_HOSTS`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
+`ALLOWED_HOSTS`, `ADMIN_HOSTS`, `SITES_READY`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
 
 ### 보안 그룹 확인
 
@@ -420,7 +440,7 @@ AWS는 CloudFront가 쓰는 서버를 지우거나 바꾸지 못하게 합니다
 | 서버 스택을 지울 때 export를 쓰고 있다고 거절됨 | 아직 떨어지지 않음 | 웹 스택의 `ConnectServer`가 `false`이고 `UPDATE_COMPLETE`인지 확인 |
 | 새 서버 스택이 실패 | 이전 서버는 없음. API는 403. DB는 그대로 | 실패한 스택을 지우고 적어 둔 커밋 SHA와 `ImageId`로 다시 만듦. 그때까지 `ConnectServer`는 `false`로 둠 |
 | 붙였는데 API가 502나 504 | CloudFront가 서버에 닿지 못함 | 서버에서 `curl http://localhost:8000/healthz`. 정상이면 [보안 그룹 확인](#보안-그룹-확인)을 다시 하고 번호를 고침 |
-| 붙였는데 API가 400 | 서버가 사이트 주소를 모름 | `sudo systemctl restart united-pilates`로 `ALLOWED_HOSTS`를 다시 읽음 |
+| 붙였는데 API가 400 | 서버가 사이트 주소를 모름 | `sudo systemctl restart united-pilates`로 `ALLOWED_HOSTS`와 `ADMIN_HOSTS`를 다시 읽음 |
 
 복구가 끝나면 `check_web.py`가 `ALL CHECKS PASSED`인지 봅니다. 상태의 뜻은 [되돌리기 계속하기](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html)와 [남은 리소스](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-monitor-stack.html)의 AWS 문서로 확인했고, **실제 AWS에서는 아직 해 보지 않았습니다.**
 
@@ -447,6 +467,7 @@ uv run python infra/aws/check_login.py 회원_주소 관리자_주소
 | IP 위조 방지 | `IP limit` | 요청마다 IP를 다르게 지어내도 한 IP로 세어 429로 막힘 |
 
 - [ ] `check_web.py`가 `ALL CHECKS PASSED`
+- [ ] `sudo up-check`의 `Member and admin`이 `OK`이고, Parameter Store에 `SITES_READY`가 있음
 - [ ] `check_login.py`가 `ALL CHECKS PASSED`
 - [ ] [보안 그룹 확인](#보안-그룹-확인)의 두 명령이 기준에 맞고, EC2에 공인 IP가 없음
 - [ ] 관리자 주소에서 회원 화면 파일을, 회원 주소에서 관리자 화면 파일을 읽을 수 없음 (STEP 6에서 파일을 올린 뒤)

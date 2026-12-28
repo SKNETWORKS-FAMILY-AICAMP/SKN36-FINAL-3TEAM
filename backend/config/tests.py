@@ -385,10 +385,11 @@ class ServerSettingsTests(SimpleTestCase):
 import json
 from django.conf import settings
 names = ["ALLOWED_HOSTS", "SECURE_SSL_REDIRECT", "SECURE_PROXY_SSL_HEADER", "SECURE_HSTS_SECONDS", "SESSION_COOKIE_SECURE"]
-print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABASES["default"]["OPTIONS"]]))
+sites = [settings.MEMBER_HOSTS, settings.ADMIN_HOSTS, settings.ALLOWED_HOSTS, settings.SEPARATE_SITES]
+print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABASES["default"]["OPTIONS"], sites]))
 """
         # 내 컴퓨터의 .env에 적은 값이 섞이지 않게 모두 정해 준다.
-        empty = dict.fromkeys(["ALLOWED_HOSTS", "TRUST_PROTO_HEADER", "POSTGRES_SSLROOTCERT"], "")
+        empty = dict.fromkeys(["ALLOWED_HOSTS", "ADMIN_HOSTS", "TRUST_PROTO_HEADER", "POSTGRES_SSLROOTCERT"], "")
         env = {
             **os.environ, **empty, "HSTS_SECONDS": "3600", "DJANGO_DEBUG": str(debug),
             "DJANGO_SETTINGS_MODULE": "config.settings", **values,
@@ -399,18 +400,20 @@ print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABAS
         return result.stderr if result.returncode else json.loads(result.stdout)
 
     def test_development_stays_as_it_was(self):
-        self.assertEqual(self.read(True), [[], False, None, 0, False, {}])
+        self.assertEqual(self.read(True)[:-1], [[], False, None, 0, False, {}])
 
     def test_production(self):
         """아무것도 적지 않아도 안전한 쪽이다. 주소를 적기 전에는 모든 요청을 거절한다."""
-        self.assertEqual(self.read(False), [[], True, None, 3600, True, {"sslmode": "verify-full", "sslrootcert": ""}])
+        self.assertEqual(
+            self.read(False)[:-1], [[], True, None, 3600, True, {"sslmode": "verify-full", "sslrootcert": ""}]
+        )
         self.assertEqual(
             self.read(
-                False, ALLOWED_HOSTS="app.example.com, admin.example.com", TRUST_PROTO_HEADER="True",
+                False, ALLOWED_HOSTS="app.example.com, www.example.com", TRUST_PROTO_HEADER="True",
                 HSTS_SECONDS="0", POSTGRES_SSLROOTCERT="/etc/db ca.pem",
-            ),
+            )[:-1],
             [
-                ["app.example.com", "admin.example.com"], True, ["HTTP_X_FORWARDED_PROTO", "https"], 0, True,
+                ["app.example.com", "www.example.com"], True, ["HTTP_X_FORWARDED_PROTO", "https"], 0, True,
                 {"sslmode": "verify-full", "sslrootcert": "/etc/db ca.pem"},
             ],
         )  # fmt: skip
@@ -460,7 +463,8 @@ print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABAS
 
 
 @override_settings(
-    DEBUG=False, ALLOWED_HOSTS=["app.example.com"], POSTGRES_SSLROOTCERT=__file__, SECRET_KEY=token_hex(40),
+    DEBUG=False, MEMBER_HOSTS=["app.example.com"], ADMIN_HOSTS=["admin.example.com"],
+    POSTGRES_SSLROOTCERT=__file__, SECRET_KEY=token_hex(40),
     OTP_ENCRYPTION_KEYS=[Fernet.generate_key().decode()], ALLAUTH_TRUSTED_PROXY_COUNT=2,
     SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
     GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret",
@@ -483,7 +487,7 @@ class DeployCheckTests(SimpleTestCase):
         for name, setting in [
             ("DJANGO_DEBUG", {"DEBUG": True}),
             ("DJANGO_SECRET_KEY", {"SECRET_KEY": "short"}),
-            ("ALLOWED_HOSTS", {"ALLOWED_HOSTS": []}),
+            ("ALLOWED_HOSTS", {"MEMBER_HOSTS": []}),
             ("POSTGRES_SSLROOTCERT", {"POSTGRES_SSLROOTCERT": ""}),
             ("POSTGRES_SSLROOTCERT", {"POSTGRES_SSLROOTCERT": __file__ + ".none"}),  # 파일이 없음
             ("OTP_ENCRYPTION_KEYS", {"OTP_ENCRYPTION_KEYS": []}),
@@ -526,7 +530,7 @@ class DeployCheckTests(SimpleTestCase):
     def test_wrong_callback_stops_the_deploy(self):
         path = "/api/v1/auth/google/callback"
         hosts = ["app.example.com", "www.example.com", "localhost", "10.0.0.5", "internal"]
-        with self.settings(ALLOWED_HOSTS=hosts):
+        with self.settings(MEMBER_HOSTS=hosts):
             for url in [
                 f"http://app.example.com{path}", f"https://{path}", f"https:{path}", path, f"//app.example.com{path}",
                 # 허용하지 않은 도메인
@@ -546,12 +550,61 @@ class DeployCheckTests(SimpleTestCase):
                     with self.assertRaises(SystemCheckError) as error:
                         self.check()
                     self.assertIn("GOOGLE_CALLBACK_URL", str(error.exception))
-            for host in ["app.example.com", "www.example.com"]:
+        with self.settings(MEMBER_HOSTS=hosts[:2]):
+            for host in hosts[:2]:
                 with self.subTest(host), self.settings(GOOGLE_CALLBACK_URL=f"https://{host}{path}"):
                     self.check()
 
     def test_values_are_not_shown(self):
-        with self.settings(ALLOWED_HOSTS=[], EMAIL_HOST_PASSWORD="SECRET", GOOGLE_CLIENT_SECRET="SECRET"):
+        with self.settings(MEMBER_HOSTS=[], EMAIL_HOST_PASSWORD="SECRET", GOOGLE_CLIENT_SECRET="SECRET"):
             with self.assertRaises(SystemCheckError) as error:
                 self.check()
         self.assertNotIn("SECRET", str(error.exception).replace("GOOGLE_CLIENT_SECRET", ""))
+
+    def assertSitesStop(self, text, **values):
+        """전체 검사와 주소만 보는 검사가 모두 실패해야 한다."""
+        for check in [self.check, self.check_sites]:
+            with self.settings(**values), self.assertRaises(SystemCheckError) as error:
+                check()
+            self.assertIn("accounts.E004", str(error.exception))
+            self.assertIn(text, str(error.exception))
+
+    def check_sites(self):
+        call_command("check", deploy=True, tags=["sites"], stdout=io.StringIO(), stderr=io.StringIO())
+
+    def test_both_sites_are_required(self):
+        self.assertSitesStop("ALLOWED_HOSTS가 없습니다", MEMBER_HOSTS=[])
+        self.assertSitesStop("ADMIN_HOSTS가 없습니다", ADMIN_HOSTS=[])
+
+    def test_wrong_address_on_either_site(self):
+        for host in [
+            "https://x.example.com", "x.example.com/", "x.example.com:443", "x.example.com.",
+            "user@x.example.com", "x example.com", "x.example.com?a=1", "localhost", "127.0.0.1", "10.0.0.5",
+            "[::1]", "internal", "-x.example.com", "x..example.com", "x_y.example.com", "관리자.example.com",
+        ]:  # fmt: skip
+            for name, setting in [("ALLOWED_HOSTS", "MEMBER_HOSTS"), ("ADMIN_HOSTS", "ADMIN_HOSTS")]:
+                with self.subTest(host, name=name):  # 올바른 주소 뒤에 있어도 찾는다.
+                    self.assertSitesStop(f"{name}에 도메인이 아닌 값", **{setting: ["ok.example.com", host]})
+
+    def test_same_address_on_both_sites(self):
+        self.assertSitesStop("같은 주소", ADMIN_HOSTS=["app.example.com"])
+        self.assertSitesStop("같은 주소", MEMBER_HOSTS=["app.example.com", "admin.example.com"])
+
+    def test_sites_do_not_need_google_or_email(self):
+        with self.settings(
+            GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CALLBACK_URL="", EMAIL_SENDER="", EMAIL_HOST="",
+            OTP_ENCRYPTION_KEYS=[],
+        ):  # fmt: skip
+            self.check_sites()
+            with self.assertRaises(SystemCheckError):
+                self.check()
+
+    def test_google_comes_back_to_the_member_site(self):
+        with self.settings(GOOGLE_CALLBACK_URL="https://admin.example.com/api/v1/auth/google/callback"):
+            with self.assertRaises(SystemCheckError) as error:
+                self.check()
+        self.assertIn("GOOGLE_CALLBACK_URL", str(error.exception))
+
+    def test_local_check_does_not_need_it(self):
+        with self.settings(ADMIN_HOSTS=[]):
+            call_command("check", stdout=io.StringIO(), stderr=io.StringIO())

@@ -25,6 +25,7 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings
       DJANGO_DEBUG: "False"
       ALLOWED_HOSTS: app.example.com
+      ADMIN_HOSTS: admin.example.com
       TRUSTED_PROXY_COUNT: "2"
       TRUST_PROTO_HEADER: "True"
       POSTGRES_DB: none
@@ -78,3 +79,14 @@ jobs:
           export OTP_ENCRYPTION_KEYS=$(uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
           if ALLOWED_HOSTS= uv run --locked python backend/manage.py check --deploy > result.txt 2>&1; then exit 1; fi
           grep accounts.E002 result.txt
+      - name: Address check does not need Google or email
+        env: { GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_CALLBACK_URL: "", EMAIL_SENDER: "", EMAIL_HOST: "" }
+        run: DJANGO_SECRET_KEY=$(openssl rand -hex 40) uv run --locked python backend/manage.py check --deploy --tag sites
+      - name: Deploy check fails unless the admin site has its own address
+        run: |
+          export DJANGO_SECRET_KEY=$(openssl rand -hex 40)
+          export OTP_ENCRYPTION_KEYS=$(uv run --locked python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          for hosts in "" https://admin.example.com app.example.com; do
+            if ADMIN_HOSTS=$hosts uv run --locked python backend/manage.py check --deploy > result.txt 2>&1; then exit 1; fi
+            grep accounts.E004 result.txt
+          done

@@ -58,6 +58,8 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/TEST_DATA_HOST
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/TEST_DATA_DB
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/ALLOWED_HOSTS
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/ADMIN_HOSTS
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/SITES_READY
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/OTP_ENCRYPTION_KEYS
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_ID
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_SECRET
