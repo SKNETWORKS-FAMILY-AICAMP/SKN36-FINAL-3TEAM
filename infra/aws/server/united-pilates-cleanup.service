@@ -1,0 +1,10 @@
+# 만료된 세션과 1시간이 지난 로그인 실패 기록을 지운다 (docs/policies/security.md 1장).
+[Unit]
+Description=United Pilates AI hourly cleanup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/up-manage clearsessions
+ExecStart=/usr/bin/up-manage clear_login_attempts

@@ -1,0 +1,27 @@
+# Django 서버. 꺼지면 5초 뒤에 다시 켠다.
+[Unit]
+Description=United Pilates AI Django server
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=united-pilates
+ExecStart=/opt/united-pilates/current/infra/aws/server/with_env.py gunicorn --config ../infra/aws/server/gunicorn.conf.py config.wsgi
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+TimeoutStopSec=40
+# 서버 프로그램이 뚫려도 서버의 다른 파일을 바꾸지 못하게 한다.
+NoNewPrivileges=true
+ProtectSystem=strict
+# true로 하면 DB 연결 프로그램이 홈 폴더의 인증서를 찾다가 권한 오류로 멈춘다. tmpfs는 빈 폴더로 보여 준다.
+ProtectHome=tmpfs
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

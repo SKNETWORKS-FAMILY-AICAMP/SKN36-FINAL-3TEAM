@@ -1,0 +1,129 @@
+# Django 서버 1대. 만들기 전에 준비할 것은 README.md의 "서버"에 있다.
+# 서버에는 데이터를 저장하지 않는다. DB는 RDS, 녹음은 S3에 두므로 서버를 지우고 다시 만들어도 된다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - Django server
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  # 최신 이미지를 자동으로 고르면 스택을 업데이트할 때마다 서버가 새로 만들어질 수 있어, 번호를 직접 넣는다.
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: Amazon Linux 2023 arm64 image (see README.md)
+  # 브랜치 이름은 받지 않는다. 언제 만들어도 확인한 그 코드가 설치되게 한다.
+  CommitSha:
+    Type: String
+    Description: Full 40-character commit SHA of a checked commit on dev (see README.md)
+    AllowedPattern: "[0-9a-f]{40}"
+    ConstraintDescription: must be a full 40-character commit SHA
+
+Resources:
+  # 이 서버가 AWS에서 할 수 있는 일은 아래 두 가지뿐이다.
+  # AWS가 제공하는 AmazonSSMManagedInstanceCore는 계정의 모든 비밀 값을 읽을 수 있어 쓰지 않는다.
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: session-manager
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                Resource: "*"
+        - PolicyName: read-app-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                # server/with_env.py의 ALLOWED와 같은 이름만. 하나라도 빠지면 서버가 설정을 읽지 못한다.
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/DJANGO_SECRET_KEY
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/POSTGRES_PASSWORD
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/POSTGRES_HOST
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/ALLOWED_HOSTS
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/OTP_ENCRYPTION_KEYS
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_ID
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_SECRET
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CALLBACK_URL
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_USER
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_PASSWORD
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_FROM
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals: { "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com" }
+                  ForAnyValue:StringEquals: { "kms:ResourceAliases": alias/aws/ssm }
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  Server:
+    Type: AWS::EC2::Instance
+    # 설치가 끝나고 서버가 응답해야 성공으로 본다. 실패하면 스택이 되돌아간다.
+    CreationPolicy:
+      ResourceSignal: { Timeout: PT15M }
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t4g.small
+      # 기본값(unlimited)은 CPU를 오래 쓰면 요금이 더 나온다.
+      CreditSpecification: { CPUCredits: standard }
+      IamInstanceProfile: !Ref ServerProfile
+      SubnetId: !ImportValue
+        Fn::Sub: united-pilates-${EnvironmentName}-app-subnet-a
+      SecurityGroupIds:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-app-sg
+      # 서버의 임시 권한은 토큰을 받은 요청에만 준다(IMDSv2).
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 }
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeType: gp3, VolumeSize: 20, Encrypted: true, DeleteOnTermination: true }
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-server" }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          umask 022
+          trap '/opt/aws/bin/cfn-signal --exit-code $? --stack ${AWS::StackName} --resource Server --region ${AWS::Region}' EXIT
+          dnf install -y git tar gzip awscli-2 aws-cfn-bootstrap
+          repo=/opt/united-pilates/repo.git
+          git clone --quiet --bare https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-FINAL-3TEAM.git $repo
+          work=$(mktemp -d)
+          git -C $repo archive "${CommitSha}" infra/aws/server | tar -x -C $work
+          bash $work/infra/aws/server/setup.sh "${CommitSha}"
+
+Outputs:
+  ServerId:
+    Description: Connect with Session Manager
+    Value: !Ref Server
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-server" }
+  ServerArn:
+    Description: Origin for the CloudFront VPC origin
+    Value: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-server-arn" }
+  ServerPrivateDns:
+    Value: !GetAtt Server.PrivateDnsName
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-server-dns" }
+  ServerRoleName:
+    Value: !Ref ServerRole
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-server-role" }
