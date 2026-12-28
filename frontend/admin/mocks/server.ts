@@ -1,5 +1,5 @@
 import { fail, json } from '../../src/mocks/response'
-import type { MemberFilter } from '../adminApi'
+import type { AdminFaq, FaqInput, MemberFilter } from '../adminApi'
 import type { AdminSession, Deletion, DeletionItem, DeletionStatus, Member } from '../types'
 import { mockMembers, readMockState, updateMockState, type MockDeletion, type MockState } from './state'
 
@@ -162,6 +162,25 @@ function handle(method: string, path: string, body: unknown, background: boolean
     return route === 'POST /admin/auth/otp' ? confirmOtp(body, state) : fail(403, 'OTP_REQUIRED')
   }
 
+  if (route === 'GET /admin/faqs') {
+    const items = (state.faqs ?? []).toSorted((a, b) => a.sort_order - b.sort_order || Number(a.id) - Number(b.id))
+    return json(200, { items })
+  }
+  const faqId = method === 'PATCH' ? url.pathname.match(/^\/admin\/faqs\/(\d+)$/)?.[1] : undefined
+  if (route === 'POST /admin/faqs' || faqId) {
+    const faqs = state.faqs ?? []
+    const editing = faqs.find(({ id }) => id === faqId)
+    if (faqId && !editing) return fail(404, 'NOT_FOUND')
+    const values = { ...editing, ...(body as FaqInput) }
+    if (!values.question_en?.trim() || !values.answer_en?.trim() ||
+      Boolean(values.question_ko?.trim()) !== Boolean(values.answer_ko?.trim()) ||
+      Boolean(values.question_zh?.trim()) !== Boolean(values.answer_zh?.trim())) {
+      return fail(400, 'VALIDATION_ERROR')
+    }
+    const faq: AdminFaq = { ...values, id: faqId ?? String(faqs.length + 1) }
+    updateMockState({ faqs: [...faqs.filter(({ id }) => id !== faq.id), faq] })
+    return json(faqId ? 200 : 201, faq)
+  }
   if (route === 'GET /admin/auth/session') return json(200, toSession(state))
   if (route === 'POST /admin/members/search') {
     const search = body as Partial<MemberFilter & { pageSize: number }>

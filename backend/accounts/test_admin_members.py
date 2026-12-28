@@ -45,6 +45,9 @@ ADDRESSES = [
 ]
 
 
+FAQ_ADDRESSES = [("get", "faqs"), ("post", "faqs"), ("patch", "faqs/{faq}")]
+
+
 def snapshot():
     """활동 기록과 세션을 뺀 모든 회원·연습·탈퇴 데이터"""
     models = [User, ConsentRecord, DeletionRequest, Attempt, Recording, EvaluationResult, AdminOtp]
@@ -109,10 +112,10 @@ class MembersTestCase(AdminTestCase):
         """조회든 저장이든 같은 방법으로 보낸다."""
         if method == "get":
             return browser.get(f"/admin/{path}", **headers)
-        return browser.send("post", f"/admin/{path}", {}, **headers)
+        return browser.send(method, f"/admin/{path}", {}, **headers)
 
     def fill(self, path, request):
-        return path.format(user=request.user_id, request=request.pk)
+        return path.format(user=request.user_id, request=request.pk, faq=1)
 
 
 @FAST_HASH
@@ -134,9 +137,13 @@ class AccessTests(MembersTestCase):
         walk(get_resolver().url_patterns)
         listed = {
             path.replace("{user}", "<int:user_id>").replace("{request}", "<int:request_id>")
-            for _, path, _ in ADDRESSES
+                .replace("{faq}", "<int:faq_id>")
+            for _, path in self.access_addresses()
         }
         self.assertEqual(found, LOGIN_ADDRESSES | listed)
+
+    def access_addresses(self):
+        return [(method, path) for method, path, _ in ADDRESSES] + FAQ_ADDRESSES
 
     def check_view(self, path, view):
         self.assertEqual(view.permission_classes, [admin_auth.Admin], path)
@@ -154,7 +161,7 @@ class AccessTests(MembersTestCase):
         swapped = AdminBrowser()
         swapped.client.cookies[COOKIE] = member.client.cookies["sessionid"].value
         before, logs = snapshot(), AdminLog.objects.count()
-        for method, path, _ in ADDRESSES:
+        for method, path in self.access_addresses():
             path = self.fill(path, request)
             for browser, status, code in [
                 (guest, 401, "AUTH_REQUIRED"),
@@ -171,10 +178,10 @@ class AccessTests(MembersTestCase):
 
     def test_csrf(self):
         request = self.add_request(days=8)
-        for method, path, _ in ADDRESSES:
-            if method == "post":
+        for method, path in self.access_addresses():
+            if method != "get":
                 address = f"/api/v1/admin/{self.fill(path, request)}"
-                response = self.browser.client.post(address, "{}", content_type=JSON)
+                response = getattr(self.browser.client, method)(address, "{}", content_type=JSON)
                 self.assertError(response, 403, "CSRF_FAILED")
 
     def test_other_methods_and_old_address_do_not_exist(self):

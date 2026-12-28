@@ -8,7 +8,7 @@ export const PAGE_SIZE = 20
  * automatic은 관리자가 누른 것이 아니라 화면이 스스로 보내는 요청입니다.
  * 서버가 이용 시간으로 치지 않게 표시해서 보냅니다. 조회할 때마다 부르는 쪽이 정합니다.
  */
-async function send<T>(method: 'GET' | 'POST', path: string, body: unknown, automatic: boolean): Promise<T> {
+async function send<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body: unknown, automatic: boolean): Promise<T> {
   try {
     const data = await request<T>(method, path, body, { background: automatic })
     if (!automatic) markActive()
@@ -69,4 +69,25 @@ export function getDeletion(requestId: string, automatic: boolean) {
 
 export function runDeletion(requestId: string, action: 'start' | 'retry') {
   return post<Deletion>(`/admin/deletions/${encodeURIComponent(requestId)}/${action}`)
+}
+
+export type FaqInput = {
+  question_en: string
+  answer_en: string
+  question_ko: string
+  answer_ko: string
+  question_zh: string
+  answer_zh: string
+  sort_order: number
+}
+export type AdminFaq = FaqInput & { id: string }
+
+export function getFaqs(automatic: boolean) {
+  return get<{ items: AdminFaq[] }>('/admin/faqs', automatic)
+}
+
+export function saveFaq(faq: FaqInput, id: string | null) {
+  return id === null
+    ? post<AdminFaq>('/admin/faqs', faq)
+    : send<AdminFaq>('PATCH', `/admin/faqs/${encodeURIComponent(id)}`, faq, false)
 }
