@@ -56,6 +56,7 @@ api_error="printf '\nfrom django.http import HttpResponseServerError\nurlpattern
 
 first=$(variant first HEAD true)
 variant too_old first "rm $tools/check_migrations.py" > /dev/null
+variant other first "echo '# other' >> backend/config/views.py" > /dev/null
 api_down=$(variant api_down first "$api_error")
 added=$(variant added first "$(migration 9001 "$new_table")")
 added_silent=$(variant added_silent added "$no_response")
@@ -120,7 +121,7 @@ refused up-setup-db
 says "not the dev database"
 
 title "개발 DB와 계정 두 개를 만들고, 다시 실행해도 된다"
-set_parameters TEST_DATA_HOST=db.dev.test TEST_DATA_DB=pilates_dev ALLOWED_HOSTS=app.test
+set_parameters TEST_DATA_HOST=db.dev.test TEST_DATA_DB=pilates_dev ALLOWED_HOSTS=app.test ADMIN_HOSTS=admin.test SITES_READY=true
 for _ in 1 2; do up-setup-db <<< $'admin-ci-only\nmigrate-ci-only'; done
 refused up-setup-db <<< $'admin-ci-only\nci-only'
 says "its own password"
@@ -139,6 +140,44 @@ up-manage create_test_data > /dev/null
 up-check | tee "$work/out"
 says "API *OK"
 runs "$first" "first migration"
+
+title "회원과 관리자의 주소가 틀리면 실패한다"
+# Google과 이메일은 연결하지 않은 상태다. 그래도 주소가 맞으면 통과해야 한다.
+says "Member and admin *OK"
+fails_with() {  # 까닭, 이름=값 ...
+  local reason=$1
+  shift
+  set_parameters "$@"
+  refused up-check
+  says "Member and admin *FAILED: .*$reason"
+  set_parameters ALLOWED_HOSTS=app.test ADMIN_HOSTS=admin.test
+}
+fails_with "is missing" ADMIN_HOSTS=
+fails_with "is missing" ALLOWED_HOSTS=
+fails_with "same address" ADMIN_HOSTS=app.test
+fails_with "is wrong" ADMIN_HOSTS=https://admin.test
+fails_with "is wrong" ALLOWED_HOSTS=app.test,10.0.0.5
+fails_with "stopped with an error" ADMIN_HOSTS="admin.test,*"
+
+title "두 주소가 모두 없으면: CloudFront를 만들기 전은 미확인, 만든 뒤는 실패"
+set_parameters ALLOWED_HOSTS= ADMIN_HOSTS= SITES_READY=
+up-check | tee "$work/out"
+says "Member and admin *NOT CHECKED: CloudFront is not created yet"
+set_parameters SITES_READY=true
+refused up-check
+says "Member and admin *FAILED: CloudFront is ready"
+says "API *FAILED: CloudFront is ready"
+
+title "만든 뒤에 주소가 없으면 배포도 실패하고 이전 버전으로 돌아간다"
+refused up-deploy other
+says "Member and admin *FAILED"
+runs "$first" "missing addresses"
+set_parameters ALLOWED_HOSTS=app.test ADMIN_HOSTS=admin.test
+systemctl restart united-pilates.service  # 켜진 서버는 다시 켜야 새 값을 읽는다.
+wait_until curl -fso /dev/null http://127.0.0.1:8000/healthz
+up-check | tee "$work/out"
+says "Member and admin *OK"
+runs "$first" "separate sites"
 
 title "처음 설치하는 서버도 DB·API가 실패하면 성공이 아니다"
 # 서버만 새로 만들고 DB는 이미 있는 상황. 설치하기 전으로 되돌린 뒤 다시 배포한다.

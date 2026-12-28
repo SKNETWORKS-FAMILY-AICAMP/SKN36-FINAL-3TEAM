@@ -111,7 +111,8 @@ Resources:
                 "aws:SourceArn": !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${AdminSite}
 
   # ---------- 회원과 관리자 API 나누기 ----------
-  # 회원 주소에서는 관리자 API를, 관리자 주소에서는 회원 API를 쓸 수 없다. 로그인과 권한은 Django가 따로 확인한다.
+  # 회원 주소에서는 관리자 API를, 관리자 주소에서는 회원 API를 쓸 수 없다. Django도 같은 규칙으로 막고, 로그인과 권한을 따로 확인한다.
+  # 두 사이트가 함께 쓰는 API를 늘리면 backend/config/sites.py의 COMMON_PATHS도 고친다.
   MemberApiOnly:
     Type: AWS::CloudFront::Function
     Properties:
@@ -293,13 +294,30 @@ Resources:
           - { ErrorCode: 504, ErrorCachingMinTTL: 0 }
 
   # ---------- 서버가 읽는 설정 ----------
-  # 만든 뒤 서버를 다시 켜야 적용된다. 회원 주소를 맨 앞에 둔다. up-check가 첫 주소로 확인한다.
+  # 만든 뒤 서버를 다시 켜야 적용된다. Django도 두 값으로 회원과 관리자 API를 나눈다 (backend/config/sites.py).
   AllowedHosts:
     Type: AWS::SSM::Parameter
     Properties:
       Name: !Sub "/united-pilates/${EnvironmentName}/app/ALLOWED_HOSTS"
       Type: String
-      Value: !Sub "${MemberSite.DomainName},${AdminSite.DomainName}"
+      Value: !GetAtt MemberSite.DomainName
+
+  AdminHosts:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/ADMIN_HOSTS"
+      Type: String
+      Value: !GetAtt AdminSite.DomainName
+
+  # 두 주소를 넣은 뒤에 만들고, 스택을 지울 때는 먼저 지운다.
+  # 이 값이 있는데 두 주소가 없으면 up-check가 "아직 만들지 않음"이 아니라 실패로 본다.
+  SitesReady:
+    Type: AWS::SSM::Parameter
+    DependsOn: [AllowedHosts, AdminHosts]
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/SITES_READY"
+      Type: String
+      Value: "true"
 
 Outputs:
   MemberAddress:

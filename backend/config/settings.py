@@ -36,6 +36,14 @@ def read_list(name):
     return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
 
 
+def read_hosts(name):
+    """쉼표로 구분한 주소. 여러 주소를 한꺼번에 허용하는 값이면 서버를 시작하지 않는다."""
+    hosts = [host.lower() for host in read_list(name)]
+    if any('*' in host or host.startswith('.') for host in hosts):
+        raise ImproperlyConfigured(f'{name} must list exact addresses. "*" and ".example.com" are not allowed.')
+    return hosts
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
@@ -47,10 +55,14 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get('DJANGO_DEBUG', '').lower() == 'true'
 CONTENT_DEMO_SOURCE = os.environ.get('CONTENT_DEMO_SOURCE', '').lower() == 'true'
 
-# 이 서버로 들어올 수 있는 주소. 비우면 개발에서는 내 컴퓨터만 되고, 운영에서는 모든 요청을 거절한다.
-ALLOWED_HOSTS = read_list('ALLOWED_HOSTS')
-if any('*' in host or host.startswith('.') for host in ALLOWED_HOSTS):
-    raise ImproperlyConfigured('ALLOWED_HOSTS must list exact addresses. "*" and ".example.com" are not allowed.')
+# 이 서버로 들어올 수 있는 주소. 환경변수 ALLOWED_HOSTS에는 회원 사이트, ADMIN_HOSTS에는 관리자 사이트의 주소만 적는다.
+# 둘 다 비우면 개발에서는 내 컴퓨터만 되고, 운영에서는 모든 요청을 거절한다.
+MEMBER_HOSTS = read_hosts('ALLOWED_HOSTS')
+ADMIN_HOSTS = read_hosts('ADMIN_HOSTS')
+ALLOWED_HOSTS = [*MEMBER_HOSTS, *ADMIN_HOSTS]
+# 주소마다 쓸 수 있는 API를 나눈다 (config/sites.py). 개발에서는 ADMIN_HOSTS를 적었을 때만 나눈다.
+# 운영에서 ADMIN_HOSTS가 없으면 관리자 API는 어느 주소에서도 열리지 않는다.
+SEPARATE_SITES = not DEBUG or bool(ADMIN_HOSTS)
 
 
 # HTTPS (docs/policies/security.md 8장)
@@ -89,6 +101,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'config.views.health_check',  # 주소와 HTTPS를 확인하기 전에 답해야 해서 맨 앞에 둔다.
     'django.middleware.security.SecurityMiddleware',
+    'config.sites.separate_sites',  # 세션과 로그인을 확인하기 전에 다른 사이트의 API를 막는다.
     'config.sessions.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

@@ -271,12 +271,13 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 
 | 환경변수 | 개발 (`.env.example` 그대로) | 운영 |
 |---|---|---|
-| `ALLOWED_HOSTS` | 내 컴퓨터의 주소만 받음 | 실제 서버 주소를 적음. 비우면 모든 요청을 400으로 거절. `*`이나 `.example.com`을 적으면 서버가 켜지지 않음 |
+| `ALLOWED_HOSTS` | 내 컴퓨터의 주소만 받음 | **회원 사이트**의 실제 주소를 적음. 두 값을 모두 비우면 모든 요청을 400으로 거절. `*`이나 `.example.com`을 적으면 서버가 켜지지 않음 |
+| `ADMIN_HOSTS` | 비움. 주소를 나누지 않음 | **관리자 사이트**의 실제 주소를 적음. 필수. `ALLOWED_HOSTS`와 겹치면 안 됨. `*` 규칙은 같음 |
 | `TRUST_PROTO_HEADER` | 헤더를 믿지 않음 | 앞단 서버가 `X-Forwarded-Proto`를 항상 새로 덮어쓸 때만 `True` |
 | `HSTS_SECONDS` | 항상 0 | 적지 않으면 3600. 문제가 없으면 늘림 |
 | `POSTGRES_SSLROOTCERT` | 비움. 기존처럼 연결 | DB 인증서를 확인할 파일의 경로. 운영은 항상 `verify-full`로 연결하므로 비우면 DB에 연결하지 않음 |
 
-아래 값도 운영에서는 모두 필요합니다: `DJANGO_SECRET_KEY`(맨 위 `.env` 만들기의 명령으로 새로 만든 값), `POSTGRES_`로 시작하는 접속 정보, `TRUSTED_PROXY_COUNT`(프록시가 없으면 `0`), `OTP_ENCRYPTION_KEYS`, `GOOGLE_`로 시작하는 세 값(`GOOGLE_CALLBACK_URL`은 `ALLOWED_HOSTS`에 적은 도메인), `EMAIL_SENDER=smtp`와 `EMAIL_`로 시작하는 나머지 값
+아래 값도 운영에서는 모두 필요합니다: `DJANGO_SECRET_KEY`(맨 위 `.env` 만들기의 명령으로 새로 만든 값), `POSTGRES_`로 시작하는 접속 정보, `TRUSTED_PROXY_COUNT`(프록시가 없으면 `0`), `OTP_ENCRYPTION_KEYS`, `GOOGLE_`로 시작하는 세 값(`GOOGLE_CALLBACK_URL`은 `ALLOWED_HOSTS`에 적은 회원 도메인), `EMAIL_SENDER=smtp`와 `EMAIL_`로 시작하는 나머지 값
 
 운영에서는 HTTP로 온 요청을 HTTPS로 옮깁니다. 앞단 서버가 HTTPS를 풀어 http로 넘기는데 `TRUST_PROTO_HEADER`가 없으면 같은 주소로 끝없이 옮겨집니다.
 
@@ -289,6 +290,23 @@ AWS에 배포할 때 확인할 것입니다. 공용 개발 서버는 로드밸�
 - RDS Proxy를 쓰면 인증서가 다릅니다. 위 파일 대신 서버에 설치된 공용 인증서 파일의 경로를 적습니다.
 - 운영 서버에는 `uv sync --locked --no-dev`로 설치합니다. 교재 PDF 추출에 쓰는 개발용 패키지가 빠집니다.
 - 운영과 같은 값을 넣고 `uv run --no-dev python backend/manage.py check --deploy`를 실행합니다. 필요한 값이 빠지거나 틀리면 `accounts.E001`~`E003`이 나오고 명령이 실패하므로, 배포 과정에 넣어 두면 배포가 멈춥니다.
+
+### 회원·관리자 주소 나누기
+
+운영과 AWS 개발 서버에서는 [config/sites.py](config/sites.py)가 요청이 온 주소를 보고 API를 나눕니다. CloudFront도 같은 규칙으로 막지만, 그 설정이 틀리거나 빠지면 회원 주소에서 관리자 로그인이 열리므로 Django에서 한 번 더 막습니다.
+
+| API | 회원 주소 | 관리자 주소 |
+|---|---|---|
+| `/api/v1/admin/...` | 404 | 됨 |
+| `/api/v1/auth/csrf` | 됨 | 됨. 관리자 로그인에 필요함 |
+| 나머지 `/api/...` | 됨 | 404 |
+
+- 막힌 요청에는 없는 주소와 똑같은 404 `NOT_FOUND`로 답합니다. 세션과 DB를 읽지 않으므로 로그인 실패 횟수와 관리자 활동 기록에도 남지 않습니다.
+- 주소만 봅니다. 로그인, OTP, 세션, CSRF는 그 뒤에서 그대로 확인합니다.
+- `X-Forwarded-Host`처럼 방문자가 지어낼 수 있는 헤더는 보지 않습니다.
+- 로컬에서는 `ADMIN_HOSTS`를 비워 두므로 한 주소에서 모두 쓸 수 있습니다. 로컬에서 나누기를 시험하려면 `ALLOWED_HOSTS=localhost`와 `ADMIN_HOSTS=admin.localhost`처럼 둘 다 적습니다.
+- `check --deploy`는 `ALLOWED_HOSTS`나 `ADMIN_HOSTS`가 없거나, 실제 도메인이 아닌 값이 있거나, 서로 겹치면 `accounts.E004`로 실패합니다. 두 값의 규칙은 같습니다. 검사를 건너뛰고 서버를 켜도 겹친 주소에서는 관리자 API가 열리지 않습니다.
+- 주소만 보려면 `check --deploy --tag sites`를 실행합니다. Google이나 이메일 값이 없어도 됩니다.
 
 ## 테스트
 

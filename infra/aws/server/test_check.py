@@ -1,25 +1,30 @@
 """check.py의 시험. 이 컴퓨터에 띄운 가짜 서버만 쓴다."""
 
 import json
+import subprocess
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import check
 
 CSRF = "/api/v1/auth/csrf"
+SESSION = "/api/v1/auth/session"
+ADMIN_SESSION = "/api/v1/admin/auth/session"
 CONSENTS = "/api/v1/consents/current?language=en"
 JSON = {"Content-Type": "application/json"}
 ITEMS = [{"kind": kind, "version": "v1", "language": "en", "content": "text"} for kind in ("terms", "privacy")]
-ENV = {"ALLOWED_HOSTS": "app.example.com", "POSTGRES_HOST": "db.example.com"}
+ENV = {"ALLOWED_HOSTS": "app.example.com", "ADMIN_HOSTS": "admin.example.com", "POSTGRES_HOST": "db.example.com"}
 
 
 class FakeServer(BaseHTTPRequestHandler):
     answers = {}
 
     def do_GET(self):
-        status, headers, body = self.answers.get(self.path, (200, {"Content-Type": "text/html"}, "<html></html>"))
+        answer = self.answers.get((self.headers["Host"], self.path)) or self.answers.get(self.path)
+        status, headers, body = answer or (200, {"Content-Type": "text/html"}, "<html></html>")
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
@@ -46,6 +51,10 @@ class CheckTests(unittest.TestCase):
             "/healthz": (200, {}, "ok"),
             CSRF: (204, {"Set-Cookie": "csrftoken=x; Path=/"}, ""),
             CONSENTS: (200, JSON, json.dumps({"items": ITEMS})),
+            SESSION: (401, JSON, "{}"),
+            ADMIN_SESSION: (401, JSON, "{}"),
+            ("app.example.com", ADMIN_SESSION): (404, JSON, "{}"),
+            ("admin.example.com", SESSION): (404, JSON, "{}"),
         }
 
     def test_passes(self):
@@ -80,6 +89,49 @@ class CheckTests(unittest.TestCase):
             with self.subTest(message), patch.dict(FakeServer.answers, {CONSENTS: answer}):
                 with self.assertRaises(error):
                     check.check_api()
+
+    def check_sites(self, returncode=0, output=b"", error=None, **values):
+        result = SimpleNamespace(returncode=returncode, stdout=output)
+        with (
+            patch.dict(check.os.environ, values),
+            patch.object(check.subprocess, "run", return_value=result, side_effect=error) as run,
+        ):
+            check.check_sites()
+        self.assertEqual(run.call_args.args[0][1:], ["manage.py", "check", "--deploy", "--tag", "sites"])
+
+    def test_sites_are_separated(self):
+        self.check_sites()
+        open_api = (401, JSON, "{}")
+        for path in [("app.example.com", ADMIN_SESSION), ("admin.example.com", SESSION)]:
+            with self.subTest(path), patch.dict(FakeServer.answers, {path: open_api}):
+                with self.assertRaisesRegex(AssertionError, "answered 401, not 404"):
+                    self.check_sites()
+
+    def test_address_check_must_run_and_pass(self):
+        for reason, result in [
+            ("is wrong", {"returncode": 1, "output": b"?: (accounts.E004) ..."}),
+            ("stopped with an error", {"returncode": 1, "output": b"Traceback ... ImproperlyConfigured"}),
+            ("stopped with an error", {"returncode": -9}),
+            ("could not run", {"error": FileNotFoundError()}),
+            ("could not run", {"error": subprocess.TimeoutExpired("manage.py", 60)}),
+        ]:
+            with self.subTest(result), self.assertRaisesRegex(AssertionError, reason):
+                self.check_sites(**result)
+
+    def test_one_missing_address_is_a_failure(self):
+        for name in ["ALLOWED_HOSTS", "ADMIN_HOSTS"]:
+            for run in [self.check_sites, check.check_api]:
+                with self.subTest(name), patch.dict(check.os.environ, {name: ""}):
+                    with self.assertRaisesRegex(AssertionError, "is missing"):
+                        run()
+
+    def test_no_address_before_and_after_cloudfront(self):
+        for ready, error in [("", check.NotReady), ("true", AssertionError)]:
+            values = {"ALLOWED_HOSTS": "", "ADMIN_HOSTS": "", "SITES_READY": ready}
+            for run in [self.check_sites, check.check_api]:
+                with self.subTest(ready=ready), patch.dict(check.os.environ, values):
+                    with self.assertRaisesRegex(error, "CloudFront"):
+                        run()
 
     def test_csrf_needs_its_cookie(self):
         with patch.dict(FakeServer.answers, {CSRF: (204, {}, "")}), self.assertRaises(AssertionError):
