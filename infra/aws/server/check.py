@@ -91,9 +91,7 @@ def check_migrations():
 
 def check_api():
     """회원 화면이 처음 부르는 두 주소. 약관은 DB에서 읽는다."""
-    host = os.environ.get("ALLOWED_HOSTS", "").split(",")[0].strip()
-    if not host:
-        raise NotReady("ALLOWED_HOSTS is empty until CloudFront is created")
+    host, _ = get_hosts()
     if os.environ["POSTGRES_HOST"] == "db.invalid":
         raise NotReady("RDS is not created yet")
 
@@ -105,6 +103,35 @@ def check_api():
     headers, body = get(path, 200, host, not_ready="Consent text is missing.")
     assert headers.get_content_type() == "application/json", f"{path} sent {headers.get_content_type()}, not JSON"
     check_consents(path, body)
+
+
+def get_hosts():
+    """회원과 관리자의 첫 주소. 둘 다 없으면 CloudFront를 만들기 전인지 확인한다."""
+    member, admin = (os.environ.get(name, "").split(",")[0].strip() for name in ("ALLOWED_HOSTS", "ADMIN_HOSTS"))
+    if not member and not admin:
+        # 04-web.yaml이 두 주소를 넣은 뒤에 만드는 값. 이 값만 남아 있으면 주소가 사라진 것이다.
+        assert not os.environ.get("SITES_READY"), "CloudFront is ready, but ALLOWED_HOSTS and ADMIN_HOSTS are missing"
+        raise NotReady("CloudFront is not created yet")
+    assert member and admin, "ALLOWED_HOSTS or ADMIN_HOSTS is missing"
+    return member, admin
+
+
+def check_sites():
+    """주소가 올바른지, CloudFront를 거치지 않고 Django만으로도 회원과 관리자 API가 나뉘는지 본다."""
+    member, admin = get_hosts()
+    command = "manage.py check --deploy --tag sites"  # 주소만 본다. Google이나 이메일 설정과 관계없다.
+    try:
+        result = subprocess.run(
+            [sys.executable, *command.split()], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise AssertionError(f"could not run {command} ({type(error).__name__})") from None
+    assert b"accounts.E004" not in result.stdout, "ALLOWED_HOSTS or ADMIN_HOSTS is wrong, or both have the same address"
+    assert result.returncode == 0, f"{command} stopped with an error. Run it with up-manage"
+    get("/api/v1/admin/auth/session", 401, admin)
+    get("/api/v1/auth/csrf", 204, admin)
+    get("/api/v1/admin/auth/session", 404, member)
+    get("/api/v1/auth/session", 404, admin)
 
 
 def check_consents(path, body):
@@ -125,6 +152,7 @@ def main():
         ("Server process", check_server),
         ("Database (TLS)", check_database),
         ("Migrations", check_migrations),
+        ("Member and admin", check_sites),
         ("API", check_api),
     ]:
         try:
@@ -134,7 +162,7 @@ def main():
             result = f"NOT CHECKED: {reason}"
         except AssertionError as error:
             result, failed = f"FAILED: {error}", True
-        print(f"{name:<15} {result}")
+        print(f"{name:<17} {result}")
     sys.exit(failed)
 
 
