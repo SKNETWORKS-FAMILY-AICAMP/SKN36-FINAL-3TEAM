@@ -227,7 +227,7 @@
     "agreeAction": "同意并开始"
   },
   "help": {"empty": "暂无常见问题。"},
-  "content": {"source": "教材出处", "pages": "第 {{pages}} 页"},
+  "content": {"source": "教材出处", "pages": "第 {{pages}} 页", "englishCaptions": "英语字幕", "englishScript": "英语讲解稿", "videoUnavailable": "此动作暂无视频。", "videoError": "无法播放该视频。", "captionsError": "无法加载英语字幕。"},
   "search": { "resultFor": "“{{query}}”的搜索结果", "noResults": "未找到搜索结果。" },
   "status": {
     "loading": "加载中…",

@@ -227,7 +227,7 @@
     "agreeAction": "동의하고 시작"
   },
   "help": {"empty": "등록된 자주 묻는 질문이 없습니다."},
-  "content": {"source": "교재 출처", "pages": "{{pages}}쪽"},
+  "content": {"source": "교재 출처", "pages": "{{pages}}쪽", "englishCaptions": "영어 자막", "englishScript": "영어 스크립트", "videoUnavailable": "이 동작에 등록된 영상이 없어요.", "videoError": "영상을 재생하지 못했어요.", "captionsError": "영어 자막을 불러오지 못했어요."},
   "search": { "resultFor": "“{{query}}” 검색 결과", "noResults": "검색 결과가 없습니다." },
   "status": {
     "loading": "불러오는 중…",

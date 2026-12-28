@@ -108,9 +108,13 @@ class ContentApiTests(TestCase):
         self.assertEqual(result.json(), catalog_page)
         read.assert_called_once_with(2, 1, "Demo")
 
-        with patch("contents.member_catalog.get_published", return_value=motion) as read:
+        media_detail = {
+            **motion, "videoUrl": "https://example.com/demo.mp4",
+            "captionsUrl": "https://example.com/demo.vtt", "englishScript": "Sample transcript.",
+        }
+        with patch("contents.member_catalog.get_published", return_value=media_detail) as read:
             result = self.client.get(f"{CONTENTS_URL}/mat-001")
-        self.assertEqual(result.json(), {**motion, "videoUrl": None})
+        self.assertEqual(result.json(), media_detail)
         read.assert_called_once_with("mat-001")
 
         with patch("contents.member_catalog.get_published", return_value=None):
