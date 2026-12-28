@@ -12,8 +12,9 @@
 | 1 | `01-network.yaml` | `united-pilates-dev-network` | VPC, Subnet, 라우팅, 보안 그룹 | NAT Gateway를 켜기 전까지 무료 |
 | 2 | `02-server.yaml` | `united-pilates-dev-server` | Django 서버와 서버의 권한 | 유료. NAT Gateway도 켜야 함 |
 | 3 | `03-database.yaml` | `united-pilates-dev-database` | 개발용 PostgreSQL과 접속 주소 설정 | 유료. 한 달에 약 21달러 |
+| 4 | `04-web.yaml` | `united-pilates-dev-web` | 회원·관리자 사이트의 CloudFront, 서버로 가는 길, 화면용 S3 | 개발에서 쓰는 양은 무료 범위 |
 
-화면과 녹음 저장소는 다음 단계에서 추가합니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
+화면 파일 배포와 녹음 저장소는 다음 단계에서 추가합니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
 
 ### AWS 화면에서 만들기
 
@@ -24,6 +25,7 @@
    - `01-network.yaml`: `CreateNatGateway`는 `false` 그대로
    - `02-server.yaml`: 아래 [서버](#서버)에서 준비한 `ImageId`와 `CommitSha`
    - `03-database.yaml`: 바꿀 값 없음. 아래 [DB](#db)에서 비밀번호를 먼저 준비
+   - `04-web.yaml`: 처음에는 바꿀 값 없음. 만든 뒤 한 번 더 업데이트해야 함. 아래 [CloudFront](#cloudfront) 참고
 4. 스택 옵션에서 **Termination protection**(종료 방지)을 켭니다.
 5. 만든 뒤 상태가 `CREATE_COMPLETE`인지 확인합니다.
 
@@ -43,7 +45,7 @@ NAT Gateway는 켜져 있는 시간만큼 비용이 나옵니다. 공인 IP를 �
 
 ## 서버
 
-서버에는 데이터를 저장하지 않습니다. 문제가 생기면 스택을 지우고 다시 만들 수 있습니다.
+서버에는 데이터를 저장하지 않습니다. 문제가 생기면 스택을 지우고 다시 만들 수 있습니다. CloudFront를 만든 뒤라면 [서버를 다시 만들 때](#서버를-다시-만들-때)의 순서를 먼저 봅니다.
 
 ### 만들기 전에
 
@@ -166,7 +168,7 @@ DB가 바뀌어서 멈춘 것이면 화면에 `previous version cannot use the c
 
 1. `sudo journalctl -u united-pilates -n 50`으로 까닭을 봅니다. 이전 버전까지 켜지지 않으면 코드보다 설정(Parameter Store의 값, AWS 권한, 네트워크)이 원인일 때가 많습니다.
 2. 원인을 고치고, 화면에 나온 `sudo up-deploy` 명령으로 이전 버전을 다시 배포합니다. 성공하면 이 상태가 풀립니다.
-3. 그래도 켜지지 않으면 서버 스택을 지우고 같은 `CommitSha`로 다시 만듭니다. 서버에는 데이터가 없습니다.
+3. 그래도 켜지지 않으면 서버 스택을 지우고 같은 `CommitSha`로 다시 만듭니다. 서버에는 데이터가 없습니다. CloudFront를 만들었으면 [먼저 뗍니다](#서버를-다시-만들-때).
 
 ### 확인을 둘로 나눔
 
@@ -234,7 +236,7 @@ sudo up-check
 1. `up-setup-db`: `up_admin`과 `pilates_migrate`의 비밀번호를 차례로 물어봅니다. 입력해도 화면에 보이지 않습니다. DB `pilates_dev`, 계정 두 개, 테스트 데이터 권한 `dev_test_data`를 만듭니다. 다시 실행해도 데이터는 바뀌지 않습니다. DB 스택을 만든 뒤 바로 실행합니다.
 2. `up-deploy dev --migrate`: 기존 마이그레이션으로 표를 만들고, 새 접속 주소를 읽도록 서버를 다시 켭니다.
 3. `create_test_data`: 가짜 회원 2명과 테스트용 약관을 만들고 비밀번호를 한 번만 보여 줍니다. Session Manager의 세션 로깅이 꺼져 있을 때 실행합니다.
-4. `up-check`: DB와 마이그레이션이 `OK`인지 봅니다. API는 CloudFront를 만든 뒤에 확인됩니다.
+4. `up-check`: DB와 마이그레이션이 `OK`인지 봅니다. API는 [CloudFront](#cloudfront)를 만든 뒤에 확인됩니다.
 
 **표를 만들기 전에 서버를 다시 만들어야 하면** DB 확인이 실패해 서버 스택도 만들어지지 않습니다. Parameter Store의 `/united-pilates/dev/app/POSTGRES_HOST`를 적어 두고 `db.invalid`로 바꿔 서버를 만든 다음, 원래 값으로 되돌리고 위 순서를 처음부터 합니다. 되돌리기 전에는 DB가 `NOT CHECKED`로 나옵니다.
 
@@ -322,6 +324,156 @@ sudo up-check
 - 멈춰도 7일 뒤에 AWS가 자동으로 다시 켭니다. 저장 공간 비용은 멈춘 동안에도 나옵니다.
 - CPU를 오래 많이 쓰면 요금이 더 나오고, 끌 수 없습니다. RDS 화면의 `CPUUtilization`이 계속 10%를 넘는지 봅니다.
 
+## CloudFront
+
+인터넷에서 서버로 들어오는 길은 CloudFront 하나뿐입니다. 회원 사이트와 관리자 사이트의 주소가 따로 있습니다.
+
+| 주소 | 회원 사이트 | 관리자 사이트 |
+|---|---|---|
+| `/api/*` | Django. `/api/v1/admin`은 404 | Django. `/api/v1/admin/`과 `/api/v1/auth/csrf`만 되고 나머지는 404 |
+| `/healthz` | Django | 화면 파일로 처리 |
+| 나머지 | S3의 `member/` | S3의 `admin/` |
+
+- API는 저장(캐시)하지 않고 쿠키, 헤더, `?` 뒤를 모두 서버로 보냅니다. 오류도 저장하거나 바꾸지 않습니다.
+- API는 HTTPS만 받습니다. 화면은 HTTP로 열면 HTTPS로 이동합니다.
+- CloudFront가 `X-Forwarded-Proto: https`를 넣고 실제 접속 IP를 `X-Forwarded-For`의 맨 뒤에 붙입니다. 서버 앞의 프록시는 CloudFront 하나이므로 `TRUSTED_PROXY_COUNT=1`이 맞습니다.
+- 화면 파일은 아직 없어서 화면 주소는 403입니다. 화면 배포, 없는 화면 주소의 처리, 화면의 보안 헤더는 STEP 6에서 추가합니다.
+
+### 만들고 여는 순서
+
+서버와 DB를 먼저 만들고 `sudo up-check`의 DB와 마이그레이션이 `OK`인지 봅니다.
+
+1. `04-web.yaml`로 스택을 만듭니다. 값은 바꾸지 않습니다. 15분 넘게 걸릴 수 있습니다. 이때는 서버가 아직 아무 요청도 받지 않습니다.
+2. 아래 [보안 그룹 확인](#보안-그룹-확인)의 첫 번째 명령으로 AWS가 만든 보안 그룹의 번호를 찾습니다.
+3. 같은 파일로 스택을 업데이트하면서 그 번호를 `CloudFrontSecurityGroupId`에 넣습니다. 변경 목록에 `ServerFromCloudFront`의 `Add`만 있어야 합니다. 이제 이 CloudFront에서 오는 요청만 서버에 들어갑니다. [보안 그룹 확인](#보안-그룹-확인)의 두 번째 명령으로 확인합니다.
+4. 서버에서 `sudo systemctl restart united-pilates`를 실행합니다. 스택이 Parameter Store에 넣은 `ALLOWED_HOSTS`(두 사이트 주소)를 읽습니다. 이어서 `sudo up-check`를 실행하면 API까지 확인됩니다.
+5. 스택의 **Outputs**에서 `MemberAddress`와 `AdminAddress`를 보고, 내 컴퓨터에서 실행합니다. 주소는 `https://` 없이 적습니다.
+
+   ```powershell
+   uv run python infra/aws/check_web.py 회원_주소 관리자_주소
+   ```
+
+   마지막 줄 `RESULT`가 결론입니다. 데이터는 바뀌지 않습니다.
+
+   | RESULT | 뜻 | 종료 코드 |
+   |---|---|---|
+   | `ALL CHECKS PASSED` | 모두 확인했고 모두 통과. **이것만 성공** | 0 |
+   | `INCOMPLETE` | 틀린 것은 없지만 `NOT CHECKED`가 있음. 성공이 아님. 준비한 뒤 다시 실행 | 2 |
+   | `FAILED` | 하나 이상 틀림 | 1 |
+
+   약관 문구를 넣지 않았으면 `API and database`가 `NOT CHECKED`이고 결론은 `INCOMPLETE`입니다.
+
+`ALLOWED_HOSTS`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
+
+### 보안 그룹 확인
+
+서버를 여는 보안 그룹은 **이름과 VPC가 모두 맞아야** 합니다. 이름만 보고 고르거나 다른 그룹의 번호를 넣으면 CloudFront가 서버에 연결하지 못하거나 엉뚱한 곳에 서버가 열립니다. 명령은 CloudShell에서 실행하고, 읽기만 합니다.
+
+**번호를 넣기 전**: 네트워크 스택이 만든 VPC 안에서 이름이 `CloudFront-VPCOrigins-Service-SG`로 시작하는 그룹만 찾습니다.
+
+```bash
+export AWS_DEFAULT_REGION=ap-southeast-2
+VPC=$(aws cloudformation list-exports --output text --query "Exports[?Name=='united-pilates-dev-vpc'].Value")
+echo "VPC: ${VPC:-not found}"
+aws ec2 describe-security-groups --output text \
+  --filters "Name=vpc-id,Values=${VPC:-none}" "Name=group-name,Values=CloudFront-VPCOrigins-Service-SG*" \
+  --query "SecurityGroups[].[GroupId,GroupName,VpcId]"
+```
+
+| 결과 | 할 일 |
+|---|---|
+| 정확히 한 줄이고, 마지막 칸이 첫 줄의 `VPC`와 같음 | 그 줄의 `sg-` 번호를 넣음 |
+| `not found` | 네트워크 스택이 없거나 리전이 다름. 멈추고 확인 |
+| 아무 줄도 없음 | VPC origin이 아직 없음. 스택이 `CREATE_COMPLETE`인지 확인. 직접 만들지 않음 |
+| 두 줄 이상 | 넣지 않고 멈춤. 누가 만든 그룹인지 확인 |
+
+**번호를 넣은 뒤**: 서버의 보안 그룹에 들어오는 규칙을 모두 봅니다.
+
+```bash
+APP=$(aws cloudformation list-exports --output text --query "Exports[?Name=='united-pilates-dev-app-sg'].Value")
+aws ec2 describe-security-group-rules --output text --filters "Name=group-id,Values=${APP:-none}" \
+  --query "SecurityGroupRules[?!IsEgress].[IpProtocol,FromPort,ToPort,ReferencedGroupInfo.GroupId,CidrIpv4,CidrIpv6,PrefixListId]"
+```
+
+`tcp 8000 8000`과 위에서 넣은 `sg-` 번호가 있는 **한 줄만** 나오고 나머지는 `None`이어야 합니다. 다르면 스택의 `CloudFrontSecurityGroupId`를 비워 서버를 닫고 까닭을 찾습니다.
+
+### 서버를 다시 만들 때
+
+AWS는 CloudFront가 쓰는 서버를 지우거나 바꾸지 못하게 합니다. 서버 스택을 지우기 전에 먼저 뗍니다. **사이트 주소는 바뀌지 않습니다.**
+
+1. **기록**: 서버에서 `sudo up-deploy --status`로 지금 커밋 SHA를 적어 둡니다. 서버 스택의 `ImageId`와 웹 스택의 `CloudFrontSecurityGroupId`도 적습니다.
+2. **떼기**: `04-web.yaml` 스택을 업데이트해 `ConnectServer`를 `false`로 바꾸고 `CloudFrontSecurityGroupId`를 비웁니다. `UPDATE_COMPLETE`가 되고 API가 403이면 떨어진 것입니다. 그 전에는 서버를 지우지 않습니다.
+3. **교체**: 서버 스택의 종료 방지를 끄고 지운 뒤, 적어 둔 커밋 SHA로 다시 만듭니다. `sudo up-check`의 DB와 마이그레이션이 `OK`인지 봅니다.
+4. **붙이기**: `ConnectServer`를 `true`로 바꿉니다.
+5. **열기**: [만들고 여는 순서](#만들고-여는-순서)의 2번부터 5번까지 다시 합니다. 보안 그룹의 번호는 바뀌었을 수 있으므로 적어 둔 값을 쓰지 않고 다시 확인합니다.
+
+### 떼기나 붙이기가 실패했을 때
+
+먼저 웹 스택의 **상태**와 **Events**의 첫 번째 빨간 줄을 봅니다. 어느 경우에도 DB와 두 사이트의 주소는 그대로입니다. **웹 스택은 지우지 않습니다.** 지우면 주소가 바뀝니다.
+
+| 상황 | 지금 상태 | 복구 |
+|---|---|---|
+| 떼기가 실패하고 `UPDATE_ROLLBACK_COMPLETE` | 떼기 전과 같음. 서버가 계속 연결됨 | 원인을 고치고 다시 뗌. 서버는 아직 지우지 않음 |
+| 붙이기가 실패하고 `UPDATE_ROLLBACK_COMPLETE` | 뗀 상태로 돌아감. API는 403 | 서버 스택이 `CREATE_COMPLETE`이고 EC2가 실행 중인지 본 뒤 다시 붙임 |
+| `UPDATE_ROLLBACK_FAILED` | 되돌리다가 멈춤. 업데이트할 수 없음 | 원인을 고치고 **Stack actions**, **Continue update rollback**. 건너뛰기(skip)는 실제와 스택이 달라지므로 마지막에만 쓰고, 쓰기 전에 어떤 리소스인지 적어 둠 |
+| `UPDATE_COMPLETE`인데 Events에 `DELETE_FAILED`가 있음 | 떨어졌지만 예전 연결이나 규칙이 남음. 스택은 더 관리하지 않음 | CloudFront의 **VPC origins**에서 예전 서버 번호가 이름에 있는 것을 지움. 서버 보안 그룹에 남은 규칙도 지움. 이름이 서버마다 달라 새 서버를 붙이는 데는 걸리지 않음 |
+| 서버 스택을 지울 때 export를 쓰고 있다고 거절됨 | 아직 떨어지지 않음 | 웹 스택의 `ConnectServer`가 `false`이고 `UPDATE_COMPLETE`인지 확인 |
+| 새 서버 스택이 실패 | 이전 서버는 없음. API는 403. DB는 그대로 | 실패한 스택을 지우고 적어 둔 커밋 SHA와 `ImageId`로 다시 만듦. 그때까지 `ConnectServer`는 `false`로 둠 |
+| 붙였는데 API가 502나 504 | CloudFront가 서버에 닿지 못함 | 서버에서 `curl http://localhost:8000/healthz`. 정상이면 [보안 그룹 확인](#보안-그룹-확인)을 다시 하고 번호를 고침 |
+| 붙였는데 API가 400 | 서버가 사이트 주소를 모름 | `sudo systemctl restart united-pilates`로 `ALLOWED_HOSTS`를 다시 읽음 |
+
+복구가 끝나면 `check_web.py`가 `ALL CHECKS PASSED`인지 봅니다. 상태의 뜻은 [되돌리기 계속하기](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html)와 [남은 리소스](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-monitor-stack.html)의 AWS 문서로 확인했고, **실제 AWS에서는 아직 해 보지 않았습니다.**
+
+다시 만들어도 연결되지 않아 웹 스택까지 지워야 하면 먼저 팀에 알립니다. 두 사이트의 주소가 바뀌고, 화면 파일을 다시 올려야 하고, Google 로그인을 연결했다면 콜백 주소도 고쳐야 합니다.
+
+### 실제 AWS에서 확인할 CloudFront 항목
+
+`check_web.py`는 로그인하지 않습니다. 로그인이 필요한 항목은 `check_login.py`로 확인합니다. **테스트 회원과 시험용 관리자만 씁니다.**
+
+준비: 테스트 회원의 비밀번호(`create_test_data`가 한 번 보여 준 값), Parameter Store의 `OTP_ENCRYPTION_KEYS`, `sudo up-manage create_admin`으로 만든 시험용 관리자와 인증 앱. 확인이 끝나면 `sudo up-manage revoke_admin`으로 권한을 뺍니다.
+
+```powershell
+uv run python infra/aws/check_login.py 회원_주소 관리자_주소
+```
+
+비밀번호와 OTP는 물어볼 때 입력하고 저장하지 않습니다. 마지막 확인이 일부러 로그인에 실패하므로, 끝난 뒤 1분 동안 같은 인터넷 주소(사무실 전체일 수 있음)에서 로그인할 수 없습니다.
+
+| 확인할 것 | 명령의 항목 | 통과 기준 |
+|---|---|---|
+| 회원 간 캐시 격리 | `Member cache` | 비로그인, 회원 1, 회원 2가 같은 주소를 번갈아 5번 불러도 늘 자기 정보만 나옴. 비로그인은 401. `X-Cache`에 `Hit`가 없음 |
+| 관리자 OTP | `Admin OTP` | 비밀번호만으로는 403 `OTP_REQUIRED`. 틀린 번호와 이미 쓴 번호는 401. 맞는 새 번호만 통과 |
+| 세션 분리 | `Separate sessions` | 회원 쿠키로 관리자 API를, 관리자 쿠키로 회원 API를 부르면 이름을 바꿔 보내도 401. 원래 로그인은 끊기지 않고, 한쪽이 로그아웃해도 다른 쪽은 그대로 |
+| IP 위조 방지 | `Stored IP` | `X-Forwarded-For`를 지어내도 서버에는 이 컴퓨터의 실제 공인 IP가 저장됨. 서버에서 읽은 값을 직접 입력 |
+| IP 위조 방지 | `IP limit` | 요청마다 IP를 다르게 지어내도 한 IP로 세어 429로 막힘 |
+
+- [ ] `check_web.py`가 `ALL CHECKS PASSED`
+- [ ] `check_login.py`가 `ALL CHECKS PASSED`
+- [ ] [보안 그룹 확인](#보안-그룹-확인)의 두 명령이 기준에 맞고, EC2에 공인 IP가 없음
+- [ ] 관리자 주소에서 회원 화면 파일을, 회원 주소에서 관리자 화면 파일을 읽을 수 없음 (STEP 6에서 파일을 올린 뒤)
+- [ ] 서버를 떼고 다시 붙여도 두 사이트의 주소가 그대로이고, 위 두 명령이 다시 통과함
+
+### STEP 6 계획
+
+아직 만들지 않았습니다. **화면 파일에만 적용하고 `/api/*`와 `/healthz`의 설정은 바꾸지 않습니다.**
+
+| 할 일 | 방법 |
+|---|---|
+| 새로고침 | 화면 쪽(기본 동작)에만 CloudFront 함수를 붙여, 확장자가 없는 주소를 `/index.html`로 바꿔 읽음. `/api`로 시작하는 주소와 `/healthz`는 바꾸지 않음. 서버를 뗀 동안에도 API 주소가 화면으로 답하지 않게 하려는 것 |
+| 없는 파일 | `/assets/`의 없는 파일은 오류 그대로 둠. 첫 화면으로 바꾸면 화면이 하얗게 멈추는 까닭을 찾기 어려움 |
+| 저장 시간 | 이름에 해시가 있는 `/assets/*`는 1년(`immutable`), `index.html`은 매번 확인(`no-cache`), 나머지는 짧게. S3에 올릴 때 파일마다 `Cache-Control`을 붙임 |
+| 배포 순서 | `/assets/`를 먼저, `index.html`을 마지막에 올림. 열려 있는 화면이 깨지지 않게 이전 `/assets/`는 바로 지우지 않음 |
+| 보안 헤더 | 응답 헤더 정책을 화면 쪽에만 붙임. HSTS, `nosniff`, 다른 사이트의 화면 안에 넣기 금지, `Referrer-Policy`, CSP. CSP는 영상, 인라인 스타일, Google 로그인 이동을 막지 않는지 먼저 시험 |
+
+- `CustomErrorResponses`로 오류를 `index.html`로 바꾸는 방법은 **쓰지 않습니다.** 사이트 전체에 적용되어 API의 403, 404까지 HTML로 바뀝니다. 지금 있는 `ErrorCachingMinTTL: 0`만 그대로 둡니다.
+- 끝났다고 보는 기준: 배포 전후로 API의 400, 401, 403, 404, 405 응답의 상태 코드, 본문, 헤더가 같고, 두 확인 명령이 모두 통과함.
+
+### 비용과 운영 전에 바꿀 것
+
+- 전송량 1TB와 요청 1,000만 번, 함수 실행 200만 번까지 매달 무료입니다. 넘으면 호주 기준 1GB에 약 0.114달러입니다. VPC origin의 별도 요금은 요금표에 없습니다. 화면용 S3는 쓴 만큼 나오지만 몇 MB라서 거의 없습니다. [CloudFront 요금](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
+- 방화벽(AWS WAF)과 접근 로그는 켜지 않았습니다. WAF는 유료이고, 로그는 STEP 9에서 정합니다.
+- CloudFront와 서버 사이는 AWS 내부망의 HTTP입니다. 개발 환경과 합성 데이터에만 허용한 예외이고, 운영은 HTTPS로 따로 만듭니다.
+- 기본 주소(`*.cloudfront.net`)는 오래된 TLS 1.0 접속도 받고, 이 설정을 바꿀 수 없습니다. 운영에서는 도메인과 인증서를 연결하고 TLS 1.2 이상만 받게 합니다.
+
 ## 네트워크
 
 | Subnet | 주소 | 두는 것 | 인터넷으로 나가는 길 |
@@ -332,21 +484,20 @@ sudo up-check
 
 | 보안 그룹 | 들어오는 것 | 나가는 것 |
 |---|---|---|
-| app | 없음. CloudFront에서 오는 요청은 STEP 5에서 추가 | HTTPS(443), 이메일(587), DB(5432) |
+| app | CloudFront VPC origin에서 오는 8000만. `04-web.yaml`에서 열기 전에는 없음 | HTTPS(443), 이메일(587), DB(5432) |
 | db | app에서 오는 5432만 | 없음 |
 
 SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 
 ## 다음 단계에서 반드시 넣을 설정
 
-아직 만들지 않은 파일입니다. 아래 설정이 모두 있어야 그 단계를 마친 것으로 봅니다.
+아직 만들지 않은 설정입니다. 아래 내용이 모두 있어야 그 단계를 마친 것으로 봅니다.
 
 | 단계 | 파일 | 설정 |
 |---|---|---|
-| 5 | `04-web.yaml` | 서버의 8000 포트는 CloudFront VPC origin의 보안 그룹(`CloudFront-VPCOrigins-Service-SG`)에서만 받음. 화면용 S3는 이 프로젝트의 CloudFront만 읽을 수 있음(OAC와 버킷 정책) |
+| 6 | `04-web.yaml` | 화면 파일 배포와 [STEP 6 계획](#step-6-계획)의 설정 |
 | 7 | `05-recordings.yaml` | `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`, 공개 차단, 저장·전송 암호화, 버전 관리 끔(삭제한 녹음이 남지 않도록) |
 
-- `CloudFront-VPCOrigins-Service-SG`는 VPC origin을 처음 만들 때 AWS가 만듭니다. 그래서 VPC origin을 먼저 만들고, 그다음 업데이트에서 이 그룹만 허용합니다. 그 전에는 서버가 아무 요청도 받지 않습니다.
 - DB와 녹음 스택은 종료 방지도 켭니다. 남긴 DB와 버킷은 스택을 지운 뒤에도 비용이 나옵니다.
 
 ## 개발 환경에만 적용하는 기준
@@ -361,4 +512,4 @@ SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 
 ## 지우기
 
-만든 순서의 반대로 지웁니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.
+만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.
