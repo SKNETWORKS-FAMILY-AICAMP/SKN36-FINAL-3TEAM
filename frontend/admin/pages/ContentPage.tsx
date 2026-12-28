@@ -1,0 +1,141 @@
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import Button from '../../src/components/Button'
+import LoadError from '../../src/components/LoadError'
+import Notice from '../../src/components/Notice'
+import { LoadingView } from '../../src/components/StatusView'
+import { getErrorCode } from '../../src/services/api/client'
+import { getContents, saveContent, type AdminContent } from '../adminApi'
+import { useTitle } from '../layout/useTitle'
+import { getErrorText } from '../text'
+import Pager from './Pager'
+import { useAdminLoad } from './useAdminLoad'
+import styles from './ContentForm.module.css'
+
+const contentErrors: Record<string, string> = {
+  CONTENT_ID_EXISTS: '이미 등록된 동작 ID예요. 목록에서 기존 동작을 선택해 수정해 주세요.',
+  VALIDATION_ERROR: '필수값, 동작 ID 형식과 영상 주소를 확인해 주세요.',
+  NOT_FOUND: '이 동작을 찾을 수 없어요. 목록을 다시 불러와 주세요.',
+}
+
+export default function ContentPage() {
+  useTitle('콘텐츠 관리')
+  const [page, setPage] = useState(1)
+  const load = useCallback((automatic: boolean) => getContents(page, automatic), [page])
+  const list = useAdminLoad(load)
+  const [editing, setEditing] = useState<AdminContent | null>(null)
+  const [formVersion, setFormVersion] = useState(0)
+  const pending = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  function select(content: AdminContent | null) {
+    setEditing(content)
+    setFormVersion((version) => version + 1)
+    setError('')
+    setStatus('')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending.current) return
+    const form = new FormData(event.currentTarget)
+    const value = (name: string) => String(form.get(name) ?? '').trim()
+    const content: AdminContent = {
+      motionId: value('motionId'),
+      name: value('name'),
+      apparatus: value('apparatus') === 'reformer' ? 'reformer' : 'mat',
+      textbookTitle: value('textbookTitle'),
+      textbookEdition: value('textbookEdition'),
+      cueing: value('cueing'),
+      videoUrl: value('videoUrl'),
+    }
+    setStatus('')
+    setError('')
+    if (!content.motionId || !content.name) {
+      setError(contentErrors.VALIDATION_ERROR)
+      return
+    }
+    pending.current = true
+    setSaving(true)
+    try {
+      const saved = await saveContent(content, editing !== null)
+      select(saved)
+      setStatus('콘텐츠를 저장했어요.')
+      list.reload()
+    } catch (cause) {
+      const code = getErrorCode(cause)
+      setError(contentErrors[code] ?? getErrorText(code))
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <div className={styles.heading}>
+        <h1>콘텐츠 관리</h1>
+        <button type="button" onClick={() => select(null)} disabled={saving}>새 콘텐츠</button>
+        <Link to="/contents/faqs">FAQ 관리</Link>
+      </div>
+      {list.status === 'loading' && <LoadingView />}
+      {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
+      {list.status === 'ready' && (
+        <>
+          {list.data.items.length === 0 && <p>등록된 콘텐츠가 없어요.</p>}
+          <ul className={styles.list}>
+            {list.data.items.map((content) => (
+              <li key={content.motionId}>
+                <button type="button" disabled={saving} onClick={() => select(content)}>
+                  {content.name} ({content.motionId})
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Pager {...list.data} onMove={setPage} />
+        </>
+      )}
+      <form key={formVersion} className={styles.form} onSubmit={submit}>
+        <h2>{editing ? '콘텐츠 수정' : '콘텐츠 등록'}</h2>
+        <fieldset disabled={saving}>
+          <legend>동작 정보</legend>
+          <label>동작 ID
+            <input name="motionId" maxLength={64} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              readOnly={editing !== null} defaultValue={editing?.motionId} />
+          </label>
+          <label>동작 이름
+            <input name="name" maxLength={200} required defaultValue={editing?.name} />
+          </label>
+          <label>기구
+            <select name="apparatus" defaultValue={editing?.apparatus ?? 'mat'}>
+              <option value="mat">Mat</option>
+              <option value="reformer">Reformer</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset disabled={saving}>
+          <legend>교재·큐잉·영상</legend>
+          <label>교재명
+            <input name="textbookTitle" maxLength={200} defaultValue={editing?.textbookTitle} />
+          </label>
+          <label>교재 판본
+            <input name="textbookEdition" maxLength={100} defaultValue={editing?.textbookEdition} />
+          </label>
+          <label>큐잉 문구
+            <textarea name="cueing" rows={4} maxLength={5000} defaultValue={editing?.cueing} />
+          </label>
+          <label>영상 URL
+            <input type="url" name="videoUrl" maxLength={500} defaultValue={editing?.videoUrl} />
+          </label>
+        </fieldset>
+        <Button type="submit" disabled={saving || list.status !== 'ready'}>
+          {saving ? '저장 중…' : '저장'}
+        </Button>
+      </form>
+      {status && <p role="status">{status}</p>}
+      {error && <Notice kind="alert">{error}</Notice>}
+    </>
+  )
+}

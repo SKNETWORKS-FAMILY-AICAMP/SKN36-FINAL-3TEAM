@@ -1,5 +1,5 @@
 import { fail, json } from '../../src/mocks/response'
-import type { AdminFaq, AdminInquiry, FaqInput, MemberFilter } from '../adminApi'
+import type { AdminContent, AdminFaq, AdminInquiry, FaqInput, MemberFilter } from '../adminApi'
 import type { AdminSession, Deletion, DeletionItem, DeletionStatus, Member } from '../types'
 import { mockMembers, readMockState, updateMockState, type MockDeletion, type MockState } from './state'
 
@@ -160,6 +160,29 @@ function handle(method: string, path: string, body: unknown, background: boolean
   }
   if (state.step === 'otp') {
     return route === 'POST /admin/auth/otp' ? confirmOtp(body, state) : fail(403, 'OTP_REQUIRED')
+  }
+
+  const contents = state.contents ?? []
+  if (route === 'GET /admin/contents') {
+    const items = contents.toSorted((a, b) => a.motionId.localeCompare(b.motionId))
+    return toPage(items, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
+  }
+  const motionId = method === 'PATCH' ? url.pathname.match(/^\/admin\/contents\/([a-z0-9-]+)$/)?.[1] : undefined
+  if (route === 'POST /admin/contents' || motionId) {
+    const existing = contents.find((item) => item.motionId === motionId)
+    if (motionId && !existing) return fail(404, 'NOT_FOUND')
+    const fields = (body ?? {}) as Partial<AdminContent>
+    const content = { ...existing, ...fields }
+    if (!content.motionId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(content.motionId)
+      || !content.name?.trim() || !['mat', 'reformer'].some((value) => value === content.apparatus)
+      || (motionId && content.motionId !== motionId)) {
+      return fail(400, 'VALIDATION_ERROR')
+    }
+    if (!motionId && contents.some((item) => item.motionId === content.motionId)) {
+      return fail(409, 'CONTENT_ID_EXISTS')
+    }
+    updateMockState({ contents: [...contents.filter((item) => item.motionId !== content.motionId), content as AdminContent] })
+    return json(motionId ? 200 : 201, content)
   }
 
   if (route === 'GET /admin/faqs') {

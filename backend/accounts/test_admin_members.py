@@ -46,6 +46,7 @@ ADDRESSES = [
 ]
 
 
+CONTENT_ADDRESSES = [("get", "contents"), ("post", "contents"), ("patch", "contents/{motion}")]
 FAQ_ADDRESSES = [("get", "faqs"), ("post", "faqs"), ("patch", "faqs/{faq}")]
 INQUIRY_ADDRESSES = [
     ("get", "inquiries"),
@@ -121,7 +122,7 @@ class MembersTestCase(AdminTestCase):
         return browser.send(method, f"/admin/{path}", {}, **headers)
 
     def fill(self, path, request, inquiry_id=1):
-        return path.format(user=request.user_id, request=request.pk, faq=1, inquiry=inquiry_id)
+        return path.format(user=request.user_id, request=request.pk, faq=1, inquiry=inquiry_id, motion="mat-001")
 
 
 @FAST_HASH
@@ -144,12 +145,13 @@ class AccessTests(MembersTestCase):
         listed = {
             path.replace("{user}", "<int:user_id>").replace("{request}", "<int:request_id>")
                 .replace("{faq}", "<int:faq_id>").replace("{inquiry}", "<int:inquiry_id>")
+                .replace("{motion}", "<slug:motion_id>")
             for _, path in self.access_addresses()
         }
         self.assertEqual(found, LOGIN_ADDRESSES | listed)
 
     def access_addresses(self):
-        return [(method, path) for method, path, _ in ADDRESSES] + FAQ_ADDRESSES + INQUIRY_ADDRESSES
+        return [(method, path) for method, path, _ in ADDRESSES] + FAQ_ADDRESSES + INQUIRY_ADDRESSES + CONTENT_ADDRESSES
 
     def check_view(self, path, view):
         self.assertEqual(view.permission_classes, [admin_auth.Admin], path)
