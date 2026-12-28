@@ -18,7 +18,10 @@ SKIP $offset LIMIT $limit
 """
 GET_PUBLISHED = f"""
 MATCH (motion:Motion:ManagedContent {{motion_id: $motion_id, published: true}})
-RETURN {PUBLIC_FIELDS} AS item
+RETURN {PUBLIC_FIELDS} AS item,
+       CASE WHEN motion.videoPublished = true AND coalesce(motion.videoUrl, '') <> ''
+            THEN motion {{ .videoUrl, .captionsUrl, .englishScript }}
+       END AS media
 """
 
 
@@ -42,4 +45,14 @@ def list_published(page, page_size, keyword):
 def get_published(motion_id):
     with catalog_session() as session:
         row = session.run(GET_PUBLISHED, motion_id=motion_id).single()
-    return row["item"] if row else None
+    if row is None:
+        return None
+    media = row["media"]
+    if media is None:
+        return {**row["item"], "videoUrl": None}
+    return {
+        **row["item"],
+        "videoUrl": media["videoUrl"],
+        "captionsUrl": media["captionsUrl"] or None,
+        "englishScript": media["englishScript"] or None,
+    }

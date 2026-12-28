@@ -265,3 +265,25 @@ it('콘텐츠 출처 유무와 관계없이 같은 동작의 연습 링크를 �
   const withSource = await screen.findByRole('link', { name: /^Practice ›$/ })
   expect(withSource.getAttribute('href')).toBe('/practice/record/reformer-001')
 })
+
+it('영상 상세에서 자막과 영어 스크립트를 제공하고 재생 오류에도 연습 링크를 유지한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/content/reformer-001')
+  await screen.findByRole('heading', { name: 'English transcript' })
+  const video = document.querySelector('video')!
+  expect(video.controls).toBe(true)
+  const captions = video.querySelector('track')!
+  expect(captions.kind).toBe('captions')
+  expect(captions.srclang).toBe('en')
+  expect(captions.getAttribute('src')).toContain('playback-sample.vtt')
+  expect(screen.getByText(/This is a sample for testing/).getAttribute('lang')).toBe('en')
+  fireEvent.error(captions)
+  expect(await screen.findByText('English captions could not be loaded.')).toBeTruthy()
+  fireEvent.error(video)
+  expect(await screen.findByText('This video could not be played.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Practice ›' }).getAttribute('href')).toBe('/practice/record/reformer-001')
+
+  await openPage('/content/mat-001')
+  expect(await screen.findByText('There is no video for this movement yet.')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'English transcript' })).toBeNull()
+})

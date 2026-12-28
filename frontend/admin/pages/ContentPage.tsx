@@ -14,7 +14,7 @@ import styles from './ContentForm.module.css'
 
 const contentErrors: Record<string, string> = {
   CONTENT_ID_EXISTS: '이미 등록된 동작 ID예요. 목록에서 기존 동작을 선택해 수정해 주세요.',
-  VALIDATION_ERROR: '필수값, 동작 ID 형식과 영상 주소를 확인해 주세요.',
+  VALIDATION_ERROR: '필수값, 동작 ID 형식과 영상·자막 주소를 확인해 주세요.',
   NOT_FOUND: '이 동작을 찾을 수 없어요. 목록을 다시 불러와 주세요.',
 }
 
@@ -50,12 +50,19 @@ export default function ContentPage() {
       textbookEdition: value('textbookEdition'),
       cueing: value('cueing'),
       videoUrl: value('videoUrl'),
+      captionsUrl: value('captionsUrl'),
+      englishScript: value('englishScript'),
+      videoPublished: form.has('videoPublished'),
       published: form.has('published'),
     }
     setStatus('')
     setError('')
     if (!content.motionId || !content.name) {
       setError(contentErrors.VALIDATION_ERROR)
+      return
+    }
+    if (content.videoPublished && !content.videoUrl) {
+      setError('영상을 공개하려면 영상 URL을 입력해 주세요.')
       return
     }
     pending.current = true
@@ -133,6 +140,16 @@ export default function ContentPage() {
           </label>
           <label>영상 URL
             <input type="url" name="videoUrl" maxLength={500} defaultValue={editing?.videoUrl} />
+          </label>
+          <label>영어 자막 URL (WebVTT)
+            <input type="url" name="captionsUrl" maxLength={500} defaultValue={editing?.captionsUrl} />
+          </label>
+          <label>영어 스크립트
+            <textarea name="englishScript" rows={4} maxLength={10000} defaultValue={editing?.englishScript} />
+          </label>
+          <label className={styles.checkbox}>
+            <input type="checkbox" name="videoPublished" defaultChecked={editing?.videoPublished} />
+            공개 동작에 영상·자막·스크립트 표시
           </label>
         </fieldset>
         <Button type="submit" disabled={saving || list.status !== 'ready'}>
