@@ -1,8 +1,8 @@
 """CloudFront를 거친 요청을 인터넷에서 확인한다. 데이터를 바꾸지 않고, 다른 패키지도 쓰지 않는다.
 
-    uv run python infra/aws/check_web.py 회원주소 관리자주소
+    uv run python infra/aws/check_web.py 회원주소 관리자주소 화면버킷
 
-주소는 https:// 없이 적는다. 마지막 줄 RESULT가 결론이다.
+주소는 https:// 없이 적는다. 화면버킷은 웹 스택 Outputs의 WebFilesBucket이다. 빼면 S3 직접 접근은 확인하지 못한다. 마지막 줄 RESULT가 결론이다.
 
     ALL CHECKS PASSED  모두 확인하고 모두 통과함. 이것만 성공이다. 종료 코드 0
     FAILED             하나 이상 틀림. 종료 코드 1
@@ -13,10 +13,22 @@
 
 import http.client
 import json
+import re
 import sys
+from functools import partial
 from http.cookies import SimpleCookie
 
 API = "/api/v1"
+
+# 화면에 있어야 하는 보안 헤더의 일부. 전체 값은 04-web.yaml에 있다.
+SCREEN_HEADERS = {
+    "Strict-Transport-Security": "max-age=",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "default-src 'self'",
+    "Permissions-Policy": "camera=()",
+}
 
 
 class NotReady(Exception):
@@ -117,6 +129,83 @@ def check_database(member, admin):
     assert {"terms", "privacy"} <= kinds, "no terms or privacy text"
 
 
+def find_assets(html):
+    return re.findall(r'(?:src|href)="(/assets/[^"]+)"', html)
+
+
+def find_release(body):
+    """deploy_web.py가 index.html에 적은 버전"""
+    found = re.search(rb'<meta name="release" content="([^"]+)"', body)
+    return found and found.group(1).decode()
+
+
+def get_release_file(release):
+    return f"/assets/release-{release}.txt"
+
+
+def get_screen(host):
+    answer = send(host, "/")
+    if answer.status == 403 or find_release(answer.body) == "not-deployed":
+        raise NotReady(f"{host} has no screens. Run deploy_web.py")
+    answer.expect(200)
+    assert find_assets(answer.body.decode()), "/ is not a screen"
+    return answer
+
+
+def check_screen(host):
+    """새로고침, 저장 시간, 보안 헤더. 없는 파일과 API 주소는 화면으로 바뀌지 않아야 한다."""
+    screen = get_screen(host)
+    assert screen.headers.get("Cache-Control") == "no-cache", "index.html must not be kept"
+    for name, value in SCREEN_HEADERS.items():
+        assert value in screen.headers.get(name, ""), f"{name} is missing or wrong"
+    for path in ("/my/history", "/members/1?page=2", "/no-such-page"):
+        assert send(host, path).expect(200).body == screen.body, f"{path} is not the screen"
+    for path in find_assets(screen.body.decode()):
+        answer = send(host, path).expect(200)
+        assert "immutable" in answer.headers.get("Cache-Control", ""), f"{path} is not kept"
+        assert "html" not in answer.headers.get("Content-Type", "html"), f"{path} is HTML"
+    for path in ("/assets/no-such-file.js", "/assets/no-such-file", "/api", "/%61pi/v1/auth/session"):
+        assert send(host, path).status >= 400, f"{path} must be an error"
+
+
+def check_apart(host, other):
+    """이 사이트의 화면 파일과 배포 이력이 다른 주소나 다른 경로로 열리지 않아야 한다.
+
+    글꼴처럼 두 사이트에 똑같이 있는 파일은 양쪽에서 열리는 것이 정상이라, 이 버전에만 있는 파일로 본다.
+    """
+    release = find_release(get_screen(host).body)
+    assert release, f"{host} was not deployed with deploy_web.py"
+    path = get_release_file(release)
+    assert send(host, path).expect(200).body == release.encode(), f"{path} is wrong on {host}"
+    assert send(other, path).status >= 400, f"{path} opens on {other}"
+    for folder in ("member", "admin", "releases", "history", "locks"):
+        for path in (f"/{folder}/index.html", f"/../{folder}/index.html", f"/%2e%2e/{folder}/index.html"):
+            assert send(host, path).status >= 400, f"{path} opens on {host}"
+
+
+def check_bucket(bucket, site):
+    host = f"{bucket}.s3.ap-southeast-2.amazonaws.com"
+    for path in (f"/{site}/index.html", f"/releases/{site}/", f"/?list-type=2&prefix={site}/"):
+        send(host, path).expect(403)
+
+
+def check_screens(member, admin):
+    for host in (member, admin):
+        check_screen(host)
+
+
+def check_files_apart(member, admin):
+    check_apart(member, admin)
+    check_apart(admin, member)
+
+
+def check_direct(bucket, member, admin):
+    if not bucket:
+        raise NotReady("give the bucket name as the third value")
+    for site in ("member", "admin"):
+        check_bucket(bucket, site)
+
+
 def run(checks, *args):
     """차례로 확인하고 결론을 적은 뒤 끝낸다. 확인하지 못한 것이 있으면 성공으로 끝내지 않는다."""
     results = {"OK": 0, "NOT CHECKED": 0, "FAILED": 0}
@@ -145,7 +234,7 @@ def run(checks, *args):
 def read_hosts():
     hosts = sys.argv[1:]
     if len(hosts) != 2 or any("/" in host for host in hosts):
-        sys.exit(f"Usage: {sys.argv[0]} MEMBER_HOST ADMIN_HOST (without https://)")
+        sys.exit(f"Usage: {sys.argv[0]} MEMBER_HOST ADMIN_HOST [BUCKET] (without https://)")
     return hosts
 
 
@@ -157,7 +246,10 @@ CHECKS = [
     ("JSON errors", check_errors),
     ("Member and admin", check_separation),
     ("API and database", check_database),
+    ("Screens", check_screens),
+    ("Screens apart", check_files_apart),
 ]
 
 if __name__ == "__main__":
-    run(CHECKS, *read_hosts())
+    bucket = sys.argv.pop() if len(sys.argv) == 4 else None
+    run([*CHECKS, ("S3 is closed", partial(check_direct, bucket))], *read_hosts())

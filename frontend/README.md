@@ -69,7 +69,7 @@
 
 회원 웹과 별도 사이트입니다. `npm run dev:admin`으로 실행하고 `http://localhost:5174/dev`에서 관리자 상태를 바꿉니다. 테스트 계정과 OTP도 그 화면에 있습니다.
 
-- `npm run build`는 회원 웹을 `dist`에, 관리자 웹을 `dist-admin`에 만듭니다.
+- `npm run build`는 회원 웹을 `dist`에, 관리자 웹을 `dist-admin`에 만듭니다. 하나만 만들려면 `npm run build:member`나 `npm run build:admin`을 씁니다. AWS 배포는 [infra/aws/README.md](../infra/aws/README.md)를 봅니다.
 - 문구는 한국어로만 씁니다.
 - 가짜 서버는 `admin/mocks/server.ts`에 있습니다. 실제 관리자 권한은 서버가 요청마다 확인해야 합니다.
 - 회원과 관리자는 쿠키가 달라서, 한 브라우저에서 두 웹을 같이 열어도 로그인이 섞이지 않습니다.

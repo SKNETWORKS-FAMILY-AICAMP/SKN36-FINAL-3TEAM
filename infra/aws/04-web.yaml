@@ -1,5 +1,5 @@
 # 회원 사이트와 관리자 사이트의 CloudFront. 인터넷에서 서버로 가는 길은 이것 하나뿐이다.
-# 만드는 순서는 README.md의 "CloudFront"에 있다. 화면 파일은 STEP 6에서 올린다.
+# 만드는 순서는 README.md의 "CloudFront"에 있다. 화면 파일은 deploy_web.py로 올린다.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: United Pilates AI dev - CloudFront for the member and admin sites
 
@@ -63,7 +63,7 @@ Resources:
       Description: Only from the CloudFront VPC origin
 
   # ---------- 화면 파일 ----------
-  # 회원 화면은 member/, 관리자 화면은 admin/에 둔다. 다시 빌드할 수 있는 파일이라 스택을 지우면 함께 지운다.
+  # 회원 화면은 member/, 관리자 화면은 admin/에 둔다. 배포 이력은 CloudFront가 읽지 못하는 releases/, history/, locks/에 둔다. 다시 빌드할 수 있는 파일이라 스택을 지우면 함께 지운다.
   WebFiles:
     Type: AWS::S3::Bucket
     Properties:
@@ -163,6 +163,91 @@ Resources:
           body: { encoding: 'text', data: '{"code":"NOT_FOUND","message":"Not found.","details":null}' },
         };
 
+  # ---------- 화면 주소와 보안 헤더 ----------
+  # /my처럼 파일이 아닌 주소로 바로 들어오거나 새로고침하면 index.html을 준다. 주소는 그대로이고 화면이 알아서 고른다.
+  # API와 없는 파일은 바꾸지 않는다. 바꾸면 오류가 200 HTML로 보인다.
+  ScreenAddress:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub united-pilates-${EnvironmentName}-screens
+      AutoPublish: true
+      FunctionConfig: { Comment: Serves index.html for screen addresses, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        function handler(event) {
+          const request = event.request;
+          let path;
+          try {
+            path = decodeURIComponent(request.uri);
+          } catch (error) {
+            return request;
+          }
+          const isFile = /\.[^/]*$/.test(path);
+          if (!isFile && !/^\/(api|assets|healthz)(\/|$)/.test(path)) request.uri = '/index.html';
+          return request;
+        }
+
+  # index.html처럼 이름이 바뀌지 않는 파일. AWS가 만든 CachingOptimized는 최소 1초를 저장하므로 쓰지 않는다.
+  # 파일의 no-cache를 그대로 따라, 요청마다 S3에 새것인지 확인한다. 쿠키, 헤더, ? 뒤는 S3로 보내지 않는다.
+  ScreenCache:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub united-pilates-${EnvironmentName}-screens
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 86400
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig: { CookieBehavior: none }
+          HeadersConfig: { HeaderBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: none }
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+
+  # 화면 파일에만 붙는다. API의 헤더는 Django가 정한다.
+  # form-action: Google 로그인은 폼으로 시작하고, Chrome과 Safari는 옮겨 간 주소까지 확인한다.
+  # media-src: 콘텐츠 영상과 자막은 관리자가 외부 주소를 넣고, blob:은 방금 녹음한 소리를 들을 때 쓴다.
+  # http://로 적은 영상도 upgrade-insecure-requests가 https://로 바꿔 읽는다. http:를 빼면 바꾸기 전에 막힌다.
+  MemberHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub united-pilates-${EnvironmentName}-member-screens
+        SecurityHeadersConfig:
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 3600, IncludeSubdomains: false, Override: true }
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          # no-referrer로 바꾸면 Google 로그인 폼의 Origin이 null이 되어 Django가 CSRF 오류로 거절한다.
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: >-
+              default-src 'self'; img-src 'self' data:; media-src 'self' https: http: blob:;
+              form-action 'self' https://accounts.google.com;
+              object-src 'none'; base-uri 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+        CustomHeadersConfig:
+          Items:
+            - { Header: Permissions-Policy, Value: "camera=(), geolocation=(), microphone=(self)", Override: true }
+
+  AdminHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub united-pilates-${EnvironmentName}-admin-screens
+        SecurityHeadersConfig:
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 3600, IncludeSubdomains: false, Override: true }
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          # no-referrer로 바꾸면 Google 로그인 폼의 Origin이 null이 되어 Django가 CSRF 오류로 거절한다.
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: >-
+              default-src 'self'; img-src 'self' data:; form-action 'self';
+              object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+        CustomHeadersConfig:
+          Items:
+            - { Header: Permissions-Policy, Value: "camera=(), geolocation=(), microphone=()", Override: true }
+
   # ---------- 사이트 ----------
   MemberSite:
     Type: AWS::CloudFront::Distribution
@@ -197,9 +282,20 @@ Resources:
           TargetOriginId: files
           ViewerProtocolPolicy: redirect-to-https
           AllowedMethods: [GET, HEAD]
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+          CachePolicyId: !Ref ScreenCache
           Compress: true
+          ResponseHeadersPolicyId: !Ref MemberHeaders
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt ScreenAddress.FunctionARN }
         CacheBehaviors:
+          # 이름에 해시가 있는 파일. 파일의 Cache-Control대로 1년을 저장한다.
+          - PathPattern: /assets/*
+            TargetOriginId: files
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            ResponseHeadersPolicyId: !Ref MemberHeaders
+            Compress: true
           - !If
             - IsConnected
             - PathPattern: /api/*
@@ -266,9 +362,20 @@ Resources:
           TargetOriginId: files
           ViewerProtocolPolicy: redirect-to-https
           AllowedMethods: [GET, HEAD]
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+          CachePolicyId: !Ref ScreenCache
           Compress: true
+          ResponseHeadersPolicyId: !Ref AdminHeaders
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt ScreenAddress.FunctionARN }
         CacheBehaviors:
+          # 이름에 해시가 있는 파일. 파일의 Cache-Control대로 1년을 저장한다.
+          - PathPattern: /assets/*
+            TargetOriginId: files
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+            ResponseHeadersPolicyId: !Ref AdminHeaders
+            Compress: true
           - !If
             - IsConnected
             - PathPattern: /api/*
@@ -325,7 +432,7 @@ Outputs:
   AdminAddress:
     Value: !Sub "https://${AdminSite.DomainName}"
   WebFilesBucket:
-    Description: Upload the built screens to member/ and admin/ (STEP 6)
+    Description: Upload the built screens to member/ and admin/ with deploy_web.py
     Value: !Ref WebFiles
   MemberSiteId:
     Value: !Ref MemberSite
