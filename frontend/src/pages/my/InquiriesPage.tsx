@@ -5,6 +5,7 @@ import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
 import { LoadingView, MessageView } from '../../components/StatusView'
+import { formatDateTime } from '../../components/format'
 import { getErrorCode, request } from '../../services/api/client'
 import { useLoad } from '../../services/useLoad'
 
@@ -67,7 +68,7 @@ export default function InquiriesPage() {
             : <ul>{inquiries.data.items.map((inquiry) => (
                 <li key={inquiry.id}>
                   <time dateTime={inquiry.createdAt}>
-                    {new Date(inquiry.createdAt).toLocaleString(i18n.resolvedLanguage)}
+                    {formatDateTime(inquiry.createdAt, i18n.resolvedLanguage)}
                   </time>
                   <p style={{ whiteSpace: 'pre-wrap' }}>{inquiry.body}</p>
                   <p style={{ whiteSpace: 'pre-wrap' }}>{inquiry.answer ?? t('inquiry.pending')}</p>
