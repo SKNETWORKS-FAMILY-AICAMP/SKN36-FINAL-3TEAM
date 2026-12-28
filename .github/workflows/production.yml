@@ -62,6 +62,11 @@ jobs:
       - name: Server starts
         working-directory: backend
         run: DJANGO_SECRET_KEY=$(openssl rand -hex 40) uv run --locked python -c "import config.wsgi"
+      - name: Server settings load
+        working-directory: backend
+        run: DJANGO_SECRET_KEY=$(openssl rand -hex 40) uv run --locked gunicorn --check-config --config ../infra/aws/server/gunicorn.conf.py config.wsgi
+      - name: Server tools work
+        run: python3 -m unittest discover --start-directory infra/aws/server
       - name: Deploy check passes
         run: |
           export DJANGO_SECRET_KEY=$(openssl rand -hex 40)

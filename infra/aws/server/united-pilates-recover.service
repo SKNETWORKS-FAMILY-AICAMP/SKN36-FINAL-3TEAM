@@ -1,0 +1,9 @@
+# 진행 중인 배포가 있으면 끝날 때까지 기다린다 (deploy.sh의 recover).
+[Unit]
+Description=United Pilates AI deployment recovery
+Wants=network-online.target
+After=network-online.target united-pilates.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/up-deploy --recover

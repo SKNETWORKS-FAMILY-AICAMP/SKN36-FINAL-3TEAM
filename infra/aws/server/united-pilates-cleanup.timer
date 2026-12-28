@@ -1,0 +1,9 @@
+[Unit]
+Description=United Pilates AI hourly cleanup
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

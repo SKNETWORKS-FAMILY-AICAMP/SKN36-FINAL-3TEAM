@@ -1,0 +1,9 @@
+# 전환하던 배포가 끊겨 파일이 남으면 되돌린다. 재부팅한 뒤에도 확인한다.
+[Unit]
+Description=United Pilates AI interrupted deployment
+
+[Path]
+PathExists=/opt/united-pilates/switching
+
+[Install]
+WantedBy=multi-user.target

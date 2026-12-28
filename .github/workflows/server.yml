@@ -1,0 +1,25 @@
+# 서버 설치, 배포, 되돌리기, 강제 종료를 쓰고 버리는 GitHub 서버에서 실제로 실행해 본다.
+# AWS에는 연결하지 않는다. 값은 모두 가짜이고 GitHub Secrets도 쓰지 않는다.
+name: Server deploy
+
+on:
+  pull_request:
+    paths: ["infra/aws/server/**", ".github/workflows/server.yml", "uv.lock"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install, deploy, roll back, interrupt
+        run: sudo UP_THROWAWAY_SERVER=yes bash infra/aws/server/test_server.sh
