@@ -14,8 +14,8 @@
 | `src/styles/tokens.css` | RingRing 캐릭터 색 교체 | 캐릭터 색이 확정되면 |
 | `src/styles/tokens.css` | 글꼴 교체 | 글꼴이 확정되면 |
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
-| `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제 | 콘텐츠 API를 연결하면 |
-| `src/services/api/content.ts` | 테스트 동작(`testMotions`)과 `VITE_USE_TEST_MOTION` 삭제 | 콘텐츠 API를 연결하면 |
+| `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제 | 콘텐츠 API는 연결됨. 콘텐츠 담당과 확인한 뒤 |
+| `src/services/api/content.ts` | 테스트 동작(`testMotions`)과 `VITE_USE_TEST_MOTION` 삭제 | 콘텐츠 API는 연결됨. 콘텐츠 담당과 확인한 뒤 |
 | `src/mocks/server.ts` | 가짜 약관 문구 정리 | 승인된 문구를 서버가 보내면 |
 | `src/components/motionPicture.ts` | 동작 그림(`src/assets/mat.svg`, `studio.svg`)을 동작 사진으로 교체 | 사용이 허락된 사진을 받으면 |
 | `admin/mocks/server.ts` | 개발용 관리자 계정과 OTP 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
@@ -25,19 +25,18 @@
 | `src/mocks/deletion.ts` | 개발용 비밀번호와 이메일 코드 삭제 | 개발 기본 설정을 실제 서버로 바꾸면 |
 | `src/app/router.tsx` | 개발용 화면 `/dev`, `/dev/google` 삭제 | 실제 로그인으로 모든 화면을 확인할 수 있으면 |
 | `src/pages/dev/AttemptPanel.tsx` | 녹음 제출과 결과 확인 화면 삭제 | 녹음 화면과 피드백 화면이 API에 연결되면 |
-| `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 콘텐츠 API를 연결하고 개발 기본 설정을 실제 서버로 바꾸면 |
+| `src/mocks/practice.ts` | 예시 동작과 연습 기록 정리 | 개발 기본 설정을 실제 서버로 바꾸면 |
 
 ## TODO(INTEGRATION) 실제 API와 백엔드 연동
 
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
-| `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | 실제 Google 로그인을 확인하고 콘텐츠 API가 만들어지면 |
+| `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | 실제 Google 로그인을 확인하면. 콘텐츠 API는 있음 |
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | 이메일 발송 계정을 받으면 |
-| `src/pages/SearchPage.tsx` | 검색 결과 표시 | 검색 API가 만들어지면 |
-| `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 만들어지면 |
+| `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
-| `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 콘텐츠 API가 만들어지면 |
+| `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 회원용 콘텐츠 API가 큐잉 문장을 보내면. 지금은 보내지 않음 |
 
 ## TODO(PENDING) 협의나 기관 승인 필요
 
@@ -51,7 +50,6 @@
 | `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역, 로그인 만료 처리 | 챗봇 담당과 협의하면 |
 | `src/services/api/practice.ts` | 녹음 제출, 결과 조회, 다시 분석의 주소와 형식 | `api.md` 5장이 확정되면 |
 | `src/mocks/practice.ts` | 녹음 제출, 결과 조회, 다시 분석 Mock | `api.md` 5장이 확정되면 |
-| `src/services/api/content.ts` | 동작 목록 주소 | 콘텐츠 목록 API가 확정되면 |
 | `src/types/content.ts` | 동작 정보 형식 | 콘텐츠 API가 확정되면 |
 | `src/pages/record/RecordPage.tsx` | 난이도 전달 방식 | 전달 방식이 확정되면 |
 | `src/pages/record/LevelSelect.tsx` | 추천 난이도 표시 | 추천 기준이 확정되면 |
@@ -60,7 +58,7 @@
 | `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내 | 처리 방법이 승인되면 |
 | `src/pages/settings/DeleteAccountPage.tsx` | 삭제 항목과 안내 문구 | 삭제·보관 기준이 승인되면 |
 | `vite.admin.config.ts` | 관리자 웹 폴더와 배포 주소 | 팀에서 위치와 주소를 정하면 |
-| `admin/router.tsx` | 현황, 콘텐츠·FAQ, 문의 화면 연결 | 기능 담당과 범위를 정하면 |
+| `admin/router.tsx` | 운영 현황 화면 연결 | 운영 지표의 집계 원천이 확정되면 |
 | `admin/mocks/server.ts` | OTP 실패 횟수와 잠금 시간(지금은 5번, 5분). 5분 대기와 20번 잠금은 서버에만 있음 | 제한 기준이 확정되면 |
 | `admin/pages/DeletionPage.tsx` | 실제 서버에서도 삭제 처리 허용. 서버(`backend/accounts/admin_views.py`)와 함께 바꾸기 | 삭제·보관 기준이 승인되면 |
 | `src/pages/my/ActivityGrid.tsx` | 연습한 날의 시작일과 주 경계 | 기준이 확정되면 |
