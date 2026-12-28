@@ -16,7 +16,9 @@ OUTPUT_NAME = "reformer_pages.json"
 FOOTER_PAGE = re.compile(r"(?m)^[ \t]*([1-9][0-9]{0,2})[ \t]*$")
 
 
-def extract_pages(pdf_path: Path) -> list[dict]:
+def extract_pages(
+    pdf_path: Path, *, printed_pages: dict[int, int] | None = None
+) -> list[dict]:
     pages = []
     with pdfplumber.open(pdf_path) as document:
         for pdf_page, page in enumerate(document.pages, start=1):
@@ -25,8 +27,10 @@ def extract_pages(pdf_path: Path) -> list[dict]:
             left, top, right, bottom = visible_page.bbox
             footer_area = visible_page.crop((left, top + page.height * 0.95, right, bottom))
             footer_numbers = set(FOOTER_PAGE.findall(footer_area.extract_text() or ""))
-            # This edition uses PDF page numbers in its printed footers.
-            printed_page = pdf_page if str(pdf_page) in footer_numbers else None
+            # Reformer defaults to matching PDF and printed numbers.
+            # Mat supplies the reviewed printed number for each mapped PDF page.
+            expected = pdf_page if printed_pages is None else printed_pages.get(pdf_page)
+            printed_page = expected if str(expected) in footer_numbers else None
             pages.append({
                 "pdf_page": pdf_page,
                 "printed_page": printed_page,

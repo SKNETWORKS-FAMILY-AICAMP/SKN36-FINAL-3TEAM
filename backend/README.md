@@ -379,3 +379,24 @@ uv run --locked python backend/manage.py prepare_content_catalog
 등록하고 수정할 수 있습니다. 등록 시 같은 ID의 기존 Neo4j 동작 노드가 있으면 그
 노드에 관리 정보를 추가합니다. 등록한 ID는 수정 시 유지합니다. 회원 콘텐츠 조회
 연동은 별도 작업이며 이 화면은 관리자용 메타데이터를 관리합니다.
+## 로컬 Mat PDF 청킹과 쪽수 검증
+
+합성 PDF를 임시로 생성하는 테스트입니다. 실제 Mat 교재나 데이터 폴더 없이 실행할 수 있습니다.
+
+```sh
+uv run --locked python -m unittest backend.contents.test_mat_chunking
+```
+
+권한과 최종 판본이 확인된 교재를 처리할 때는 PDF 뷰어에서 1부터 세는 쪽을 JSON 키로 지정합니다. 아래 값은 테스트 예시입니다. 한 쪽에 여러 동작이 있으면 동작별 구간을 확인한 뒤 적용 방식을 정합니다.
+
+```json
+{
+  "2": {"motion_id": "mat-demo-001", "motion_name": "Demo Mat Movement", "printed_page": 11}
+}
+```
+
+```sh
+uv run --locked python -m backend.contents.chunk_mat_pages --pdf data/mat/demo.pdf --page-map data/mat/demo-map.json --title "Synthetic Mat Manual" --edition "Demo v1" --output data/mat/demo-chunks.json
+```
+
+지정한 PDF 쪽만 청킹하고, 인쇄 쪽수는 해당 페이지 하단에서 확인합니다. JSON에는 PDF·인쇄 쪽수, 동작 ID·이름, 교재명·판본과 원본 해시를 저장합니다. 쪽수 불일치, 없는 페이지, 중복 매핑 키, 같은 동작 ID의 이름 충돌은 오류로 처리합니다. 실제 원본과 추출 결과는 승인된 내부 위치에 보관합니다.
