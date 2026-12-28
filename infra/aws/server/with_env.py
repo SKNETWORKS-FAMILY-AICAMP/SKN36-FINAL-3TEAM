@@ -27,6 +27,8 @@ ALLOWED = (
     "TEST_DATA_HOST",
     "TEST_DATA_DB",
     "ALLOWED_HOSTS",
+    "ADMIN_HOSTS",
+    "SITES_READY",  # 값은 up-check만 본다.
     "OTP_ENCRYPTION_KEYS",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",

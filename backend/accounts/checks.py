@@ -13,6 +13,7 @@ from .admin_otp import KeyUnavailable, get_cipher
 
 POSTGRES_VALUES = ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT"]
 CALLBACK_PATH = "/api/v1/auth/google/callback"
+SITES = "sites"  # 주소만 따로 확인할 때 쓰는 이름
 
 
 @register(Tags.security, deploy=True)
@@ -124,20 +125,51 @@ def is_strong_key():
     return not check_secret_key(None) and len(set(zip(steps, steps[1:], strict=False))) >= 30
 
 
+def is_domain(host):
+    """실제 도메인인지. https://, 포트, 경로, 끝의 점이 붙은 값과 localhost, IP는 아니다."""
+    try:
+        DomainNameValidator(accept_idna=False)(host)
+    except ValidationError:
+        return False
+    return not host.endswith(".")
+
+
 def is_real_callback():
-    """ALLOWED_HOSTS에 적은 실제 도메인으로 만든 주소와 한 글자도 다르지 않아야 한다.
+    """ALLOWED_HOSTS(회원 사이트)에 적은 실제 도메인으로 만든 주소와 한 글자도 다르지 않아야 한다.
 
     그래서 계정 정보(user@), 포트, ?, #, 공백, 끝의 / 같은 것이 붙으면 모두 틀린 값이다.
     localhost와 IP는 ALLOWED_HOSTS에 있어도 받지 않는다.
     """
-    for host in settings.ALLOWED_HOSTS:
-        if settings.GOOGLE_CALLBACK_URL == f"https://{host}{CALLBACK_PATH}":
-            try:
-                DomainNameValidator(accept_idna=False)(host)
-            except ValidationError:
-                return False
-            return True
-    return False
+    return any(
+        settings.GOOGLE_CALLBACK_URL == f"https://{host}{CALLBACK_PATH}" and is_domain(host)
+        for host in settings.MEMBER_HOSTS
+    )
+
+
+@register(SITES, deploy=True)
+def check_site_hosts(app_configs, **kwargs):
+    """회원과 관리자의 주소를 나눌 수 있는지. manage.py check --deploy를 실행할 때만 확인한다.
+
+    주소만 보려면 manage.py check --deploy --tag sites. AWS의 up-check가 쓴다.
+    Google이나 이메일을 아직 연결하지 않아도 주소가 맞으면 통과한다.
+    """
+    sites = {"ALLOWED_HOSTS": settings.MEMBER_HOSTS, "ADMIN_HOSTS": settings.ADMIN_HOSTS}
+    problems = []
+    for name, hosts in sites.items():
+        if not hosts:
+            problems.append(f"{name}가 없습니다.")
+        elif not all(map(is_domain, hosts)):
+            problems.append(f"{name}에 도메인이 아닌 값이 있습니다. https://, 포트, 경로 없이 적어야 합니다.")
+    if set(settings.ADMIN_HOSTS) & set(settings.MEMBER_HOSTS):
+        problems.append("ADMIN_HOSTS와 ALLOWED_HOSTS에 같은 주소가 있습니다. 그 주소에서는 관리자 API가 막힙니다.")
+    return [
+        Error(
+            problem,
+            hint="ALLOWED_HOSTS에는 회원 사이트, ADMIN_HOSTS에는 관리자 사이트의 주소만 적으세요.",
+            id="accounts.E004",
+        )
+        for problem in problems
+    ]
 
 
 @register(Tags.security, deploy=True)
@@ -150,7 +182,7 @@ def check_required_values(app_configs, **kwargs):
     values = {
         "DJANGO_DEBUG=False": not settings.DEBUG,
         "DJANGO_SECRET_KEY(무작위로 만든 50자 이상)": is_strong_key(),
-        "ALLOWED_HOSTS": settings.ALLOWED_HOSTS,
+        "ALLOWED_HOSTS": settings.MEMBER_HOSTS,
         # 프록시가 정말 없으면 0이라고 적는다. 적지 않은 것과 구분한다.
         **{name: os.environ.get(name) for name in ["TRUSTED_PROXY_COUNT", *POSTGRES_VALUES]},
         "POSTGRES_SSLROOTCERT(있는 파일)": Path(settings.POSTGRES_SSLROOTCERT).is_file(),
