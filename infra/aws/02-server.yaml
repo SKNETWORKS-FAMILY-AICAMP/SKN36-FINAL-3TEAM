@@ -55,6 +55,8 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/DJANGO_SECRET_KEY
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/POSTGRES_PASSWORD
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/POSTGRES_HOST
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/TEST_DATA_HOST
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/TEST_DATA_DB
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/ALLOWED_HOSTS
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/OTP_ENCRYPTION_KEYS
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_ID
@@ -108,6 +110,8 @@ Resources:
           dnf install -y git tar gzip awscli-2 aws-cfn-bootstrap
           repo=/opt/united-pilates/repo.git
           git clone --quiet --bare https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-FINAL-3TEAM.git $repo
+          # STEP 4보다 오래된 커밋으로는 만들지 않는다 (README.md의 "기준 커밋").
+          git -C $repo cat-file -e "${CommitSha}:infra/aws/server/check_migrations.py"
           work=$(mktemp -d)
           git -C $repo archive "${CommitSha}" infra/aws/server | tar -x -C $work
           bash $work/infra/aws/server/setup.sh "${CommitSha}"

@@ -100,6 +100,20 @@ def check_email(app_configs, **kwargs):
     ]
 
 
+@register(Tags.security, deploy=True)
+def check_test_data(app_configs, **kwargs):
+    """manage.py check --deploy를 실행할 때만 확인한다."""
+    if not settings.TEST_DATA_HOST and not settings.TEST_DATA_DB:
+        return []
+    return [
+        Warning(
+            "TEST_DATA_HOST나 TEST_DATA_DB가 있습니다. 테스트 회원과 가짜 기록을 만들 수 있는 서버로 보입니다.",
+            hint="공용 개발 서버에서만 적습니다. 운영에서는 두 값을 모두 지우세요.",
+            id="accounts.W005",
+        )
+    ]
+
+
 def is_strong_key():
     """Django 기본 검사(50자 이상, 다른 글자 5개 이상)에 더해, 같은 묶음의 반복이나 순서대로 이어진 글자를 찾는다.
 

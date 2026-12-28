@@ -1,0 +1,105 @@
+# 개발용 PostgreSQL 1대. 만들기 전과 만든 뒤에 할 일은 README.md의 "DB"에 있다.
+# 스택을 지워도 DB는 남는다. 남은 DB에는 비용이 계속 나온다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - PostgreSQL
+
+Parameters:
+  # dev만 받는다. 이 파일은 테스트 데이터 기능을 여는 값도 만들기 때문에 운영에 쓰지 않는다.
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+
+Resources:
+  # DB는 a 영역 1대뿐이지만, AWS가 가용 영역 2개 이상의 Subnet을 요구한다.
+  # DB가 남으면 쓰는 중인 아래 두 가지를 지울 수 없어 함께 남긴다.
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      DBSubnetGroupDescription: Private subnets without a route to the internet
+      SubnetIds: !Split
+        - ","
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-db-subnets
+
+  DatabaseSettings:
+    Type: AWS::RDS::DBParameterGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Family: postgres16
+      Description: TLS only, no member data in the logs
+      Parameters:
+        rds.force_ssl: "1"
+        password_encryption: scram-sha-256
+        # 오류 로그에 회원이 보낸 값이나 SQL이 남지 않게 한다.
+        log_error_verbosity: terse
+        log_min_error_statement: panic
+        log_statement: none
+        log_min_duration_statement: "-1"
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: db.t4g.micro
+      StorageType: gp3
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      # 관리 계정. DB와 앱 계정을 만들 때만 쓴다. 서버는 이 비밀번호를 읽을 수 없다.
+      MasterUsername: up_admin
+      MasterUserPassword: !Sub "{{resolve:ssm-secure:/united-pilates/${EnvironmentName}/db/MASTER_PASSWORD}}"
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      DBParameterGroupName: !Ref DatabaseSettings
+      VPCSecurityGroups:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-db-sg
+      PubliclyAccessible: false
+      MultiAZ: false
+      # 서버와 같은 영역. 다르면 주고받는 데이터에 요금이 붙는다.
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      CACertificateIdentifier: rds-ca-rsa2048-g1
+      DeletionProtection: true
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      # 아래 시각은 UTC. 시드니와 한국의 새벽이다.
+      PreferredBackupWindow: "16:00-16:30"
+      PreferredMaintenanceWindow: "sat:17:00-sat:17:30"
+      AutoMinorVersionUpgrade: true
+      AllowMajorVersionUpgrade: false
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}" }
+
+  # ---------- 서버가 읽는 설정 ----------
+  DatabaseHost:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/POSTGRES_HOST"
+      Type: String
+      Value: !GetAtt Database.Endpoint.Address
+
+  # 테스트 회원과 가짜 기록을 만들 수 있는 곳을 이 DB로 한정한다 (backend/accounts/local_only.py).
+  TestDataHost:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/TEST_DATA_HOST"
+      Type: String
+      Value: !GetAtt Database.Endpoint.Address
+
+  TestDataDb:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/TEST_DATA_DB"
+      Type: String
+      Value: pilates_dev
+
+Outputs:
+  DatabaseId:
+    Description: Used by the monitoring stack
+    Value: !Ref Database
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-database" }

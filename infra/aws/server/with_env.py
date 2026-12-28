@@ -7,6 +7,7 @@ settings.env의 값에 Parameter Store의 값을 덮어쓴다. 비밀 값은 디
 
 import json
 import os
+import pwd
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +24,8 @@ REQUIRED = ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD")
 ALLOWED = (
     *REQUIRED,
     "POSTGRES_HOST",
+    "TEST_DATA_HOST",
+    "TEST_DATA_DB",
     "ALLOWED_HOSTS",
     "OTP_ENCRYPTION_KEYS",
     "GOOGLE_CLIENT_ID",
@@ -56,7 +59,16 @@ def read_parameter_store():
     return values
 
 
+def check_server():
+    """STEP 3의 setup.sh로 만든 서버에는 마이그레이션 계정과 새 up-deploy가 없다. 배포하기 전에 여기서 멈춘다."""
+    try:
+        pwd.getpwnam("united-pilates-migrate")
+    except KeyError:
+        sys.exit("This server is too old for this version. Create the server stack again (infra/aws/README.md).")
+
+
 def main():
+    check_server()
     values = {**read_file(SETTINGS_FILE), **read_parameter_store()}
     missing = [name for name in REQUIRED if not values.get(name)]
     if missing:
