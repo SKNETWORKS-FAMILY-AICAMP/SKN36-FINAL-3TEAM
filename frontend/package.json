@@ -7,6 +7,8 @@
     "dev": "vite",
     "dev:admin": "vite --config vite.admin.config.ts",
     "build": "tsc -b && vite build && vite build --config vite.admin.config.ts",
+    "build:member": "tsc -b && vite build",
+    "build:admin": "tsc -b && vite build --config vite.admin.config.ts",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"

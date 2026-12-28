@@ -14,7 +14,7 @@
 | 3 | `03-database.yaml` | `united-pilates-dev-database` | 개발용 PostgreSQL과 접속 주소 설정 | 유료. 한 달에 약 21달러 |
 | 4 | `04-web.yaml` | `united-pilates-dev-web` | 회원·관리자 사이트의 CloudFront, 서버로 가는 길, 화면용 S3 | 개발에서 쓰는 양은 무료 범위 |
 
-화면 파일 배포와 녹음 저장소는 다음 단계에서 추가합니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
+화면 파일은 스택을 만든 뒤 [화면 배포](#화면-배포)의 명령으로 올립니다. 녹음 저장소는 다음 단계에서 추가합니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
 
 ### AWS 화면에서 만들기
 
@@ -337,7 +337,7 @@ sudo up-check
 - API는 저장(캐시)하지 않고 쿠키, 헤더, `?` 뒤를 모두 서버로 보냅니다. 오류도 저장하거나 바꾸지 않습니다.
 - API는 HTTPS만 받습니다. 화면은 HTTP로 열면 HTTPS로 이동합니다.
 - CloudFront가 `X-Forwarded-Proto: https`를 넣고 실제 접속 IP를 `X-Forwarded-For`의 맨 뒤에 붙입니다. 서버 앞의 프록시는 CloudFront 하나이므로 `TRUSTED_PROXY_COUNT=1`이 맞습니다.
-- 화면 파일은 아직 없어서 화면 주소는 403입니다. 화면 배포, 없는 화면 주소의 처리, 화면의 보안 헤더는 STEP 6에서 추가합니다.
+- 화면을 [배포](#화면-배포)하기 전에는 화면 주소가 403입니다.
 
 ### 회원과 관리자 API를 두 곳에서 막음
 
@@ -367,10 +367,10 @@ sudo up-check
 2. 아래 [보안 그룹 확인](#보안-그룹-확인)의 첫 번째 명령으로 AWS가 만든 보안 그룹의 번호를 찾습니다.
 3. 같은 파일로 스택을 업데이트하면서 그 번호를 `CloudFrontSecurityGroupId`에 넣습니다. 변경 목록에 `ServerFromCloudFront`의 `Add`만 있어야 합니다. 이제 이 CloudFront에서 오는 요청만 서버에 들어갑니다. [보안 그룹 확인](#보안-그룹-확인)의 두 번째 명령으로 확인합니다.
 4. 서버에서 `sudo systemctl restart united-pilates`를 실행합니다. 스택이 Parameter Store에 넣은 `ALLOWED_HOSTS`(회원 주소)와 `ADMIN_HOSTS`(관리자 주소)를 읽습니다. 이어서 `sudo up-check`를 실행하면 `Member and admin`과 API까지 확인됩니다.
-5. 스택의 **Outputs**에서 `MemberAddress`와 `AdminAddress`를 보고, 내 컴퓨터에서 실행합니다. 주소는 `https://` 없이 적습니다.
+5. 스택의 **Outputs**에서 `MemberAddress`와 `AdminAddress`를 보고, 내 컴퓨터에서 실행합니다. 주소는 `https://` 없이 적고, 버킷은 `WebFilesBucket`의 값을 적습니다.
 
    ```powershell
-   uv run python infra/aws/check_web.py 회원_주소 관리자_주소
+   uv run python infra/aws/check_web.py 회원_주소 관리자_주소 버킷
    ```
 
    마지막 줄 `RESULT`가 결론입니다. 데이터는 바뀌지 않습니다.
@@ -381,7 +381,8 @@ sudo up-check
    | `INCOMPLETE` | 틀린 것은 없지만 `NOT CHECKED`가 있음. 성공이 아님. 준비한 뒤 다시 실행 | 2 |
    | `FAILED` | 하나 이상 틀림 | 1 |
 
-   약관 문구를 넣지 않았으면 `API and database`가 `NOT CHECKED`이고 결론은 `INCOMPLETE`입니다.
+   약관 문구를 넣지 않았거나 화면을 배포하지 않았으면 그 항목이 `NOT CHECKED`이고 결론은 `INCOMPLETE`입니다. 버킷을 적지 않아도 마찬가지입니다.
+6. [화면 배포](#화면-배포)를 하고 5번을 다시 실행합니다.
 
 `ALLOWED_HOSTS`, `ADMIN_HOSTS`, `SITES_READY`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
 
@@ -470,30 +471,148 @@ uv run python infra/aws/check_login.py 회원_주소 관리자_주소
 - [ ] `sudo up-check`의 `Member and admin`이 `OK`이고, Parameter Store에 `SITES_READY`가 있음
 - [ ] `check_login.py`가 `ALL CHECKS PASSED`
 - [ ] [보안 그룹 확인](#보안-그룹-확인)의 두 명령이 기준에 맞고, EC2에 공인 IP가 없음
-- [ ] 관리자 주소에서 회원 화면 파일을, 회원 주소에서 관리자 화면 파일을 읽을 수 없음 (STEP 6에서 파일을 올린 뒤)
 - [ ] 서버를 떼고 다시 붙여도 두 사이트의 주소가 그대로이고, 위 두 명령이 다시 통과함
-
-### STEP 6 계획
-
-아직 만들지 않았습니다. **화면 파일에만 적용하고 `/api/*`와 `/healthz`의 설정은 바꾸지 않습니다.**
-
-| 할 일 | 방법 |
-|---|---|
-| 새로고침 | 화면 쪽(기본 동작)에만 CloudFront 함수를 붙여, 확장자가 없는 주소를 `/index.html`로 바꿔 읽음. `/api`로 시작하는 주소와 `/healthz`는 바꾸지 않음. 서버를 뗀 동안에도 API 주소가 화면으로 답하지 않게 하려는 것 |
-| 없는 파일 | `/assets/`의 없는 파일은 오류 그대로 둠. 첫 화면으로 바꾸면 화면이 하얗게 멈추는 까닭을 찾기 어려움 |
-| 저장 시간 | 이름에 해시가 있는 `/assets/*`는 1년(`immutable`), `index.html`은 매번 확인(`no-cache`), 나머지는 짧게. S3에 올릴 때 파일마다 `Cache-Control`을 붙임 |
-| 배포 순서 | `/assets/`를 먼저, `index.html`을 마지막에 올림. 열려 있는 화면이 깨지지 않게 이전 `/assets/`는 바로 지우지 않음 |
-| 보안 헤더 | 응답 헤더 정책을 화면 쪽에만 붙임. HSTS, `nosniff`, 다른 사이트의 화면 안에 넣기 금지, `Referrer-Policy`, CSP. CSP는 영상, 인라인 스타일, Google 로그인 이동을 막지 않는지 먼저 시험 |
-
-- `CustomErrorResponses`로 오류를 `index.html`로 바꾸는 방법은 **쓰지 않습니다.** 사이트 전체에 적용되어 API의 403, 404까지 HTML로 바뀝니다. 지금 있는 `ErrorCachingMinTTL: 0`만 그대로 둡니다.
-- 끝났다고 보는 기준: 배포 전후로 API의 400, 401, 403, 404, 405 응답의 상태 코드, 본문, 헤더가 같고, 두 확인 명령이 모두 통과함.
 
 ### 비용과 운영 전에 바꿀 것
 
-- 전송량 1TB와 요청 1,000만 번, 함수 실행 200만 번까지 매달 무료입니다. 넘으면 호주 기준 1GB에 약 0.114달러입니다. VPC origin의 별도 요금은 요금표에 없습니다. 화면용 S3는 쓴 만큼 나오지만 몇 MB라서 거의 없습니다. [CloudFront 요금](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
+- 전송량 1TB와 요청 1,000만 번, 함수 실행 200만 번까지 매달 무료입니다. 함수는 API와 화면 주소의 요청마다 한 번씩 실행되고, `/assets/` 파일에는 실행되지 않습니다. 넘으면 호주 기준 1GB에 약 0.114달러입니다. VPC origin의 별도 요금은 요금표에 없습니다. 화면용 S3는 쓴 만큼 나오지만 몇 MB라서 거의 없습니다. [CloudFront 요금](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
 - 방화벽(AWS WAF)과 접근 로그는 켜지 않았습니다. WAF는 유료이고, 로그는 STEP 9에서 정합니다.
 - CloudFront와 서버 사이는 AWS 내부망의 HTTP입니다. 개발 환경과 합성 데이터에만 허용한 예외이고, 운영은 HTTPS로 따로 만듭니다.
 - 기본 주소(`*.cloudfront.net`)는 오래된 TLS 1.0 접속도 받고, 이 설정을 바꿀 수 없습니다. 운영에서는 도메인과 인증서를 연결하고 TLS 1.2 이상만 받게 합니다.
+
+## 화면 배포
+
+회원 화면과 관리자 화면을 `deploy_web.py`로 **따로** 배포합니다. 다른 사이트는 바뀌지 않습니다.
+
+### 배포하기
+
+AWS 화면 위쪽의 **CloudShell**에서 실행합니다. `aws`, `git`, `npm`이 들어 있고 로그인도 되어 있습니다. 처음 한 번만 저장소를 받습니다.
+
+```bash
+git clone https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-FINAL-3TEAM.git
+cd SKN36-FINAL-3TEAM
+```
+
+먼저 그 커밋의 서버를 `up-deploy`로 배포하고, 이어서 화면을 배포합니다. 화면이 부르는 API가 서버에 먼저 있어야 합니다. `<SHA>`에는 dev에 병합된 커밋의 40자리 SHA를 넣습니다.
+
+```bash
+git pull origin dev
+python3 infra/aws/deploy_web.py member <SHA>
+python3 infra/aws/deploy_web.py admin <SHA>
+```
+
+마지막 줄이 `DONE`이면 성공입니다. 아니면 [결과 읽기](#결과-읽기)를 봅니다. `AWS CLI is too old`가 나오면 AWS CLI를 최신으로 바꿉니다. `npm`이 Node.js 버전이 맞지 않는다고 멈추면, Node.js와 AWS CLI를 설치하고 로그인한 컴퓨터에서 같은 명령을 실행합니다.
+
+### 배포할 때 하는 일
+
+| 순서 | 하는 일 | 실패하면 |
+|---|---|---|
+| 1 | 그 커밋의 파일만 새 폴더에 꺼내 빌드. 고치던 코드, 내 컴퓨터의 `.env`, `VITE_` 값은 들어가지 않음 | 멈춤. 사이트는 그대로 |
+| 2 | 빌드 결과에 Mock, `/dev` 화면, 모르는 종류의 파일이 있는지 검사 | 멈춤. 사이트는 그대로 |
+| 3 | `/assets/` 파일을 S3에 없을 때만 올림. 이미 있으면 SHA-256을 비교 | 내용이 다르면 멈춤. 덮어쓰지 않음. 사이트는 그대로 |
+| 4 | 이 버전의 `index.html`, 커밋 SHA, 모든 파일의 SHA-256을 `releases/`에 저장하고, S3의 파일을 다시 내려받아 비교 | 멈춤. 사이트는 그대로 |
+| 5 | 이 사이트를 잠그고 이력에 `running`으로 적음. 다른 배포나 되돌리기가 하는 중이면 멈춤 | 멈춤. 사이트는 그대로 |
+| 6 | `index.html`을 바꿈. 이때 새 화면으로 바뀜 | 이전 버전으로 되돌림. 처음 배포면 `index.html`을 지움 |
+| 7 | 사이트 주소에서 새 버전, SHA-256, 새로고침, 저장 시간, 보안 헤더, 교차 접근, S3 직접 접근을 확인 | 되돌리고, 되돌린 화면도 똑같이 확인 |
+| 8 | 이력에 결과를 저장하고, 저장한 뒤에 잠금을 풂 | 3번 해 보고 잠금을 남김 |
+
+회원 사이트와 관리자 사이트는 잠금이 따로라서 동시에 배포할 수 있습니다.
+
+바꾸는 파일은 `index.html` 하나뿐이라 서로 다른 버전의 파일이 섞이지 않습니다. `favicon.svg`도 배포할 때 이름에 해시를 넣어 `/assets/`로 옮깁니다. 그래서 `public/`에 새로 넣은 파일은 `index.html`에서만 쓸 수 있습니다. 코드에서 쓸 파일은 `import`로 불러옵니다.
+
+이전 `/assets/` 파일은 지우지 않습니다. 이름에 해시가 있어 겹치지 않고, 열려 있는 이전 화면이 계속 쓰며, 되돌릴 때도 필요합니다. 배포할 때마다 약 0.5MB씩 늘어납니다.
+
+### 결과 읽기
+
+| 마지막 줄 | 이력 | 뜻 | 할 일 |
+|---|---|---|---|
+| `DONE` | `done` | 새 버전이 올라갔고 확인도 통과함 | 없음 |
+| `STOPPED: member is ... This was checked` | `failed` | 이전 버전으로 되돌렸고, 그 화면이 정상인 것까지 확인함 | 위에 나온 까닭을 고치고 다시 배포 |
+| `BROKEN` (종료 코드 3) | `broken` | 되돌렸지만 그 화면도 정상이 아님. **정상 복구가 아님** | 아래 [화면이 정상이 아닐 때](#화면이-정상이-아닐-때) |
+| `STOPPED: not finished ... is locked` | `running` | 끝내지 못했고 잠금이 남음 | [도중에 꺼졌을 때](#도중에-꺼졌을-때) |
+| 그 밖의 `STOPPED` | 없음 | 아무것도 바꾸지 않음 | 나온 까닭을 봄 |
+
+### 화면이 정상이 아닐 때
+
+`--history`의 `BROKEN` 줄에 까닭이 남습니다. 잠금은 풀려 있으므로 바로 고칠 수 있습니다.
+
+- `missing or different files in S3`: S3의 파일이 없거나 배포한 것과 다릅니다. 함께 나온 `aws s3 rm` 명령으로 그 파일만 지우고, 적혀 있는 커밋을 다시 배포하면 새로 올라갑니다. 정상인 다른 버전으로 `--rollback`해도 됩니다. 배포를 시작할 때 이 말이 나오며 멈춰도 같습니다. 파일이 손상된 것이 아니라면 지우지 말고, 이름이 같은데 내용이 다른 까닭부터 찾습니다.
+- 그 밖의 말: 파일은 맞지만 사이트 주소로 열었을 때 틀린 것입니다. CloudFront나 `04-web.yaml`의 문제를 고친 뒤 `--rollback <지금 버전>`을 실행하면 같은 버전을 다시 확인합니다.
+
+### 이력과 되돌리기
+
+```bash
+python3 infra/aws/deploy_web.py member --history
+python3 infra/aws/deploy_web.py member --rollback <버전>
+```
+
+- 첫 줄 `NOW`가 지금 버전이고 그 아래가 최근 이력 20개입니다. 버전은 `배포한 시각(UTC)-커밋 SHA 앞 12자리-임의의 8자리`이고, 이력에도 따로 고유 ID가 있어 같은 순간에 배포해도 겹치지 않습니다.
+- 되돌릴 때는 다시 빌드하지 않습니다. 저장해 둔 파일의 SHA-256이 모두 맞을 때만 바꾸고 같은 확인을 합니다.
+- 화면만 되돌아갑니다. 서버와 DB는 그대로이므로, 이전 화면이 지금 API와 맞는지 먼저 봅니다.
+- `WARNING`이 나오면 이력에 없는 방법으로 S3를 바꾼 것입니다. 쓰려는 버전을 `--rollback`으로 다시 올리면 파일과 이력이 맞습니다.
+
+### 도중에 꺼졌을 때
+
+컴퓨터가 꺼지거나 네트워크가 끊겨 배포가 끝나지 못하면 잠금이 남고, 다음 배포와 되돌리기는 `another deploy ... is running`으로 멈춥니다. 시간이 지나도 저절로 풀리지 않습니다.
+
+1. `--history`를 실행합니다. `UNFINISHED` 줄에 언제 시작한 배포인지와 정리할 명령이 나옵니다.
+2. **그 배포를 하던 창이 닫혔는지 확인합니다.** 다른 사람이 하던 배포면 그 사람에게 묻습니다. 아직 열려 있으면 `Ctrl+C`로 멈춥니다. 스스로 되돌리고 잠금도 풉니다.
+3. 나온 명령을 실행합니다. `<ID>`는 그 배포의 고유 ID입니다.
+
+```bash
+python3 infra/aws/deploy_web.py member --recover <ID>
+```
+
+| 꺼진 때 | 정리한 결과 |
+|---|---|
+| 새 화면으로 바뀌기 전 | 이전 버전 그대로인 것을 확인하고 `failed`로 기록 |
+| 바뀐 뒤 | 파일과 화면을 확인해 통과하면 `done`으로 기록. 아니면 되돌리고 `failed`나 `broken`으로 기록 |
+| 결과를 저장하지 못함 | 위와 같음. 실제로 올라가 있는 버전을 기록 |
+
+- 배포는 15초마다 S3에 신호를 남깁니다. `--recover`는 60초 동안 지켜보고, 신호가 오면 `still running`으로 거절합니다. 오래 걸리는 배포도 건드리지 않습니다.
+- 컴퓨터가 잠자기였거나 네트워크만 끊겨 신호가 없었더라도 안전합니다. `--recover`가 `index.html`과 이력의 ETag를 바꾸므로, 멈췄던 배포가 나중에 다시 움직이면 S3가 쓰기를 거절하고 그 배포는 `--recover took over`로 끝납니다.
+- `locks/`와 `history/`의 파일을 손으로 지우거나 고치지 않습니다. 위의 보호가 사라집니다.
+- 첫 배포가 멈췄다가 다시 움직인 경우에만 `This site is not ready yet.`이라는 빈 화면이 남을 수 있습니다. 다음 배포가 바꿉니다.
+
+### 화면 주소, 캐시, 보안 헤더
+
+`/api/*`와 `/healthz`의 설정은 바꾸지 않았습니다. 아래는 화면 파일에만 적용됩니다.
+
+| 항목 | 내용 |
+|---|---|
+| 바로 접속, 새로고침 | `/my`처럼 파일이 아닌 주소는 CloudFront 함수가 `index.html`을 줌. 없는 `/assets/` 파일과 API 주소는 오류 그대로 |
+| 오류 | `CustomErrorResponses`로 오류를 화면으로 바꾸지 않음. 바꾸면 API의 403, 404까지 HTML이 됨 |
+| `/assets/*` 캐시 | 브라우저와 CloudFront 모두 1년(`immutable`). 내용이 바뀌면 이름도 바뀜 |
+| `index.html` 캐시 | `no-cache`이고 CloudFront의 최소 저장 시간(TTL)도 0초(`ScreenCache`). 쓸 때마다 새것인지 확인하므로 캐시를 따로 비우지 않음 |
+| HSTS | 3600초. Django와 같음 |
+| CSP | 우리 사이트의 코드만 실행. 다른 사이트의 화면 안에 넣을 수 없음 |
+| 마이크 | 회원 사이트만 허용. 카메라와 위치는 모두 막음 |
+
+CSP에서 예외로 허용한 것과 까닭:
+
+| 사이트 | 허용 | 까닭 |
+|---|---|---|
+| 회원 | `form-action`에 `accounts.google.com` | Google 로그인은 폼으로 시작하고, Chrome과 Safari는 옮겨 간 주소까지 확인함 |
+| 회원 | 영상과 소리의 `https:`, `http:` | 콘텐츠 영상과 자막은 관리자가 외부 주소를 넣음. `http://`는 `https://`로 바꿔 읽으므로, 그 서버가 HTTPS를 지원해야 재생됨 |
+| 회원 | 영상과 소리의 `blob:` | 방금 녹음한 소리를 서버에 보내기 전에 들을 때 필요함 |
+| 둘 다 | 그림의 `data:` | 작은 SVG는 빌드할 때 파일 안에 들어감 |
+
+화면에 아래 기능을 추가하면 `04-web.yaml`의 CSP도 함께 봅니다. `npm run dev`에는 CSP가 없어서 배포한 뒤에야 막힌 것이 보입니다.
+
+- 외부 API, 글꼴, 그림, 다른 사이트의 화면(YouTube 등)을 직접 불러오기
+- 녹음을 변환하는 AudioWorklet이나 Worker. `blob:`이나 `data:` 주소로 만들면 막히므로 `/assets/`의 파일로 둡니다. 작은 파일은 빌드할 때 `data:`로 바뀔 수 있습니다.
+
+### 실제 AWS에서 확인할 것
+
+자동 테스트와 흉내 낸 CloudFront·S3에서만 확인했습니다. **실제 AWS에서는 아직 해 보지 않았습니다.**
+
+- [ ] 두 사이트를 배포한 뒤 `check_web.py`에 버킷 이름까지 넣어 `ALL CHECKS PASSED`
+- [ ] 화면을 연 채로 새로 배포해도 열린 화면이 깨지지 않고, 새로고침하면 새 화면이 나옴
+- [ ] `--rollback` 뒤 이전 화면이 나오고 `--history`에 남음
+- [ ] 배포하는 동안 같은 사이트를 다른 창에서 배포하면 멈추고, 배포 창을 강제로 닫은 뒤 `--recover`로 정리됨. 배포하는 중에는 `--recover`가 거절됨
+- [ ] Chrome, Safari, Firefox의 개발자 도구에 CSP 오류가 없음
+- [ ] 실제 Google 계정으로 로그인하고 회원 화면으로 돌아옴 (STEP 8)
+- [ ] 콘텐츠 영상과 자막, 저장한 녹음이 재생됨 (녹음은 STEP 7)
 
 ## 네트워크
 
@@ -516,7 +635,6 @@ SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 
 | 단계 | 파일 | 설정 |
 |---|---|---|
-| 6 | `04-web.yaml` | 화면 파일 배포와 [STEP 6 계획](#step-6-계획)의 설정 |
 | 7 | `05-recordings.yaml` | `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`, 공개 차단, 저장·전송 암호화, 버전 관리 끔(삭제한 녹음이 남지 않도록) |
 
 - DB와 녹음 스택은 종료 방지도 켭니다. 남긴 DB와 버킷은 스택을 지운 뒤에도 비용이 나옵니다.

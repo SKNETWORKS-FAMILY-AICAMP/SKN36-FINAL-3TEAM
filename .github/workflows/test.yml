@@ -90,3 +90,9 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Build has no mock or dev screens
+        run: |
+          python3 ../infra/aws/deploy_web.py member --inspect dist
+          python3 ../infra/aws/deploy_web.py admin --inspect dist-admin
+      - name: Web deploy tool works
+        run: python3 -m unittest discover --start-directory ../infra/aws
