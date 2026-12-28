@@ -28,6 +28,7 @@ from accounts.test_admin import (
 )
 from accounts.test_consents import add_version
 from accounts.test_login import FAST_HASH, JSON, add_member
+from inquiries.models import Inquiry
 from practice.models import Attempt, EvaluationResult, Recording
 
 SEARCH = "/admin/members/search"
@@ -46,6 +47,11 @@ ADDRESSES = [
 
 
 FAQ_ADDRESSES = [("get", "faqs"), ("post", "faqs"), ("patch", "faqs/{faq}")]
+INQUIRY_ADDRESSES = [
+    ("get", "inquiries"),
+    ("get", "inquiries/{inquiry}"),
+    ("post", "inquiries/{inquiry}/reply"),
+]
 
 
 def snapshot():
@@ -114,8 +120,8 @@ class MembersTestCase(AdminTestCase):
             return browser.get(f"/admin/{path}", **headers)
         return browser.send(method, f"/admin/{path}", {}, **headers)
 
-    def fill(self, path, request):
-        return path.format(user=request.user_id, request=request.pk, faq=1)
+    def fill(self, path, request, inquiry_id=1):
+        return path.format(user=request.user_id, request=request.pk, faq=1, inquiry=inquiry_id)
 
 
 @FAST_HASH
@@ -137,13 +143,13 @@ class AccessTests(MembersTestCase):
         walk(get_resolver().url_patterns)
         listed = {
             path.replace("{user}", "<int:user_id>").replace("{request}", "<int:request_id>")
-                .replace("{faq}", "<int:faq_id>")
+                .replace("{faq}", "<int:faq_id>").replace("{inquiry}", "<int:inquiry_id>")
             for _, path in self.access_addresses()
         }
         self.assertEqual(found, LOGIN_ADDRESSES | listed)
 
     def access_addresses(self):
-        return [(method, path) for method, path, _ in ADDRESSES] + FAQ_ADDRESSES
+        return [(method, path) for method, path, _ in ADDRESSES] + FAQ_ADDRESSES + INQUIRY_ADDRESSES
 
     def check_view(self, path, view):
         self.assertEqual(view.permission_classes, [admin_auth.Admin], path)
@@ -154,6 +160,7 @@ class AccessTests(MembersTestCase):
 
     def test_direct_calls_without_otp_are_refused(self):
         request = self.add_request(days=8)
+        inquiry = Inquiry.objects.create(user=self.user, body="Test inquiry")
         guest, waiting, member = AdminBrowser(), AdminBrowser(), AdminBrowser()
         waiting.sign_in()
         member.login()  # 탈퇴 중이어도 로그인은 된다.
@@ -162,7 +169,7 @@ class AccessTests(MembersTestCase):
         swapped.client.cookies[COOKIE] = member.client.cookies["sessionid"].value
         before, logs = snapshot(), AdminLog.objects.count()
         for method, path in self.access_addresses():
-            path = self.fill(path, request)
+            path = self.fill(path, request, inquiry.pk)
             for browser, status, code in [
                 (guest, 401, "AUTH_REQUIRED"),
                 (waiting, 403, "OTP_REQUIRED"),
@@ -178,9 +185,10 @@ class AccessTests(MembersTestCase):
 
     def test_csrf(self):
         request = self.add_request(days=8)
+        inquiry = Inquiry.objects.create(user=self.user, body="Test inquiry")
         for method, path in self.access_addresses():
             if method != "get":
-                address = f"/api/v1/admin/{self.fill(path, request)}"
+                address = f"/api/v1/admin/{self.fill(path, request, inquiry.pk)}"
                 response = getattr(self.browser.client, method)(address, "{}", content_type=JSON)
                 self.assertError(response, 403, "CSRF_FAILED")
 

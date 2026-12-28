@@ -52,3 +52,39 @@ class MemberInquiryTests(TestCase):
             self.client.post(URL, {"body": "Test"}, content_type="application/json").status_code,
             401,
         )
+
+    def test_admin_reply_is_saved_and_only_visible_to_owner(self):
+        from accounts.models import AdminLog
+        from accounts.test_admin import AdminBrowser, USE_KEY, add_admin
+
+        with USE_KEY:
+            admin, key = add_admin()
+            browser = AdminBrowser()
+            self.assertEqual(browser.enter(key).status_code, 200)
+            inquiry = Inquiry.objects.create(user=self.member, body="Practice question")
+            Inquiry.objects.create(user=self.other, body="Private inquiry from another member")
+            base = "/admin/inquiries"
+            detail = f"{base}/{inquiry.pk}"
+            self.assertEqual(browser.get(f"{base}?pageSize=1").json()["total"], 2)
+            self.assertIsNone(browser.get(detail).json()["answer"])
+            self.assertEqual(browser.get(f"{base}/999999").status_code, 404)
+            self.assertEqual(browser.send("post", f"{base}/999999/reply", {"answer": "A"}).status_code, 404)
+            self.assertEqual(browser.send("post", f"{detail}/reply", {"answer": "  "}).status_code, 400)
+
+            payload = browser.send("post", f"{detail}/reply", {"answer": "  First answer  "})
+            self.assertEqual(payload.status_code, 200, payload.content)
+            self.assertEqual(payload.json()["answer"], "First answer")
+            inquiry.refresh_from_db()
+            self.assertEqual(inquiry.answered_by_id, admin.pk)
+            self.assertIsNotNone(inquiry.answered_at)
+            self.assertEqual(
+                browser.send("post", f"{detail}/reply", {"answer": "Second answer"}).status_code,
+                409,
+            )
+            self.assertEqual(
+                list(AdminLog.objects.filter(action="inquiry_reply").values_list("target_id", flat=True)),
+                [str(inquiry.pk)],
+            )
+            self.sign_in()
+            [item] = self.client.get(URL).json()["items"]
+            self.assertEqual((item["id"], item["answer"]), (str(inquiry.pk), "First answer"))
