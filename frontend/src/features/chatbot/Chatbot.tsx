@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getErrorCode, request } from '../../services/api/client'
 import './chatbot.css'
 
 type ChatMessage = {
@@ -7,18 +8,16 @@ type ChatMessage = {
   sources: string[]
 }
 
-function readCsrfToken() {
-  return document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1]
-}
-
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [submittedQuestions, setSubmittedQuestions] = useState<ChatMessage[]>([])
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState('')
-  const isOverLimit = question.length > 100
-  const excessCharacters = question.length - 100
+  const characterCount = Array.from(question.trim()).length
+  const isOverLimit = characterCount > 100
+  const excessCharacters = characterCount - 100
+  const sendingRef = useRef(false)
   const conversationRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -30,44 +29,14 @@ export default function Chatbot() {
 
   async function sendQuestion() {
     const text = question.trim()
-    if (!text || isOverLimit || isSending) return
+    if (!text || isOverLimit || sendingRef.current) return
 
-    setError('')
-    if (import.meta.env.DEV && text === '근거 없음 테스트') {
-      setSubmittedQuestions((previous) => [
-        ...previous,
-        {
-          text,
-          answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
-          sources: [],
-        },
-      ])
-      setQuestion('')
-      return
-    }
-
+    sendingRef.current = true
     setIsSending(true)
+    setError('')
 
     try {
-      let token = readCsrfToken()
-      if (!token) {
-        const health = await fetch('/api/health/')
-        if (!health.ok) throw new Error('Could not connect to RingRing AI.')
-        token = readCsrfToken()
-      }
-      if (!token) throw new Error('Could not start a secure request.')
-
-      const response = await fetch('/api/chat/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': token,
-        },
-        body: JSON.stringify({ question: text }),
-      })
-      if (!response.ok) throw new Error('Could not send your question.')
-
-      const data: { answer?: unknown; sources?: unknown } = await response.json()
+      const data = await request<{ answer?: unknown; sources?: unknown }>('POST', '/chat', { question: text })
       if (typeof data.answer !== 'string') throw new Error('Invalid chatbot response.')
 
       const answer = data.answer
@@ -77,9 +46,12 @@ export default function Chatbot() {
 
       setSubmittedQuestions((previous) => [...previous, { text, answer, sources }])
       setQuestion('')
-    } catch {
-      setError('Could not send your question. Please try again.')
+    } catch (cause) {
+      setError(getErrorCode(cause) === 'TEMPORARILY_UNAVAILABLE'
+        ? 'RingRing AI is temporarily unavailable. Please try again later.'
+        : 'Could not send your question. Please try again.')
     } finally {
+      sendingRef.current = false
       setIsSending(false)
     }
   }
@@ -131,7 +103,7 @@ export default function Chatbot() {
           }}
         />
         <div id="chatbot-question-count">
-          <span className="chatbot-current-count">{question.length}</span>
+          <span className="chatbot-current-count">{characterCount}</span>
           {' / 100'}
           {isOverLimit && (
             <p>
