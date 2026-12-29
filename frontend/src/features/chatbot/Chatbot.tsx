@@ -8,6 +8,7 @@ import { useErrorMessage } from '../../components/useErrorMessage'
 import { askQuestion, MAX_QUESTION_LENGTH, type ChatAnswer } from '../../services/api/chat'
 import { getErrorCode } from '../../services/api/client'
 import styles from './Chatbot.module.css'
+import { useVisibleArea } from './useVisibleArea'
 
 type ChatMessage = ChatAnswer & { question: string }
 
@@ -60,6 +61,8 @@ export default function Chatbot() {
       launcher?.focus({ preventScroll: true })
     }
   }, [isOpen])
+
+  useVisibleArea(panelRef, isOpen)
 
   async function sendQuestion() {
     if (!canSend || sendingRef.current) return

@@ -150,6 +150,7 @@ it.each([
   ['연결 끊김', (r: Reply) => r.reject(new TypeError('offline')), 'Could not connect.'],
   ['사용량 초과', (r: Reply) => r.resolve(reply(429, { code: 'RATE_LIMITED' })), 'Too many attempts.'],
   ['서버 오류', (r: Reply) => r.resolve(new Response('<html>', { status: 502 })), 'Something went wrong.'],
+  ['빈 답변', (r: Reply) => r.resolve(reply(200, { answer: '  \n ', sources: [] })), 'Something went wrong.'],
   ['답변이 없는 응답', (r: Reply) => r.resolve(reply(200, { sources: [] })), 'Something went wrong.'],
 ])('%s 뒤에 질문을 남기고 다시 보낼 수 있다', async (_name, fail, message) => {
   const { replies } = await openWithServer()

@@ -22,14 +22,14 @@ function isMotionLink(link: Partial<MotionLink> | null): link is MotionLink {
   )
 }
 
-/** 답변이 없으면 오류로 처리하고, 형식이 맞지 않는 출처와 링크는 뺍니다. */
+/** 답변이 없거나 비어 있으면 오류로 처리하고, 형식이 맞지 않는 출처와 링크는 뺍니다. */
 export async function askQuestion(question: string): Promise<ChatAnswer> {
   const { answer, sources, motionLinks } = await request<Partial<Record<keyof ChatAnswer, unknown>>>(
     'POST',
     '/chat',
     { question },
   )
-  if (typeof answer !== 'string') throw new Error('Invalid chatbot response.')
+  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Invalid chatbot response.')
 
   return {
     answer,

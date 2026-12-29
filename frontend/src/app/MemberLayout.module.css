@@ -106,6 +106,14 @@
   background: var(--color-selected);
 }
 
+/* 글을 쓰는 동안 키보드 위에서 입력칸과 버튼을 가리지 않게 챗봇 버튼을 숨깁니다. Tab으로 옮겨 가면 다시 보입니다. */
+@media (max-width: 599px), (pointer: coarse) {
+  .layout:has(> .content :is(textarea, input:not([type='checkbox'], [type='radio'])):focus) > .chatbot > button {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* 챗봇이 화면을 덮은 동안에는 뒤쪽 화면으로 초점이 가지 않게 합니다. */
 @media (max-width: 599px) {
   .layout:has(> .chatbot:not([hidden]) > section:not([hidden])) > :not(.chatbot) {

@@ -25,9 +25,11 @@ it('형식이 맞지 않는 출처와 동작 링크는 빼고 돌려준다', asy
   expect(request).toHaveBeenCalledExactlyOnceWith('POST', '/chat', { question: 'Question' })
 })
 
-it('출처와 링크가 없으면 빈 목록이고, 답변이 없으면 오류로 처리한다', async () => {
+it('출처와 링크가 없으면 빈 목록이고, 답변이 없거나 비어 있으면 오류로 처리한다', async () => {
   vi.mocked(request).mockResolvedValue({ answer: 'Answer' })
   expect(await askQuestion('Question')).toEqual({ answer: 'Answer', sources: [], motionLinks: [] })
-  vi.mocked(request).mockResolvedValue({ sources: [] })
-  await expect(askQuestion('Question')).rejects.toThrow('Invalid chatbot response.')
+  for (const answer of [undefined, null, '', ' \n\t\u3000 ']) {
+    vi.mocked(request).mockResolvedValue({ answer, sources: ['Synthetic notes · p. 2'] })
+    await expect(askQuestion('Question')).rejects.toThrow('Invalid chatbot response.')
+  }
 })
