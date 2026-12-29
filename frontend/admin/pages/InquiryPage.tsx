@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import Button from '../../src/components/Button'
+import Modal from '../../src/components/Modal'
 import Notice from '../../src/components/Notice'
+import { useLeaveGuard } from '../../src/components/useLeaveGuard'
 import { getErrorCode } from '../../src/services/api/client'
 import { getInquiry, replyToInquiry, type AdminInquiry } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { formatDateTime, getErrorText } from '../text'
+import BackButton from './BackButton'
 import DetailState from './DetailState'
 import styles from './InquiriesPage.module.css'
 import { useDetail } from './useDetail'
@@ -18,7 +21,7 @@ export default function InquiryPage() {
 
   return (
     <>
-      <Link to="/inquiries">목록으로</Link>
+      <BackButton listPath="/inquiries" />
       <h1 className={styles.title}>문의 상세</h1>
       {detail.status === 'ready'
         ? <InquiryReply key={inquiryId} inquiry={detail.data} reload={detail.reload} />
@@ -30,12 +33,18 @@ export default function InquiryPage() {
 function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () => void }) {
   const [saved, setSaved] = useState(inquiry)
   const [draft, setDraft] = useState('')
+  const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
+  const leaveGuard = useLeaveGuard(!saved.answer && draft.trim() !== '')
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (draft.trim()) setAsking(true)
+  }
+
+  async function send() {
     const answer = draft.trim()
     if (!answer || saved.answer || inFlight.current) return
     inFlight.current = true
@@ -48,6 +57,7 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
       setError(code === 'INVALID_STATE' ? '이미 답변이 등록된 문의예요.' : getErrorText(code))
     } finally {
       inFlight.current = false
+      setAsking(false)
       setSaving(false)
     }
   }
@@ -69,11 +79,11 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
             <p className={styles.message}>{saved.answer}</p>
           </>
         ) : (
-          <form className={styles.reply} onSubmit={submit}>
+          <form className={styles.reply} onSubmit={confirm}>
             <label htmlFor="admin-inquiry-answer">답변 내용</label>
             <textarea id="admin-inquiry-answer" value={draft} onChange={(event) => setDraft(event.target.value)}
               maxLength={2000} rows={5} disabled={saving} required />
-            <div><Button type="submit" loading={saving} disabled={!draft.trim()}>답변 등록</Button></div>
+            <div><Button type="submit" disabled={saving || !draft.trim()}>답변 등록</Button></div>
           </form>
         )}
         {error && (
@@ -83,6 +93,21 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
           </div>
         )}
       </section>
+      <Modal
+        open={asking}
+        title="이 답변을 등록할까요?"
+        onClose={() => !saving && setAsking(false)}
+        actions={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={() => setAsking(false)}>더 고치기</Button>
+            <Button loading={saving} onClick={() => void send()}>등록</Button>
+          </>
+        }
+      >
+        <p>등록하면 회원에게 바로 보이고, 고치거나 지울 수 없어요.</p>
+        <p className={styles.confirm}>{draft.trim()}</p>
+      </Modal>
+      {leaveGuard.dialog}
     </div>
   )
 }

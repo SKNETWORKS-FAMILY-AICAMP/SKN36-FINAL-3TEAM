@@ -5,7 +5,7 @@ import { useAdmin } from './context'
 import { getHomePath } from './state'
 
 /** 지금 상태에서 열 수 없는 화면이면 맞는 화면으로 보냅니다. */
-export default function AdminGate({ allow }: { allow: '/login' | '/login/otp' | '/members' }) {
+export default function AdminGate({ allow }: { allow: '/login' | '/login/otp' | '/dashboard' }) {
   const { state, refresh } = useAdmin()
   const home = getHomePath(state)
 

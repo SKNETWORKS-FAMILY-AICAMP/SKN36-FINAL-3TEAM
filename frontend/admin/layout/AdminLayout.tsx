@@ -4,6 +4,7 @@ import nav from '../../src/app/MemberLayout.module.css'
 import Brand from '../../src/components/Brand'
 import Icon, { type IconName } from '../../src/components/Icon'
 import Notice from '../../src/components/Notice'
+import { askBeforeLeaving } from '../../src/components/useLeaveGuard'
 import { getErrorCode } from '../../src/services/api/client'
 import { useAdmin } from '../session/context'
 import { getErrorText } from '../text'
@@ -60,7 +61,7 @@ export default function AdminLayout() {
             <div className={styles.brand}><Brand /></div>
             <p>관리자 전용 웹</p>
           </div>
-          <button type="button" disabled={signingOut} onClick={() => void handleSignOut()}>로그아웃</button>
+          <button type="button" disabled={signingOut} onClick={() => askBeforeLeaving(() => void handleSignOut())}>로그아웃</button>
         </header>
         <main id="main" className={nav.main} tabIndex={-1}>
           <div className={styles.page}>

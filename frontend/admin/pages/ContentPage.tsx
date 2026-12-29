@@ -1,16 +1,19 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Notice from '../../src/components/Notice'
-import { LoadingView } from '../../src/components/StatusView'
+import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { getErrorCode } from '../../src/services/api/client'
 import { getContents, saveContent, type AdminContent } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { getErrorText } from '../text'
 import Pager from './Pager'
+import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
+import { useEditor } from './useEditor'
 import styles from './ContentForm.module.css'
+
+const apparatusText = { mat: 'Mat', reformer: 'Reformer' }
 
 const contentErrors: Record<string, string> = {
   CONTENT_ID_EXISTS: '이미 등록된 동작 ID예요. 목록에서 기존 동작을 선택해 수정해 주세요.',
@@ -23,16 +26,13 @@ export default function ContentPage() {
   const [page, setPage] = useState(1)
   const load = useCallback((automatic: boolean) => getContents(page, automatic), [page])
   const list = useAdminLoad(load)
-  const [editing, setEditing] = useState<AdminContent | null>(null)
-  const [formVersion, setFormVersion] = useState(0)
+  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminContent>()
   const pending = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
-  function select(content: AdminContent | null) {
-    setEditing(content)
-    setFormVersion((version) => version + 1)
+  function clearMessages() {
     setError('')
     setStatus('')
   }
@@ -84,7 +84,7 @@ export default function ContentPage() {
     setSaving(true)
     try {
       const saved = await saveContent(content, editing !== null)
-      select(saved)
+      show(saved)
       setStatus('콘텐츠를 저장했어요.')
       list.reload()
     } catch (cause) {
@@ -100,19 +100,28 @@ export default function ContentPage() {
     <>
       <div className={styles.heading}>
         <h1>콘텐츠 관리</h1>
-        <button type="button" onClick={() => select(null)} disabled={saving}>새 콘텐츠</button>
-        <Link to="/contents/faqs">FAQ 관리</Link>
+        <Button disabled={saving} onClick={() => select(null, clearMessages)}>새 콘텐츠</Button>
       </div>
+      <SectionTabs section="contents" />
       {list.status === 'loading' && <LoadingView />}
       {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
       {list.status === 'ready' && (
         <>
-          {list.data.items.length === 0 && <p>등록된 콘텐츠가 없어요.</p>}
+          {list.data.items.length === 0 && <MessageView kind="empty" title="등록된 콘텐츠가 없어요" />}
           <ul className={styles.list}>
             {list.data.items.map((content) => (
               <li key={content.motionId}>
-                <button type="button" disabled={saving} onClick={() => select(content)}>
-                  {content.name} ({content.motionId})
+                <button
+                  type="button"
+                  aria-current={editing?.motionId === content.motionId || undefined}
+                  disabled={saving}
+                  onClick={() => select(content, clearMessages)}
+                >
+                  <strong>{content.name}</strong>
+                  <span>{content.motionId} · {apparatusText[content.apparatus]}</span>
+                  <span className={styles.badge} data-on={content.published}>
+                    {content.published ? '공개' : '비공개'}
+                  </span>
                 </button>
               </li>
             ))}
@@ -120,8 +129,8 @@ export default function ContentPage() {
           <Pager {...list.data} onMove={setPage} />
         </>
       )}
-      <form key={formVersion} className={styles.form} onSubmit={submit}>
-        <h2>{editing ? '콘텐츠 수정' : '콘텐츠 등록'}</h2>
+      <form key={version} className={styles.form} onChange={markDirty} onSubmit={submit}>
+        <h2 ref={headingRef} tabIndex={-1}>{editing ? '콘텐츠 수정' : '콘텐츠 등록'}</h2>
         <fieldset disabled={saving}>
           <legend>동작 정보</legend>
           <label>동작 ID
@@ -133,8 +142,7 @@ export default function ContentPage() {
           </label>
           <label>기구
             <select name="apparatus" defaultValue={editing?.apparatus ?? 'mat'}>
-              <option value="mat">Mat</option>
-              <option value="reformer">Reformer</option>
+              {Object.entries(apparatusText).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
         </fieldset>
@@ -185,6 +193,7 @@ export default function ContentPage() {
       </form>
       {status && <p role="status">{status}</p>}
       {error && <Notice kind="alert">{error}</Notice>}
+      {dialog}
     </>
   )
 }

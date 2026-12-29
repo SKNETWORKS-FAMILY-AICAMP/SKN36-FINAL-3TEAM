@@ -7,8 +7,8 @@ import { useTitle } from '../layout/useTitle'
 import { deletionStatusText, formatDateTime, getMemberName } from '../text'
 import type { DeletionStatus } from '../types'
 import styles from './Members.module.css'
-import MemberTabs from './MemberTabs'
 import Pager from './Pager'
+import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 
 const statuses = Object.keys(deletionStatusText) as DeletionStatus[]
@@ -55,7 +55,7 @@ export default function DeletionsPage() {
   return (
     <>
       <h1>탈퇴 요청</h1>
-      <MemberTabs />
+      <SectionTabs section="members" />
       <label className={styles.filter}>
         상태
         <select
