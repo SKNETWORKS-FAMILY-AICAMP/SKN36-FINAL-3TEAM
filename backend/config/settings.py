@@ -178,6 +178,8 @@ NEO4J_URI = os.environ.get('NEO4J_URI', '')
 NEO4J_USER = os.environ.get('NEO4J_USER', '')
 NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', '')
 NEO4J_DATABASE = os.environ.get('NEO4J_DATABASE', 'neo4j')
+MEMBER_CHAT_RETRIEVAL = os.environ.get('MEMBER_CHAT_RETRIEVAL', '').lower() == 'true'
+MEMBER_CHAT_MODEL = os.environ.get('MEMBER_CHAT_MODEL', 'qwen3:8b')
 
 
 # 관리자 (docs/policies/security.md 2장)

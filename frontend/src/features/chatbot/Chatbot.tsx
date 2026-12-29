@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { getErrorCode, request } from '../../services/api/client'
 import './chatbot.css'
+
+type MotionLink = { motionId: string; name: string }
 
 type ChatMessage = {
   text: string
   answer: string
   sources: string[]
+  motionLinks: MotionLink[]
 }
 
 export default function Chatbot() {
@@ -36,7 +40,7 @@ export default function Chatbot() {
     setError('')
 
     try {
-      const data = await request<{ answer?: unknown; sources?: unknown }>('POST', '/chat', { question: text })
+      const data = await request<{ answer?: unknown; sources?: unknown; motionLinks?: unknown }>('POST', '/chat', { question: text })
       if (typeof data.answer !== 'string') throw new Error('Invalid chatbot response.')
 
       const answer = data.answer
@@ -44,7 +48,15 @@ export default function Chatbot() {
         ? data.sources.filter((source): source is string => typeof source === 'string')
         : []
 
-      setSubmittedQuestions((previous) => [...previous, { text, answer, sources }])
+      const motionLinks = Array.isArray(data.motionLinks)
+        ? data.motionLinks.filter((link): link is MotionLink =>
+          typeof link?.motionId === 'string'
+          && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(link.motionId)
+          && link.motionId.length <= 64
+          && typeof link.name === 'string' && link.name.trim().length > 0)
+        : []
+
+      setSubmittedQuestions((previous) => [...previous, { text, answer, sources, motionLinks }])
       setQuestion('')
     } catch (cause) {
       setError(getErrorCode(cause) === 'TEMPORARILY_UNAVAILABLE'
@@ -74,12 +86,15 @@ export default function Chatbot() {
           Close
         </button>
         <div ref={conversationRef} className="chatbot-conversation" role="log" aria-label="Conversation">
-          {submittedQuestions.map(({ text, answer, sources }, index) => (
+          {submittedQuestions.map(({ text, answer, sources, motionLinks }, index) => (
             <article key={index}>
               <p><strong>You</strong> {text}</p>
               <p><strong>RingRing AI</strong> {answer}</p>
               {sources.map((source, sourceIndex) => (
                 <p key={sourceIndex}><strong>Source</strong> {source}</p>
+              ))}
+              {motionLinks.map(({ motionId, name }) => (
+                <p key={motionId}><Link to={`/content/${motionId}`}>{name}</Link></p>
               ))}
             </article>
           ))}

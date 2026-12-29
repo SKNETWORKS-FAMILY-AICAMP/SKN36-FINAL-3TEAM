@@ -203,11 +203,11 @@
 
 ## 챗봇과 교재 검색
 
-**개발용입니다.** 로그인과 동의가 필요한 `POST /api/v1/chat`이 있고, 로컬에서는 합성 문장과 내 컴퓨터의 Ollama로만 답합니다. 배포 서버에서는 항상 503입니다. 실제 교재 검색은 연결되어 있지 않습니다.
+로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 설정을 켜면 승인된 Neo4j 청크를 검색하고 같은 서버의 Ollama로 답변을 생성합니다. 서버가 교재 출처와 공개 동작 상세 링크를 제공합니다. 배포 서버에서 사용하려면 Neo4j와 Ollama 환경을 준비하고 실제 교재의 사용 범위를 확인해야 합니다.
 
 | 코드 | 하는 일 |
 |---|---|
-| `backend/contents/member_chat.py`, `backend/config/reformer_retrieval.py` | 회원용 챗봇 API와 합성 문장 검색 |
+| `backend/contents/member_chat.py`, `backend/contents/chat_retrieval.py` | 회원용 챗봇 API, 승인 자료 검색과 출처 |
 | `frontend/src/features/chatbot` | 챗봇 화면 |
 | `backend/contents/reformer_search.py` | 개발용 `/api/chat/`. 로컬 교재 파일의 키워드 검색 |
 | `backend/contents/extract_reformer_pages.py`, `chunk_*.py` | 교재 PDF를 글로 바꾸고 나누는 명령 |
