@@ -7,9 +7,9 @@ import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import { LoadingView } from '../../components/StatusView'
+import { useConsentSubmit } from '../../components/useConsentSubmit'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { getCurrentConsents, getSession, saveConsents } from '../../services/api/auth'
-import { getErrorCode } from '../../services/api/client'
 import { useLoad } from '../../services/useLoad'
 import { useSession } from '../../session/context'
 import type { ConsentDocument } from '../../types/session'
@@ -55,28 +55,16 @@ function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCard
   const [open, setOpen] = useState(false)
   const [read, setRead] = useState(false)
   const [agreed, setAgreed] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [errorCode, setErrorCode] = useState<string | null>(null)
+  const { submitting, errorCode, submit } = useConsentSubmit(async () => {
+    const { kind, version } = document
+    await saveConsents(i18n.language, [{ kind, version, agreed: true }])
+    signIn(await getSession())
+  }, onVersionChanged)
 
   function closeDocument(agree: boolean) {
     setOpen(false)
     setRead(true)
     if (agree) setAgreed(true)
-  }
-
-  async function handleAgree() {
-    setSubmitting(true)
-    setErrorCode(null)
-    try {
-      const { kind, version } = document
-      await saveConsents(i18n.language, [{ kind, version, agreed: true }])
-      signIn(await getSession())
-    } catch (error) {
-      const code = getErrorCode(error)
-      if (code === 'CONSENT_VERSION_CHANGED') onVersionChanged()
-      else setErrorCode(code)
-    }
-    setSubmitting(false)
   }
 
   // TODO(PENDING): 요약 문구는 임시. 녹음·외부 AI 동의 문구가 승인되면 맞춰서 수정
@@ -119,7 +107,7 @@ function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCard
       {(errorCode || versionChanged) && (
         <Notice kind="alert">{errorCode ? toMessage(errorCode) : t('terms.changed')}</Notice>
       )}
-      <Button className={styles.agree} disabled={!agreed} loading={submitting} onClick={() => void handleAgree()}>
+      <Button className={styles.agree} disabled={!agreed} loading={submitting} onClick={() => void submit()}>
         {t('record.agreeAction')}
       </Button>
 
