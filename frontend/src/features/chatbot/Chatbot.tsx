@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { getErrorCode, request } from '../../services/api/client'
+import { askQuestion, MAX_QUESTION_LENGTH, type ChatAnswer } from '../../services/api/chat'
+import { getErrorCode } from '../../services/api/client'
 import './chatbot.css'
 
-type MotionLink = { motionId: string; name: string }
-
-type ChatMessage = {
-  text: string
-  answer: string
-  sources: string[]
-  motionLinks: MotionLink[]
-}
+type ChatMessage = ChatAnswer & { question: string }
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
   const [question, setQuestion] = useState('')
-  const [submittedQuestions, setSubmittedQuestions] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState('')
-  const characterCount = Array.from(question.trim()).length
-  const isOverLimit = characterCount > 100
-  const excessCharacters = characterCount - 100
+  const text = question.trim()
+  const characterCount = Array.from(text).length
+  const excessCharacters = characterCount - MAX_QUESTION_LENGTH
+  const isOverLimit = excessCharacters > 0
+  const canSend = characterCount > 0 && !isOverLimit
   const sendingRef = useRef(false)
   const conversationRef = useRef<HTMLDivElement>(null)
 
@@ -29,34 +25,18 @@ export default function Chatbot() {
     if (!isOpen || !conversation) return
 
     conversation.scrollTop = conversation.scrollHeight
-  }, [isOpen, submittedQuestions, error])
+  }, [isOpen, messages, error])
 
   async function sendQuestion() {
-    const text = question.trim()
-    if (!text || isOverLimit || sendingRef.current) return
+    if (!canSend || sendingRef.current) return
 
     sendingRef.current = true
     setIsSending(true)
     setError('')
 
     try {
-      const data = await request<{ answer?: unknown; sources?: unknown; motionLinks?: unknown }>('POST', '/chat', { question: text })
-      if (typeof data.answer !== 'string') throw new Error('Invalid chatbot response.')
-
-      const answer = data.answer
-      const sources = Array.isArray(data.sources)
-        ? data.sources.filter((source): source is string => typeof source === 'string')
-        : []
-
-      const motionLinks = Array.isArray(data.motionLinks)
-        ? data.motionLinks.filter((link): link is MotionLink =>
-          typeof link?.motionId === 'string'
-          && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(link.motionId)
-          && link.motionId.length <= 64
-          && typeof link.name === 'string' && link.name.trim().length > 0)
-        : []
-
-      setSubmittedQuestions((previous) => [...previous, { text, answer, sources, motionLinks }])
+      const answer = await askQuestion(text)
+      setMessages((previous) => [...previous, { question: text, ...answer }])
       setQuestion('')
     } catch (cause) {
       setError(getErrorCode(cause) === 'TEMPORARILY_UNAVAILABLE'
@@ -86,9 +66,9 @@ export default function Chatbot() {
           Close
         </button>
         <div ref={conversationRef} className="chatbot-conversation" role="log" aria-label="Conversation">
-          {submittedQuestions.map(({ text, answer, sources, motionLinks }, index) => (
+          {messages.map(({ question, answer, sources, motionLinks }, index) => (
             <article key={index}>
-              <p><strong>You</strong> {text}</p>
+              <p><strong>You</strong> {question}</p>
               <p><strong>RingRing AI</strong> {answer}</p>
               {sources.map((source, sourceIndex) => (
                 <p key={sourceIndex}><strong>Source</strong> {source}</p>
@@ -119,17 +99,16 @@ export default function Chatbot() {
         />
         <div id="chatbot-question-count">
           <span className="chatbot-current-count">{characterCount}</span>
-          {' / 100'}
+          {` / ${MAX_QUESTION_LENGTH}`}
           {isOverLimit && (
             <p>
               Remove {excessCharacters} {excessCharacters === 1 ? 'character' : 'characters'} to send.
             </p>
           )}
         </div>
-        <button type="button" disabled={!question.trim() || isOverLimit || isSending} onClick={() => void sendQuestion()}>
+        <button type="button" disabled={!canSend || isSending} onClick={() => void sendQuestion()}>
           {isSending ? 'Sending…' : 'Send'}
         </button>
-
       </section>
     </>
   )
