@@ -17,11 +17,11 @@ import AdminGate from './session/AdminGate'
 import AdminProvider from './session/AdminProvider'
 
 const routes: RouteObject[] = [
-  { path: '/', element: <Navigate to="/members" replace /> },
+  { path: '/', element: <Navigate to="/dashboard" replace /> },
   { element: <AdminGate allow="/login" />, children: [{ path: '/login', element: <LoginPage /> }] },
   { element: <AdminGate allow="/login/otp" />, children: [{ path: '/login/otp', element: <OtpPage /> }] },
   {
-    element: <AdminGate allow="/members" />,
+    element: <AdminGate allow="/dashboard" />,
     children: [
       {
         element: <AdminLayout />,

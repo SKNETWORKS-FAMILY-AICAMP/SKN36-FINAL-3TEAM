@@ -10,7 +10,7 @@ export default function NotFoundPage() {
     <MessageView
       kind="empty"
       title="페이지를 찾을 수 없어요"
-      action={<Button onClick={() => void navigate('/members')}>회원 목록으로</Button>}
+      action={<Button onClick={() => void navigate('/dashboard')}>첫 화면으로</Button>}
     />
   )
 }
