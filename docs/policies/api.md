@@ -892,9 +892,7 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | TTS | 읽을 문장을 넘기는 방법, 음성을 받는 방법 | 아무 문장이나 받으면 비용이 커질 수 있음. 저장한 음성도 탈퇴할 때 지울 대상인지 확인 |
 | 탈퇴 삭제 함수 | 녹음, 문의, 챗봇 대화를 지우는 함수 | 여러 번 불러도 괜찮아야 함. 이미 없는 데이터는 성공으로 처리 |
 
-### 콘텐츠 상세 (제안)
-
-🟡 공통·콘텐츠 담당의 제안입니다. 아직 만들지 않았고, 원본 확인과 팀 합의 뒤 확정합니다.
+### 콘텐츠 상세
 
 `GET /api/v1/contents/{motionId}`
 
@@ -904,12 +902,15 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 {
   "motionId": "reformer-001",
   "name": "Example motion",
-  "videoUrl": null
+  "apparatus": "reformer",
+  "videoUrl": null,
+  "source": {"title": "Synthetic notes", "edition": "Demo", "pageStart": 7, "pageEnd": 9}
 }
 ```
 
 - 영상이 없는 동작은 `videoUrl`이 `null`입니다.
-- 없거나 숨긴 동작의 처리, 권한, 이름의 언어는 아직 정하지 않았습니다. (⬜)
+- 동작이 없거나 비공개면 `404 NOT_FOUND`를 반환합니다. 출처를 공개한 상세 응답에만 `source`를 포함합니다.
+- 관리자 콘텐츠 등록·수정에서 `sourcePageStart`, `sourcePageEnd`, `sourcePublished`로 쪽수와 출처 공개 여부를 지정합니다. 공개하려면 교재명·판본·쪽수가 모두 필요합니다. 쪽수는 양의 정수이며, 끝 쪽수는 시작 쪽수 이상이어야 합니다.
 
 ### 지금 있는 개발 테스트용 API
 

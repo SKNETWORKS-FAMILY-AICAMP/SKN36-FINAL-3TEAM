@@ -21,7 +21,15 @@ MATCH (motion:Motion:ManagedContent {{motion_id: $motion_id, published: true}})
 RETURN {PUBLIC_FIELDS} AS item,
        CASE WHEN motion.videoPublished = true AND coalesce(motion.videoUrl, '') <> ''
             THEN motion {{ .videoUrl, .captionsUrl, .englishScript }}
-       END AS media
+       END AS media,
+       CASE WHEN motion.sourcePublished = true
+                  AND trim(motion.textbookTitle) <> '' AND trim(motion.textbookEdition) <> ''
+                  AND motion.sourcePageStart IS :: INTEGER NOT NULL
+                  AND motion.sourcePageEnd IS :: INTEGER NOT NULL
+                  AND motion.sourcePageStart >= 1 AND motion.sourcePageEnd >= motion.sourcePageStart
+            THEN {{ title: motion.textbookTitle, edition: motion.textbookEdition,
+                    pageStart: motion.sourcePageStart, pageEnd: motion.sourcePageEnd }}
+       END AS source
 """
 
 
@@ -47,12 +55,13 @@ def get_published(motion_id):
         row = session.run(GET_PUBLISHED, motion_id=motion_id).single()
     if row is None:
         return None
-    media = row["media"]
-    if media is None:
-        return {**row["item"], "videoUrl": None}
-    return {
-        **row["item"],
-        "videoUrl": media["videoUrl"],
-        "captionsUrl": media["captionsUrl"] or None,
-        "englishScript": media["englishScript"] or None,
-    }
+    detail = {**row["item"], "videoUrl": None}
+    if media := row["media"]:
+        detail.update(
+            videoUrl=media["videoUrl"],
+            captionsUrl=media["captionsUrl"] or None,
+            englishScript=media["englishScript"] or None,
+        )
+    if source := row["source"]:
+        detail["source"] = source
+    return detail
