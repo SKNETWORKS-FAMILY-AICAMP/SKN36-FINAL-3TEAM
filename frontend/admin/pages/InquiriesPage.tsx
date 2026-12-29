@@ -1,13 +1,13 @@
 import { useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import LoadError from '../../src/components/LoadError'
+import Pager from '../../src/components/Pager'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { getInquiries } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { formatDateTime } from '../text'
 import styles from './InquiriesPage.module.css'
 import cards from './Members.module.css'
-import Pager from './Pager'
 import { useAdminLoad } from './useAdminLoad'
 
 export default function InquiriesPage() {
