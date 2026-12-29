@@ -470,6 +470,18 @@ class DeletionTests(MembersTestCase):
                 self.assertError(response, 409, "INVALID_STATE", {"reason": "not_approved"})
             DeletionRequest.objects.all().delete()
 
+    def test_pages(self):
+        requests = [
+            self.add_request(add_member(f"UP-D{number}"), days=number + 1) for number in range(3)
+        ]
+        expected = [str(request.pk) for request in requests]  # 최근 요청부터
+        for page, ids in [(1, expected[:2]), (2, expected[2:]), (3, [])]:
+            with self.subTest(page):
+                body = self.deletions(f"?page={page}&pageSize=2")
+                self.assertEqual([item["requestId"] for item in body["items"]], ids)
+                self.assertEqual({key: body[key] for key in ["page", "pageSize", "total"]},
+                                 {"page": page, "pageSize": 2, "total": 3})  # fmt: skip
+
     def test_filter_and_input(self):
         self.add_request(days=9, status="cancelled")
         self.add_request(days=8)

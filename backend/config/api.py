@@ -72,6 +72,21 @@ class PageSerializer(serializers.Serializer):
     pageSize = serializers.IntegerField(default=20, min_value=1, max_value=100)
 
 
+def make_page(rows, describe_all, page, page_size):
+    """목록 API의 공통 응답 (api.md 1장). 범위를 벗어난 쪽은 빈 목록과 전체 개수를 보낸다.
+
+    rows: 볼 수 있는 것만 고르고 순서를 정한 QuerySet
+    describe_all: 이 쪽의 목록을 받아 보낼 값의 목록으로 바꾸는 함수
+    """
+    start = (page - 1) * page_size
+    return {
+        "items": describe_all(list(rows[start : start + page_size])),
+        "page": page,
+        "pageSize": page_size,
+        "total": rows.count(),
+    }
+
+
 # ----- 오류 형식 -----
 
 

@@ -87,7 +87,7 @@
 
 | 코드 | 하는 일 |
 |---|---|
-| `backend/practice/records.py` | 점수, 활동, 목록 계산 |
+| `backend/practice/records.py` | 점수, 활동, 목록 계산. 쪽 나누기는 관리자 목록과 함께 `config/api.py`의 `make_page()` 사용 |
 | `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView`(재생 주소), `RecordingView`(소리) |
 | `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 피드백 화면을 만들 때까지 기록에 링크를 두지 않으며, `feedback.ts`에서 켬 |
 | `frontend/src/session/stopSound.ts` | 소리 멈추기, 다른 탭에 알리기. **녹음을 재생하는 화면을 새로 만들면 `onStopSound`를 연결** |
@@ -250,6 +250,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | API 호출을 `request()` 하나로 처리 | CSRF 토큰과 오류 형식이 모든 화면에서 같음 | `frontend/src/services/api/client.ts` |
 | 마이페이지와 연습 기록은 동작 목록을 1분 동안 함께 사용 | 두 화면을 오갈 때 같은 API를 다시 부르지 않음. 실패한 응답은 남기지 않음 | `frontend/src/pages/my/useMotions.ts` |
 | 로그아웃 버튼의 처리 중 상태와 오류를 한곳에서 처리 | 상단 메뉴, 설정, 관리자 화면의 동작이 같음 | `frontend/src/components/useSignOut.ts` |
+| 가입 약관과 녹음 동의의 저장 상태와 오류를 한곳에서 처리 | 문서 버전이 바뀌면 두 화면 모두 처음부터 다시 받고, 겹쳐 눌러도 한 번만 저장 | `frontend/src/components/useConsentSubmit.ts` |
 | 가짜 서버(Mock)는 개발에서만 사용 | 백엔드 없이 화면을 만들 수 있음. 빌드한 결과는 항상 실제 서버를 부름 | `frontend/src/mocks`, `frontend/admin/mocks` |
 | 회원 화면은 영어·한국어·중국어 | 문구가 하나라도 빠지면 빌드가 실패 | `frontend/src/i18n` |
 

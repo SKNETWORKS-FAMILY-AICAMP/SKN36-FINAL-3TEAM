@@ -6,6 +6,7 @@
 from django.db.models import OuterRef, Q, Subquery
 from django.utils import timezone
 
+from config.api import make_page
 from practice.records import count_attempts, get_scores_by_member
 
 from .models import DeletionRequest, User
@@ -15,16 +16,6 @@ Status = DeletionRequest.Status
 # TODO(PENDING): 삭제·보관 기준이 승인되고 실제 처리 기능을 만들면 참으로 바꿈.
 #   이 값만 바꿔도 삭제되지는 않는다. (admin_views.RefusedDeletionView)
 DELETION_APPROVED = False
-
-
-def make_page(rows, describe_all, page, page_size):
-    start = (page - 1) * page_size
-    return {
-        "items": describe_all(list(rows[start : start + page_size])),
-        "page": page,
-        "pageSize": page_size,
-        "total": rows.count(),
-    }
 
 
 def get_up_id(user, is_erased):
