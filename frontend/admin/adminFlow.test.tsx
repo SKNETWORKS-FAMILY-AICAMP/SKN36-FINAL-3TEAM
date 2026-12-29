@@ -430,9 +430,9 @@ it('현황에서는 자세히 볼 화면이 있는 숫자만 연결한다', asyn
   await signIn()
   await openPage('/dashboard')
   await screen.findByText('활성 회원 계정')
-  expect(screen.getByRole('link', { name: '활성 회원 계정' }).getAttribute('href')).toBe('/members')
+  expect(screen.getByRole('link', { name: '전체 회원 보기' }).getAttribute('href')).toBe('/members')
   expect(screen.queryByRole('link', { name: /오늘/ })).toBeNull()
-  press(screen.getByRole('link', { name: '미답변 문의' }))
+  press(screen.getByRole('link', { name: '전체 문의 보기' }))
   await screen.findByRole('heading', { name: '문의 관리' })
 })
 
@@ -503,4 +503,95 @@ it('쓰던 답변이 있어도 로그인이 끝나면 묻지 않고 로그인 �
   await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
   expect(window.location.pathname).toBe('/login')
   expect(document.body.textContent).not.toContain('쓰던 답변')
+})
+
+/** 저장 요청의 응답을 원하는 때에 보냅니다. */
+function holdSave() {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  server.mockImplementation(async (method, ...rest) => {
+    const response = await mockFetch(method, ...rest)
+    if (method !== 'GET') await held
+    return response
+  })
+  return () => act(async () => release())
+}
+
+const asksOnReload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+const dialogTitle = () => document.querySelector('dialog[open] h2')?.textContent
+
+it('저장하는 중에 나가려고 하면 묻고, 저장이 끝나면 화면에 남아 결과를 보여 준다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  press(await screen.findByRole('button', { name: /First/ }))
+  // 고치지 않고 저장해도 결과가 나올 때까지는 묻습니다.
+  const release = holdSave()
+  await pressButton('저장')
+  expect(asksOnReload()).toBe(true)
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('아직 저장하고 있어요'))
+  await pressButton('기다리기')
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  press(screen.getByRole('button', { name: '로그아웃' }))
+  expect(dialogTitle()).toBe('아직 저장하고 있어요')
+
+  await release()
+  await screen.findByText('콘텐츠를 저장했어요.')
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(window.location.pathname).toBe('/contents')
+  expect(asksOnReload()).toBe(false)
+  press(screen.getByRole('link', { name: '문의' }))
+  await screen.findByRole('heading', { name: '문의 관리' })
+})
+
+it('저장하는 중에 이동 확인 창이 떠 있어도 저장에 실패하면 쓴 내용과 오류를 보여 준다', async () => {
+  await signIn()
+  await openPage('/contents/faqs')
+  await screen.findByText('등록된 FAQ가 없어요')
+  type('question_en', 'How?')
+  fireEvent.change(screen.getByRole('textbox', { name: '영어 답변' }), { target: { value: 'Like this.' } })
+  let fail = () => {}
+  server.mockImplementation((method, ...rest) => method === 'GET'
+    ? mockFetch(method, ...rest)
+    : new Promise((_, reject) => { fail = () => reject(new TypeError()) }))
+  await pressButton('저장')
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('아직 저장하고 있어요'))
+  await act(async () => fail())
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(document.querySelector<HTMLInputElement>('input[name="question_en"]')!.value).toBe('How?')
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('저장하지 않고 나갈까요?'))
+})
+
+it('답변을 등록하는 중에 뒤로 가면 묻고, 등록되면 결과를 보여 준다', async () => {
+  await signIn()
+  press(screen.getByRole('link', { name: '문의' }))
+  press(await screen.findByRole('link', { name: '문의 #1' }))
+  fireEvent.change(await screen.findByRole('textbox', { name: '답변 내용' }), { target: { value: '답변' } })
+  await pressButton('답변 등록')
+  const release = holdSave()
+  await pressButton('등록')
+  act(() => window.history.back())
+  await screen.findByText('아직 저장하고 있어요')
+  await release()
+  await screen.findByRole('heading', { name: '답변 완료' })
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(window.location.pathname).toBe('/inquiries/1')
+})
+
+it('저장하는 중에 로그인이 끝나면 묻지 않고 로그인 화면으로 보낸다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  press(await screen.findByRole('button', { name: /First/ }))
+  const release = holdSave()
+  await pressButton('저장')
+  await wait(17 * MINUTE)
+  await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
+  await release()
+  expect(window.location.pathname).toBe('/login')
+  expect(asksOnReload()).toBe(false)
 })

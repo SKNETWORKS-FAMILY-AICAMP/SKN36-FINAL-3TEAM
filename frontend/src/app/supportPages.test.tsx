@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { readMockState, updateMockState } from '../mocks/state'
 import { openPage, setupPageTest, waitForPath } from '../test/page'
 
@@ -117,4 +117,21 @@ it('이용 중에 로그인이 끝나면 묻지 않고 첫 화면으로 보낸�
   await waitForPath('/')
   await screen.findByText(/You have been signed out/)
   expect(isAsking()).toBe(false)
+})
+
+it('문의를 보내는 중에 나가려고 하면 묻고, 등록되면 결과를 보여 준다', async () => {
+  updateMockState(member)
+  await openPage('/my/inquiries')
+  await writeDraft()
+  let finish = () => {}
+  vi.spyOn(await import('../services/api/support'), 'sendInquiry').mockReturnValue(new Promise((resolve) => {
+    finish = () => resolve({ id: '1', body: 'Draft question', createdAt: '2026-12-29T00:00:00Z', answer: null })
+  }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
+  await screen.findByText('Still saving')
+  await act(async () => finish())
+  await screen.findByText('Inquiry sent. You can read the reply here.')
+  await waitFor(() => expect(isAsking()).toBe(false))
+  expect(window.location.pathname).toBe('/my/inquiries')
 })

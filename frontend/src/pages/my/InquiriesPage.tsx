@@ -28,7 +28,7 @@ export default function InquiriesPage() {
   const sendingRef = useRef(false)
   const load = useCallback(() => getInquiries(page), [page])
   const inquiries = useLoad(load)
-  const leaveGuard = useLeaveGuard(body.trim() !== '')
+  const leaveGuard = useLeaveGuard(body.trim() !== '', sending)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

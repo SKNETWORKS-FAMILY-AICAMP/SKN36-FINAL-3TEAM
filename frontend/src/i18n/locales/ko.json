@@ -271,7 +271,10 @@
     "title": "저장하지 않고 나갈까요?",
     "description": "작성 중인 내용이 사라져요.",
     "stay": "계속 작성",
-    "leave": "나가기"
+    "leave": "나가기",
+    "savingTitle": "아직 저장하고 있어요",
+    "savingDescription": "지금 나가면 저장됐는지 확인할 수 없어요. 저장에 실패하면 쓴 내용도 사라져요.",
+    "wait": "기다리기"
   },
   "pager": {
     "label": "페이지",

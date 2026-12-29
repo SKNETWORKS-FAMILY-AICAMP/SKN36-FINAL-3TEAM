@@ -60,3 +60,10 @@ export function getInvalidStateText(details: unknown) {
   const reason = (details as { reason?: string } | null)?.reason ?? ''
   return invalidStateText[reason] ?? '요청 상태가 바뀌어 처리하지 못했어요.'
 }
+
+/** 연결이 끊기면 서버에 저장됐는지 알 수 없습니다. */
+export function getSaveErrorText(code: string) {
+  return code === 'NETWORK_ERROR'
+    ? '저장됐는지 확인하지 못했어요. 목록에서 확인한 뒤 다시 저장해 주세요.'
+    : getErrorText(code)
+}

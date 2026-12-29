@@ -19,11 +19,16 @@
   font-weight: 700;
 }
 
+.metrics .link {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 .metrics a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: inherit;
+  color: var(--color-button);
   text-decoration: none;
 }
 

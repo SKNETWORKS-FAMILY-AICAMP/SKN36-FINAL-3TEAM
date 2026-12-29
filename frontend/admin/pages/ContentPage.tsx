@@ -7,7 +7,7 @@ import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { getErrorCode } from '../../src/services/api/client'
 import { getContents, saveContent, type AdminContent } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
-import { getErrorText } from '../text'
+import { getSaveErrorText } from '../text'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 import { useEditor } from './useEditor'
@@ -26,9 +26,9 @@ export default function ContentPage() {
   const [page, setPage] = useState(1)
   const load = useCallback((automatic: boolean) => getContents(page, automatic), [page])
   const list = useAdminLoad(load)
-  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminContent>()
-  const pending = useRef(false)
   const [saving, setSaving] = useState(false)
+  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminContent>(saving)
+  const pending = useRef(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
@@ -89,7 +89,9 @@ export default function ContentPage() {
       list.reload()
     } catch (cause) {
       const code = getErrorCode(cause)
-      setError(contentErrors[code] ?? getErrorText(code))
+      // 서버에는 저장됐을 수 있어 목록을 다시 불러옵니다.
+      if (code === 'NETWORK_ERROR') list.reload()
+      setError(contentErrors[code] ?? getSaveErrorText(code))
     } finally {
       pending.current = false
       setSaving(false)

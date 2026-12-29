@@ -271,7 +271,10 @@
     "title": "不保存就离开吗？",
     "description": "您输入的内容将会丢失。",
     "stay": "继续填写",
-    "leave": "离开"
+    "leave": "离开",
+    "savingTitle": "正在保存",
+    "savingDescription": "现在离开将无法确认是否保存成功。如果保存失败，您填写的内容也会丢失。",
+    "wait": "继续等待"
   },
   "pager": {
     "label": "分页",

@@ -15,22 +15,23 @@ export default function OverviewPage() {
     if (overview.status === 'loading') return <LoadingView />
     if (overview.status === 'error') return <LoadError code={overview.code} onRetry={overview.reload} />
     const { date, enabledMembers, membersJoinedToday, practiceSubmissionsToday, unansweredInquiries } = overview.data
-    // 숫자를 자세히 볼 화면이 있는 것만 연결합니다.
+    // 목록 API에 활성 회원과 미답변 필터가 없어, 전체 목록으로 간다고 적습니다.
     const metrics = [
-      ['활성 회원 계정', enabledMembers, '명', '/members'],
+      ['활성 회원 계정', enabledMembers, '명', { to: '/members', text: '전체 회원 보기' }],
       ['오늘 신규 가입', membersJoinedToday, '명', null],
       ['오늘 연습 제출', practiceSubmissionsToday, '건', null],
-      ['미답변 문의', unansweredInquiries, '건', '/inquiries'],
+      ['미답변 문의', unansweredInquiries, '건', { to: '/inquiries', text: '전체 문의 보기' }],
     ] as const
 
     return (
       <>
         <p>시드니 기준 <time dateTime={date}>{date}</time></p>
         <dl className={styles.metrics}>
-          {metrics.map(([label, value, unit, to]) => (
+          {metrics.map(([label, value, unit, link]) => (
             <div key={label}>
-              <dt>{to ? <Link to={to}>{label}<Icon name="chevron" size={18} /></Link> : label}</dt>
+              <dt>{label}</dt>
               <dd>{value.toLocaleString('ko-KR')}{unit}</dd>
+              {link && <dd className={styles.link}><Link to={link.to}>{link.text}<Icon name="chevron" size={18} /></Link></dd>}
             </div>
           ))}
         </dl>

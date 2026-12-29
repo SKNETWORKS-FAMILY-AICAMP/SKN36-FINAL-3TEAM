@@ -271,7 +271,10 @@
     "title": "Leave without saving?",
     "description": "What you have written will be lost.",
     "stay": "Keep writing",
-    "leave": "Leave"
+    "leave": "Leave",
+    "savingTitle": "Still saving",
+    "savingDescription": "If you leave now, you won't see whether it was saved. If saving fails, what you have written will be lost.",
+    "wait": "Wait"
   },
   "pager": {
     "label": "Pages",

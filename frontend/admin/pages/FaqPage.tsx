@@ -6,7 +6,7 @@ import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { getErrorCode } from '../../src/services/api/client'
 import { getFaqs, saveFaq, type AdminFaq, type FaqInput } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
-import { getErrorText } from '../text'
+import { getSaveErrorText } from '../text'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 import { useEditor } from './useEditor'
@@ -17,8 +17,8 @@ const languages = [['en', '영어'], ['ko', '한국어'], ['zh', '중국어']] a
 export default function FaqPage() {
   useTitle('FAQ 관리')
   const list = useAdminLoad(getFaqs)
-  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminFaq>()
   const [saving, setSaving] = useState(false)
+  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminFaq>(saving)
   const saveInProgress = useRef(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -59,7 +59,9 @@ export default function FaqPage() {
       list.reload()
     } catch (cause) {
       const code = getErrorCode(cause)
-      setError(code === 'VALIDATION_ERROR' ? '질문, 답변과 표시 순서를 확인해 주세요.' : getErrorText(code))
+      // 서버에는 저장됐을 수 있어 목록을 다시 불러옵니다.
+      if (code === 'NETWORK_ERROR') list.reload()
+      setError(code === 'VALIDATION_ERROR' ? '질문, 답변과 표시 순서를 확인해 주세요.' : getSaveErrorText(code))
     } finally {
       saveInProgress.current = false
       setSaving(false)
