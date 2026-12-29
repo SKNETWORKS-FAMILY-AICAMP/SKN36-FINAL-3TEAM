@@ -301,6 +301,12 @@ class AttemptListTests(PracticeTestCase):
             },
         )
 
+    def test_empty_list(self):
+        self.assertEqual(self.attempts(), {"items": [], "page": 1, "pageSize": 20, "total": 0})
+        self.assertEqual(
+            self.attempts("?page=9&pageSize=5"), {"items": [], "page": 9, "pageSize": 5, "total": 0}
+        )
+
     def test_pages_do_not_overlap_even_at_the_same_time(self):
         for _ in range(5):
             self.add_attempt()
