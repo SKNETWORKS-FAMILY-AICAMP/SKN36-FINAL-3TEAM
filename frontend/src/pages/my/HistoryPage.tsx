@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import Button from '../../components/Button'
@@ -12,6 +12,7 @@ import { useErrorMessage } from '../../components/useErrorMessage'
 import { getErrorCode } from '../../services/api/client'
 import { getAttempts } from '../../services/api/practice'
 import { useLoad } from '../../services/useLoad'
+import { onStopSound } from '../../session/stopSound'
 import type { Motion } from '../../types/content'
 import type { AttemptList, AttemptSummary } from '../../types/practice'
 import styles from './HistoryPage.module.css'
@@ -29,6 +30,10 @@ export default function HistoryPage() {
   const navigate = useNavigate()
   const history = useLoad(loadHistory)
   const motions = useMotions()
+
+  // 동의를 철회하면 재생할 수 있는 녹음이 달라지므로 목록을 다시 받습니다.
+  const { reload } = history
+  useEffect(() => onStopSound(reload), [reload])
 
   function renderContent() {
     if (history.status === 'loading') return <LoadingView />

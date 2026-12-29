@@ -23,7 +23,7 @@ flowchart LR
 | API 서버 | Python 3.13, Django 5.2, Django REST Framework | `backend` | 구현됨 |
 | 회원·기록 DB | PostgreSQL 16 | `backend/*/models.py` | 구현됨 |
 | 콘텐츠 DB | Neo4j | `backend/contents/catalog.py` | 로컬 연결만 구현됨. AWS 배포 방식은 미정 |
-| 녹음 저장소 | 로컬 폴더 | `backend/practice/storage.py` | 개발용. S3 연결은 없음 |
+| 녹음 저장소 | 로컬 폴더, S3 | `backend/practice/storage.py`, `s3.py` | 로컬은 구현됨. S3는 미검증 |
 | STT, AI 평가 | 없음 | 연결할 함수만 있음: `backend/practice/attempts.py` | 없음 |
 
 패키지 버전은 `pyproject.toml`과 `uv.lock`, `frontend/package.json`과 `package-lock.json`이 기준입니다.
@@ -32,17 +32,18 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  U[브라우저] -. HTTPS .-> C[CloudFront]
-  C -.-> F[화면 파일 S3]
-  C -. VPC origin .-> S
+  U[브라우저] -- HTTPS --> C[CloudFront<br/>회원 사이트, 관리자 사이트]
+  C --> F[(화면 파일 S3)]
+  C -- VPC origin --> S
   subgraph V[VPC, 시드니]
     S[Private Subnet<br/>EC2: Django, Gunicorn] --> B[(DB Subnet<br/>RDS PostgreSQL)]
     S --> T[Public Subnet<br/>NAT Gateway]
   end
   T --> I[Google, 이메일, Parameter Store]
+  S -- VPC endpoint --> R[(녹음 S3)]
 ```
 
-실선 부분은 CloudFormation 파일이 있고, 점선 부분은 파일이 아직 없습니다. **AWS에는 아직 아무것도 만들지 않았습니다.** 만드는 방법은 [aws.md](aws.md)에 있습니다.
+모두 CloudFormation 파일이 있습니다. **AWS에는 아직 아무것도 만들지 않았습니다.** 만드는 방법은 [aws.md](aws.md)에 있습니다.
 
 ## 이렇게 만든 이유
 
@@ -51,7 +52,9 @@ flowchart LR
 | 화면은 Django만 호출 | 로그인, 동의, 권한을 한곳에서 확인. 외부 AI 키와 DB 주소가 브라우저에 나가지 않음 |
 | 회원 웹과 관리자 웹을 따로 빌드 | 관리자 코드가 회원에게 전달되지 않음. 쿠키와 로그인도 분리 |
 | 로그인은 토큰 대신 서버 세션 | 로그아웃, 탈퇴, 권한 해제를 바로 적용할 수 있음 |
-| 화면과 API를 같은 주소로 제공 | 다른 주소끼리의 쿠키·CORS 설정이 필요 없음. 로컬은 Vite 프록시가 맡고, AWS는 CloudFront가 맡을 예정 |
+| 화면과 API를 같은 주소로 제공 | 다른 주소끼리의 쿠키·CORS 설정이 필요 없음. 로컬은 Vite 프록시가 맡고, AWS는 CloudFront가 맡음 |
+| 회원 주소와 관리자 주소에서 서로의 API를 막음 | CloudFront의 설정이 틀려도 Django가 한 번 더 막음 |
+| 녹음은 S3 주소를 주지 않고 Django가 읽어서 보냄 | S3의 임시 주소는 취소할 수 없음. 서버를 거치면 철회와 로그아웃이 바로 적용됨 |
 | 회원 정보는 PostgreSQL, 교재·동작은 Neo4j | 회원 기록은 제약과 트랜잭션이, 교재·동작은 관계와 벡터 검색이 필요. Neo4j에는 회원 정보를 넣지 않음 |
 | 로드밸런서 없이 EC2 1대로 시작 | 개발 서버의 비용을 줄임. 배포할 때 몇 초 동안 응답하지 않음 |
 | 서버와 DB를 Private Subnet에 둠 | 인터넷에서 직접 접속할 수 없음 |
@@ -60,7 +63,7 @@ flowchart LR
 
 모든 `/api/v1` 요청은 아래 순서로 지나갑니다.
 
-1. `config/views.py`의 `health_check`: `/healthz`만 바로 답합니다. DB는 보지 않습니다.
+1. `config/views.py`의 `health_check`: `/healthz`만 바로 답합니다. DB는 보지 않습니다. 배포한 서버에서는 이어서 `config/sites.py`가 회원 주소와 관리자 주소의 API를 나눕니다.
 2. `config/sessions.py`: 주소가 `/api/v1/admin`이면 관리자 쿠키, 아니면 회원 쿠키를 읽습니다.
 3. 로그인 확인: 회원은 `accounts/auth.py`, 관리자는 `accounts/admin_auth.py`
 4. 권한 확인: 따로 적지 않은 API는 **약관과 개인정보에 동의한 회원**만 쓸 수 있습니다.

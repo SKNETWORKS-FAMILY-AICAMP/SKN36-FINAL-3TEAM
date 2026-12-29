@@ -1,9 +1,11 @@
 [Unit]
-Description=United Pilates AI hourly cleanup
+Description=United Pilates AI cleanup
 
 [Timer]
-OnCalendar=hourly
-RandomizedDelaySec=5min
+# 24시간이 지난 녹음은 늦어도 15분 남짓 안에 지워진다. 앞의 정리가 끝나지 않았으면 겹쳐 실행하지 않는다.
+OnCalendar=*:0/15
+RandomizedDelaySec=30
+AccuracySec=10
 
 [Install]
 WantedBy=timers.target

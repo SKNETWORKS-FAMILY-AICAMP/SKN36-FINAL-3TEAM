@@ -6,6 +6,7 @@ import { getErrorCode, onApiError } from '../services/api/client'
 import type { SessionInfo } from '../types/session'
 import { SessionContext } from './context'
 import { toGuest, withoutRecordingConsent, type SessionState } from './state'
+import { connectTabs, stopSound } from './stopSound'
 
 export default function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
@@ -54,6 +55,20 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', checkOnReturn)
   }, [isMember, refresh])
 
+  // 다른 탭에서 로그아웃이나 철회를 하면, 이 탭으로 돌아오지 않아도 소리를 바로 멈추고 서버에 다시 묻습니다.
+  const tabs = useRef<ReturnType<typeof connectTabs> | null>(null)
+  useEffect(() => {
+    tabs.current = connectTabs(() => {
+      stopSound()
+      void refresh()
+    })
+    return () => tabs.current?.close()
+  }, [refresh])
+
+  // 이 탭의 로그아웃과 철회, 돌아왔을 때 알게 된 다른 기기의 철회
+  const canRecord = state.status === 'member' && state.info.recordingConsentValid
+  useEffect(() => (canRecord ? stopSound : undefined), [canRecord])
+
   const user = state.status === 'member' ? state.info.user : null
   const userId = user?.id
   const accountLanguage = user?.language
@@ -101,12 +116,17 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
           if (getErrorCode(error) !== 'AUTH_REQUIRED') throw error
         }
         change({ status: 'guest', notice: null })
+        tabs.current?.tell()
       },
       blockRecording: () => {
         changedAt.current = performance.now()
         setState(withoutRecordingConsent)
+        tabs.current?.tell()
       },
-      endAfterDeletionRequest: () => change({ status: 'guest', notice: 'deletionRequested' }),
+      endAfterDeletionRequest: () => {
+        change({ status: 'guest', notice: 'deletionRequested' })
+        tabs.current?.tell()
+      },
       setLanguage,
     }),
     [state, refresh, change, setLanguage],

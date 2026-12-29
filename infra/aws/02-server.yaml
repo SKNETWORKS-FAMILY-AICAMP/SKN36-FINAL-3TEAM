@@ -68,6 +68,8 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_USER
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_PASSWORD
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_FROM
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/RECORDING_STORAGE
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/RECORDING_BUCKET
               - Effect: Allow
                 Action: kms:Decrypt
                 Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*

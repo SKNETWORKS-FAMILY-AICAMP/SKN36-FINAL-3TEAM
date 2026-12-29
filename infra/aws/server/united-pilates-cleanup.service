@@ -1,6 +1,6 @@
-# 만료된 세션과 1시간이 지난 로그인 실패 기록을 지운다 (docs/policies/security.md 1장).
+# 만료된 세션, 1시간이 지난 로그인 실패 기록, 끝난 녹음을 지운다 (docs/policies/security.md 1장, 5장).
 [Unit]
-Description=United Pilates AI hourly cleanup
+Description=United Pilates AI cleanup
 Wants=network-online.target
 After=network-online.target
 
@@ -8,3 +8,5 @@ After=network-online.target
 Type=oneshot
 ExecStart=/usr/bin/up-manage clearsessions
 ExecStart=/usr/bin/up-manage clear_login_attempts
+# 실패해도 위의 정리에 영향을 주지 않게 마지막에 둔다. 남은 녹음은 다음 번에 이어서 정리한다.
+ExecStart=/usr/bin/up-manage clear_recordings --scheduled

@@ -10,6 +10,11 @@
 | 로그인 가로채기 | 로그인할 때 세션 번호를 새로 만듦. 쿠키는 HTTPS로만 보내고 화면 코드가 읽지 못함 | `accounts/auth.py`, `config/settings.py` |
 | 다른 사이트에서 보낸 요청 | 저장 요청마다 CSRF 토큰 확인. 로그인도 포함 | `config/api.py` |
 | 다른 회원의 정보 조회 | 로그인한 회원으로만 찾음. 남의 것도 404 | `practice/records.py`, `practice/recordings.py` |
+| 철회, 로그아웃, 탈퇴 뒤의 녹음 재생 | S3 주소를 주지 않음. 소리를 요청할 때마다 다시 확인. 재생 중인 화면은 멈추고 비움 | `practice/recordings.py`, `practice/views.py`, `frontend/src/session/stopSound.ts` |
+| 녹음 버킷의 공개와 유출 | 공개 차단, 저장 암호화, HTTPS만, 서버의 네트워크에서만 읽기·쓰기·삭제 | `infra/aws/05-recordings.yaml` |
+| 녹음을 잘못 지우는 것 | 덮어쓰기 거절, DB가 다르면 저장·재생·정리 중단, Save를 고른 녹음과 보관 폴더는 S3가 자동으로 지우지 않음 | `practice/s3.py`, `practice/bucket_owner.py` |
+| 회원 주소에서 관리자 API 사용 | CloudFront와 Django 양쪽에서 404 | `infra/aws/04-web.yaml`, `config/sites.py` |
+| 화면에 다른 코드 넣기 | 화면 파일에 CSP 등 보안 헤더 | `infra/aws/04-web.yaml` |
 | 동의하지 않은 이용 | API의 기본 권한이 "동의한 회원" | `accounts/auth.py`, `config/settings.py` |
 | 관리자 계정 도용 | OTP 필수, 15분·4시간 제한, 쿠키 분리 | `accounts/admin_auth.py`, `admin_otp.py` |
 | 관리자의 기록 없는 조회 | 기록을 저장해야 응답. 저장한 기록은 DB가 수정·삭제를 거절 | `accounts/admin_log.py`, 마이그레이션 0007·0008 |
@@ -36,7 +41,10 @@
 | 브라우저와의 연결 | HTTP | HTTPS. HTTP는 HTTPS로 이동 | HTTPS |
 | 쿠키의 `Secure` | 끔 | 켬 | 켬 |
 | HSTS | 0 | 3600초 | 3600초로 시작해 늘림 |
-| CloudFront와 서버 사이 | 해당 없음 | AWS 내부망 HTTP 예정. 합성 데이터에만 허용한 예외 | **HTTPS 필수** |
+| 최소 TLS 버전 | 해당 없음 | 기본 주소(`*.cloudfront.net`)라 TLS 1.0도 받음. 바꿀 수 없음 | 도메인을 연결하고 TLS 1.2 이상 |
+| 녹음 저장소 | 내 컴퓨터의 폴더 | 개발용 S3. 테스트 녹음만 | 없음. 개발과 다른 버킷과 권한으로 만들어야 함 |
+| 녹음 제출 | 테스트 회원만 | 테스트 회원만 | **막혀 있음** |
+| CloudFront와 서버 사이 | 해당 없음 | AWS 내부망 HTTP. 합성 데이터에만 허용한 예외 | **HTTPS 필수** |
 | DB 연결 | 인증서 확인 안 함(기본값) | `verify-full` | `verify-full` |
 | 서버의 DB 계정 | 테이블을 만들고 바꿀 수 있음 | 데이터 읽기·쓰기만 | 데이터 읽기·쓰기만. 관리자 활동 기록은 추가와 조회만 |
 | 비밀 값 | `backend/.env` | Parameter Store SecureString | 개발과 다른 값. 저장 위치는 결정 필요 |
@@ -76,6 +84,8 @@ uv run python backend/manage.py test backend
 | 관리자 OTP, 권한, 활동 기록 | `backend/accounts/test_admin.py`, `test_admin_members.py` |
 | 동의, 탈퇴 | `backend/accounts/test_consents.py`, `test_deletion.py` |
 | 녹음, 평가 결과, 다른 회원 차단 | `backend/practice/tests.py`, `test_attempts.py`, `test_attempt_api.py`, `test_recordings.py` |
+| 위의 녹음 테스트를 가짜 S3에서 한 번 더, 오류 구분, 동시 저장, DB 보호 | `backend/practice/test_s3.py`. 권한과 암호화는 확인하지 못함 |
+| 버킷의 공개 차단, 암호화, 권한 설정 | `infra/aws/test_recordings.py` |
 | 서버의 비밀 값 허용 목록, 배포 확인, 마이그레이션 판단 | `infra/aws/server/test_with_env.py`, `test_check.py`, `test_check_migrations.py` |
 | 배포 복구와 DB 권한 | `infra/aws/server/test_server.sh`, `test_database.sh`. **쓰고 버리는 서버에서만** 실행 |
 
@@ -92,7 +102,9 @@ uv run --no-dev python backend/manage.py check --deploy
 자동 테스트로는 알 수 없는 것입니다. 아래 두 목록을 모두 확인해야 하며 **지금은 모두 미검증**입니다.
 
 - [security.md](../policies/security.md) 10장의 "(배포 전)" 항목
-- [infra/aws/README.md](../../infra/aws/README.md#실제-aws에서-확인할-것)의 "실제 AWS에서 확인할 것"
+- [infra/aws/README.md](../../infra/aws/README.md#실제-aws에서-확인할-것)의 확인 목록. CloudFront, 화면 배포, 녹음의 목록은 따로 있음
+
+CloudFront는 `check_web.py`와 `check_login.py`, 녹음 S3는 서버의 `check_recording_storage`로 확인합니다. 회원 데이터는 바뀌지 않습니다.
 
 ### 새 기능을 넣을 때
 
@@ -107,7 +119,7 @@ uv run --no-dev python backend/manage.py check --deploy
 | 정책 | 지금 |
 |---|---|
 | 배포 서버의 비밀 값은 AWS Secrets Manager(추천) | 개발 서버는 Parameter Store SecureString. 운영에서 쓸 곳은 정해야 함 |
-| CloudFront와 서버 사이도 HTTPS | 개발 환경은 AWS 내부망에서 HTTP로 할 예정. 합성 데이터만 쓰고, 운영 전에 HTTPS 적용 |
+| CloudFront와 서버 사이도 HTTPS | 개발 환경은 AWS 내부망의 HTTP. 합성 데이터만 쓰고, 운영 전에 HTTPS 적용 |
 | 서버의 DB 계정은 관리자 활동 기록에 추가와 조회 권한만 | 수정·삭제 권한이 있고 DB 트리거가 막음 |
 | 배포 과정에서 `check --deploy`를 실행 | PR 자동 검사만 가짜 값으로 실행. 개발 서버의 `up-deploy`는 기본 `check`만 하므로 운영 배포를 만들 때 넣어야 함 |
 | 회원별 사용량 제한(녹음, 챗봇) | 없음. 실제 회원에게 열기 전에 필요 |

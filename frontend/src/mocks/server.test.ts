@@ -70,6 +70,22 @@ it('녹음 동의를 철회하면 날짜는 남고 동의는 무효가 된다', 
   expect((await send('GET', '/auth/session')).body.recordingConsentValid).toBe(false)
 })
 
+it('녹음 동의를 철회한 동안에는 저장한 녹음을 들을 수 없고, 다시 동의하면 들을 수 있다', async () => {
+  updateMockState({ account: 'up', agreed: { ...agreed, recording_ai: 'v1' } })
+  const getItems = async () => (await send('GET', '/practice/attempts?page=1&pageSize=20')).body.items as { attemptId: string; canPlay: boolean }[]
+  const { attemptId } = (await getItems()).find(({ canPlay }) => canPlay)!
+  const url = `/practice/attempts/${attemptId}/recording-url`
+
+  await send('POST', '/me/consents/recording_ai/withdraw')
+  expect((await getItems()).some(({ canPlay }) => canPlay)).toBe(false)
+  expect((await send('GET', url)).status).toBe(404)
+  expect((await send('GET', `/practice/attempts/${attemptId}`)).body.canPlay).toBe(false)
+
+  await send('POST', '/consents', { language: 'en', consents: [{ kind: 'recording_ai', version: 'v1', agreed: true }] })
+  expect((await getItems()).some(({ canPlay }) => canPlay)).toBe(true)
+  expect((await send('GET', url)).status).toBe(200)
+})
+
 it('탈퇴는 본인 확인을 해야 요청할 수 있고, 다시 로그인하면 취소만 할 수 있다', async () => {
   updateMockState({ account: 'up', agreed })
   expect(await send('POST', '/me/deletion')).toMatchObject({ status: 403, body: { code: 'REAUTH_REQUIRED' } })

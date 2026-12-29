@@ -11,6 +11,7 @@ dependencies = [
     "psycopg[binary]>=3.3,<4",
     "python-dotenv>=1.2,<2",
     "segno>=1.6.6,<2",
+    "django-storages[s3]>=1.14.6,<2",  # 녹음을 S3에 저장 (backend/practice/s3.py)
     "neo4j>=5.26,<6",
     "gunicorn>=27.0.1,<28",  # 배포 서버에서 Django를 실행 (infra/aws/server)
 ]
@@ -20,4 +21,5 @@ dependencies = [
 # TODO(PENDING): pillow 13.1.0이 나오면 uv lock --upgrade-package pillow로 올리고 교재 추출 결과를 비교 (CVE-2026-137940)
 dev = [
     "pdfplumber==0.11.9",  # 교재 PDF 추출 (backend/contents/extract_reformer_pages.py)
+    "moto[s3]>=5.2.7,<6",  # 가짜 S3. 자동 테스트에서만 쓴다.
 ]
