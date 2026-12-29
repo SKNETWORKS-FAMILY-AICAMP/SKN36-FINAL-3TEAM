@@ -173,10 +173,15 @@ function handle(method: string, path: string, body: unknown, background: boolean
     if (motionId && !existing) return fail(404, 'NOT_FOUND')
     const fields = (body ?? {}) as Partial<AdminContent>
     const content = {
-      captionsUrl: '', englishScript: '', videoPublished: false, published: false, ...existing, ...fields,
+      captionsUrl: '', englishScript: '', videoPublished: false, published: false,
+      sourcePageStart: null, sourcePageEnd: null, sourcePublished: false, ...existing, ...fields,
     }
+    const { sourcePageStart: start, sourcePageEnd: end } = content
+    const validPage = (value: number | null) => value === null || (Number.isSafeInteger(value) && value >= 1)
     if (!content.motionId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(content.motionId)
       || !content.name?.trim() || !['mat', 'reformer'].some((value) => value === content.apparatus)
+      || !validPage(start) || !validPage(end) || (start !== null && end !== null && end < start)
+      || (content.sourcePublished && !(content.textbookTitle?.trim() && content.textbookEdition?.trim() && start && end))
       || (content.videoPublished && !content.videoUrl?.trim())
       || (motionId && content.motionId !== motionId)) {
       return fail(400, 'VALIDATION_ERROR')

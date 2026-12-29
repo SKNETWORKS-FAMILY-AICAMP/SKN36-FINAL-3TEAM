@@ -13,6 +13,9 @@ class ContentSerializer(serializers.Serializer):
     apparatus = serializers.ChoiceField(choices=("mat", "reformer"))
     textbookTitle = serializers.CharField(max_length=200, allow_blank=True, default="")
     textbookEdition = serializers.CharField(max_length=100, allow_blank=True, default="")
+    sourcePageStart = serializers.IntegerField(min_value=1, max_value=2**53 - 1, allow_null=True, default=None)
+    sourcePageEnd = serializers.IntegerField(min_value=1, max_value=2**53 - 1, allow_null=True, default=None)
+    sourcePublished = serializers.BooleanField(default=False)
     cueing = serializers.CharField(max_length=5000, allow_blank=True, default="")
     videoUrl = serializers.URLField(max_length=500, allow_blank=True, default="")
     captionsUrl = serializers.URLField(max_length=500, allow_blank=True, default="")
@@ -40,6 +43,13 @@ def save_content(view, statement, motion_id, fields, action):
             item = row["item"]
             if item.get("videoPublished") and not item.get("videoUrl"):
                 raise serializers.ValidationError({"videoUrl": "A video URL is required to publish video."})
+            start, end = item.get("sourcePageStart"), item.get("sourcePageEnd")
+            if start is not None and end is not None and end < start:
+                raise serializers.ValidationError({"sourcePageEnd": "The last page must be on or after the first page."})
+            if item.get("sourcePublished") and not all(
+                (item.get("textbookTitle"), item.get("textbookEdition"), start, end)
+            ):
+                raise serializers.ValidationError({"sourcePublished": "Complete the textbook source before publishing it."})
             admin_log.write(
                 action, admin=view.request.user, request=view.request,
                 target_ref=("motion", motion_id),

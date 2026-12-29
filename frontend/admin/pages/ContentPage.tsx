@@ -14,7 +14,7 @@ import styles from './ContentForm.module.css'
 
 const contentErrors: Record<string, string> = {
   CONTENT_ID_EXISTS: '이미 등록된 동작 ID예요. 목록에서 기존 동작을 선택해 수정해 주세요.',
-  VALIDATION_ERROR: '필수값, 동작 ID 형식과 영상·자막 주소를 확인해 주세요.',
+  VALIDATION_ERROR: '필수값, 동작 ID, 교재 쪽수와 영상·자막 주소를 확인해 주세요.',
   NOT_FOUND: '이 동작을 찾을 수 없어요. 목록을 다시 불러와 주세요.',
 }
 
@@ -42,12 +42,17 @@ export default function ContentPage() {
     if (pending.current) return
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) ?? '').trim()
+    const pageStart = value('sourcePageStart')
+    const pageEnd = value('sourcePageEnd')
     const content: AdminContent = {
       motionId: value('motionId'),
       name: value('name'),
       apparatus: value('apparatus') === 'reformer' ? 'reformer' : 'mat',
       textbookTitle: value('textbookTitle'),
       textbookEdition: value('textbookEdition'),
+      sourcePageStart: pageStart ? Number(pageStart) : null,
+      sourcePageEnd: pageEnd ? Number(pageEnd) : null,
+      sourcePublished: form.has('sourcePublished'),
       cueing: value('cueing'),
       videoUrl: value('videoUrl'),
       captionsUrl: value('captionsUrl'),
@@ -59,6 +64,16 @@ export default function ContentPage() {
     setError('')
     if (!content.motionId || !content.name) {
       setError(contentErrors.VALIDATION_ERROR)
+      return
+    }
+    if (content.sourcePageStart !== null && content.sourcePageEnd !== null
+      && content.sourcePageEnd < content.sourcePageStart) {
+      setError('끝 쪽수는 시작 쪽수보다 작을 수 없어요.')
+      return
+    }
+    if (content.sourcePublished
+      && !(content.textbookTitle && content.textbookEdition && content.sourcePageStart && content.sourcePageEnd)) {
+      setError('출처를 공개하려면 교재명, 판본, 시작 쪽수와 끝 쪽수를 입력해 주세요.')
       return
     }
     if (content.videoPublished && !content.videoUrl) {
@@ -134,6 +149,18 @@ export default function ContentPage() {
           </label>
           <label>교재 판본
             <input name="textbookEdition" maxLength={100} defaultValue={editing?.textbookEdition} />
+          </label>
+          <label>시작 쪽수
+            <input type="number" name="sourcePageStart" min={1} max={Number.MAX_SAFE_INTEGER}
+              defaultValue={editing?.sourcePageStart ?? ''} />
+          </label>
+          <label>끝 쪽수
+            <input type="number" name="sourcePageEnd" min={1} max={Number.MAX_SAFE_INTEGER}
+              defaultValue={editing?.sourcePageEnd ?? ''} />
+          </label>
+          <label className={styles.checkbox}>
+            <input type="checkbox" name="sourcePublished" defaultChecked={editing?.sourcePublished} />
+            공개 동작 상세에 교재 출처 표시
           </label>
           <label>큐잉 문구
             <textarea name="cueing" rows={4} maxLength={5000} defaultValue={editing?.cueing} />
