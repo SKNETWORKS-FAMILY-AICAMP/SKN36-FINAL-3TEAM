@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as utc_timezone
 from inspect import getsource
 from unittest.mock import patch
 
@@ -37,6 +37,7 @@ NOW = timezone.now().replace(microsecond=0)
 # 새 관리자 API를 만들면 여기에도 적어야 테스트가 통과한다. {번호}는 테스트에서 바꾼다.
 LOGIN_ADDRESSES = {"auth/login", "auth/otp", "auth/session", "auth/logout"}
 ADDRESSES = [
+    ("get", "overview", "overview_view"),
     ("post", "members/search", "member_search"),
     ("get", "members/{user}", "member_view"),
     ("get", "deletions", "deletion_list"),
@@ -538,6 +539,7 @@ class LogTests(MembersTestCase):
                 target = {
                     "member_view": ("user", str(request.user_id)),
                     "member_search": ("", ""),
+                    "overview_view": ("", ""),
                     "deletion_list": ("", ""),
                 }.get(action, ("deletionrequest", str(request.pk)))
                 refused = action in ["deletion_start", "deletion_retry"]
@@ -560,3 +562,36 @@ class LogTests(MembersTestCase):
         before = AdminLog.objects.count()
         self.assertError(copy.send("post", SEARCH, {}), 401, "AUTH_REQUIRED")
         self.assertEqual(AdminLog.objects.count(), before)
+
+
+@FAST_HASH
+class OverviewTests(MembersTestCase):
+    def test_overview_uses_sydney_day_boundaries_and_real_counts(self):
+        checked_at = datetime(2026, 12, 28, 14, tzinfo=utc_timezone.utc)
+        midnight = checked_at - timedelta(hours=1)
+        before_midnight = midnight - timedelta(microseconds=1)
+        User.objects.filter(pk=self.user.pk).update(date_joined=before_midnight)
+        new_member = self.add_google(date_joined=midnight)
+        User.objects.filter(pk=self.admin.pk).update(date_joined=midnight)
+        self.add_google(username="google-disabled", is_active=False, date_joined=before_midnight)
+        previous_attempt = self.add_attempt(self.user)
+        today_attempt = self.add_attempt(new_member)
+        Attempt.objects.filter(pk=previous_attempt.pk).update(created_at=before_midnight)
+        Attempt.objects.filter(pk=today_attempt.pk).update(created_at=midnight, run_no=2, retry_count=1)
+        Inquiry.objects.create(user=self.user, body="Unanswered test inquiry")
+        Inquiry.objects.create(
+            user=new_member, body="Answered test inquiry", answer="Reply", answered_at=checked_at
+        )
+
+        with patch("accounts.admin_overview.now", return_value=checked_at):
+            response = self.browser.get("/admin/overview")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {
+            "date": "2026-12-29",
+            "timeZone": "Australia/Sydney",
+            "enabledMembers": 2,
+            "membersJoinedToday": 1,
+            "practiceSubmissionsToday": 1,
+            "unansweredInquiries": 1,
+        })

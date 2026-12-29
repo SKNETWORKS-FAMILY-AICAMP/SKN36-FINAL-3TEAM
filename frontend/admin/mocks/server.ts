@@ -207,12 +207,24 @@ function handle(method: string, path: string, body: unknown, background: boolean
     updateMockState({ faqs: [...faqs.filter(({ id }) => id !== faq.id), faq] })
     return json(faqId ? 200 : 201, faq)
   }
+  const inquiries: AdminInquiry[] = state.inquiries ?? [{
+    id: '1', userId: '3', body: '연습 기록은 어디서 확인할 수 있나요?',
+    createdAt: '2026-12-28T02:00:00Z', answer: null, answeredAt: null,
+  }]
+  if (route === 'GET /admin/overview') {
+    const timeZone = 'Australia/Sydney'
+    const date = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' }).format(now)
+    return json(200, {
+      date,
+      timeZone,
+      enabledMembers: mockMembers.length,
+      membersJoinedToday: 0,
+      practiceSubmissionsToday: 0,
+      unansweredInquiries: inquiries.filter((inquiry) => !inquiry.answer && !inquiry.answeredAt).length,
+    })
+  }
   const inquiryPath = url.pathname.match(/^\/admin\/inquiries(?:\/(\d+)(\/reply)?)?$/)
   if (inquiryPath) {
-    const inquiries: AdminInquiry[] = state.inquiries ?? [{
-      id: '1', userId: '3', body: '연습 기록은 어디서 확인할 수 있나요?',
-      createdAt: '2026-12-28T02:00:00Z', answer: null, answeredAt: null,
-    }]
     const [, id, reply] = inquiryPath
     if (!id && method === 'GET') {
       return toPage(inquiries, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
