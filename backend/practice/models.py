@@ -12,6 +12,8 @@ from django.utils import timezone
 
 from accounts.models import ConsentRecord
 
+from . import audio
+
 
 class Attempt(models.Model):
     """연습 테이블 (practice_attempt)
@@ -129,7 +131,7 @@ class Recording(models.Model):
                 name="practice_recording_kind_valid",
             ),
             models.CheckConstraint(
-                condition=Q(duration_ms__gte=1, duration_ms__lte=60000),
+                condition=Q(duration_ms__gte=1, duration_ms__lte=audio.MAX_MS),
                 name="practice_recording_duration_valid",
             ),
         ]

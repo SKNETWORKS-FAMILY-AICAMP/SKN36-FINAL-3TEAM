@@ -11,8 +11,8 @@ from django.http import HttpResponse
 
 from config.api import ApiError
 
-MAX_MS = 60_000  # 확정된 기준. DB 제약과 같다.
-# 12MiB = 12,582,912바이트. 12MB(12,000,000바이트)가 아니다. 아래 형식의 60초 녹음은 약 1.92MB다.
+MAX_MS = 120_000  # 확정된 기준. DB 제약(models.py)도 이 값을 쓰므로, 바꾸면 새 마이그레이션이 필요하다.
+# 12MiB = 12,582,912바이트. 12MB(12,000,000바이트)가 아니다. 아래 형식의 120초 녹음은 약 3.84MB다.
 MAX_BYTES = 12 * 1024 * 1024
 # 새로 제출하는 녹음의 형식: 16kHz, 모노, 16비트(2바이트) PCM WAV. 이미 저장한 녹음은 다시 확인하지 않는다.
 RATE, CHANNELS, SAMPLE_BYTES = 16_000, 1, 2
@@ -42,7 +42,8 @@ def measure_wav(file):
         return None
     file.seek(0)
     try:
-        with wave.open(file) as audio:
+        # Django는 2.5MiB(약 82초)가 넘는 업로드를 rb+로 연 임시 파일로 준다. "rb"를 적지 않으면 읽지 못한다.
+        with wave.open(file, "rb") as audio:
             found = audio.getframerate(), audio.getnchannels(), audio.getsampwidth()
             count = audio.getnframes()
             if found != (RATE, CHANNELS, SAMPLE_BYTES) or count <= 0:

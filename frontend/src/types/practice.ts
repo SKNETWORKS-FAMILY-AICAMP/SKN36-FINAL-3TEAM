@@ -37,8 +37,11 @@ export type AttemptList = Page<AttemptSummary>
 export const criterionKeys = ['completeness', 'accuracy', 'structure', 'teaching', 'naturalness'] as const
 export type CriterionKey = (typeof criterionKeys)[number]
 
+/** 녹음 최대 길이(초). 서버의 backend/practice/audio.py와 같습니다. 정확히 이 길이까지 받습니다. */
+export const MAX_RECORDING_SECONDS = 120
+
 export type NewAttempt = {
-  /** 16kHz, 모노, 16비트 PCM WAV. 60초, 12MiB(12,582,912바이트)까지 */
+  /** 16kHz, 모노, 16비트 PCM WAV. 120초, 12MiB(12,582,912바이트)까지 */
   audio: Blob
   motionId: string
   level: Level

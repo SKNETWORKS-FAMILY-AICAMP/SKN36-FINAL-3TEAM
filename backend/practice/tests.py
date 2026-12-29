@@ -387,11 +387,16 @@ class DatabaseRuleTests(PracticeTestCase):
         self.assertRejected("practice_result_score_valid", lambda: self.add_result(attempt, 101))
         for constraint, changes in [
             ("practice_recording_kind_valid", {"kind": "other"}),
-            ("practice_recording_duration_valid", {"duration_ms": 60001}),
+            ("practice_recording_duration_valid", {"duration_ms": 120_001}),
             ("practice_recording_duration_valid", {"duration_ms": 0}),
         ]:
             fields = {"attempt": attempt, "s3_key": "temp/a", "duration_ms": 1000, **changes}
             self.assertRejected(constraint, lambda: Recording.objects.create(**fields))
+
+    def test_recording_lengths(self):
+        """예전 최대 길이(60초)로 저장한 녹음과 지금의 최대 길이(120초)"""
+        for duration in [60_000, 120_000]:
+            Recording.objects.create(attempt=self.add_attempt(), s3_key=f"temp/{duration}", duration_ms=duration)
 
     def test_retry_limit_is_not_fixed_yet(self):
         self.assertEqual(self.add_attempt(retry_count=4).retry_count, 4)

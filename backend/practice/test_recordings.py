@@ -113,11 +113,11 @@ class RecordingTestCase(PracticeTestCase):
 
 class AudioTests(RecordingTestCase):
     def test_length_is_read_from_the_file(self):
-        for seconds, expected in [(1, 1000), (0.0001, 1), (59.9999, 60_000), (60, 60_000)]:
+        for seconds, expected in [(1, 1000), (0.0001, 1), (60.0001, 60_001), (119.9999, 120_000), (120, 120_000)]:
             with self.subTest(seconds):
                 self.assertEqual(audio.check(upload(make_wav(seconds))), ("wav", expected))
         self.assertEqual(audio.check(upload(make_wav(2), "x.mp3")), ("wav", 2000))
-        self.assertApiError(422, "AUDIO_TOO_LONG", audio.check, upload(make_wav(60.0001)))
+        self.assertApiError(422, "AUDIO_TOO_LONG", audio.check, upload(make_wav(120.0001)))
 
     def test_only_16khz_mono_16bit(self):
         for options in [
@@ -179,7 +179,7 @@ class AudioTests(RecordingTestCase):
                 content = make_wav((size - header) / 32_000)
                 self.assertEqual(len(content), size)
                 self.assertApiError(status, code, audio.check, upload(content))
-        self.assertEqual(len(make_wav(60)), 1_920_044)
+        self.assertEqual(len(make_wav(120)), 3_840_044)
         with patch("practice.audio.MAX_BYTES", len(make_wav())):
             audio.check(upload())
             self.assertApiError(413, "FILE_TOO_LARGE", audio.check, upload(make_wav(1.1)))
