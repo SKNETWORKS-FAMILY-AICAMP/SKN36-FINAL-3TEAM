@@ -2,6 +2,7 @@ import type { Motion } from '../types/content'
 import {
   criterionKeys,
   levels,
+  MAX_RECORDING_SECONDS,
   type AttemptDetail,
   type AttemptList,
   type AttemptSummary,
@@ -71,6 +72,8 @@ type Submitted = Pick<AttemptSummary, 'attemptId' | 'motionId' | 'level' | 'save
 }
 
 const MAX_BYTES = 12 * 1024 * 1024
+/** 최대 길이의 WAV 크기: 머리말 44바이트 + 1초에 32,000바이트(16kHz, 모노, 16비트) */
+const MAX_LENGTH_BYTES = 44 + MAX_RECORDING_SECONDS * 32_000
 const DAY = 24 * 60 * 60 * 1000
 const RESULTS = { beginner: 'completed', intermediate: 'deferred', advanced: 'failed' } as const
 const SCORES = { completeness: 80, accuracy: 100, structure: 85, teaching: 70, naturalness: 100 }
@@ -140,7 +143,7 @@ async function isSameAudio(first: Blob, second: Blob) {
   return a.every((byte, index) => byte === b[index])
 }
 
-// TODO(PENDING): api.md 5장이 확정되면 맞춰서 수정. 녹음의 형식과 길이는 실제 서버만 확인함
+// TODO(PENDING): api.md 5장이 확정되면 맞춰서 수정. 녹음의 형식은 실제 서버만 확인하고, 길이는 크기로 계산함
 async function submit(form: FormData, owner: string, canRecord: boolean) {
   const [audio, motionId, level, saveOriginal, requestKey] =
     ['audio', 'motionId', 'level', 'saveOriginal', 'requestKey'].map((name) => form.get(name))
@@ -161,6 +164,7 @@ async function submit(form: FormData, owner: string, canRecord: boolean) {
   }
   if (!canRecord) return fail(403, 'RECORDING_CONSENT_REQUIRED')
   if (audio.size > MAX_BYTES) return fail(413, 'FILE_TOO_LARGE')
+  if (audio.size > MAX_LENGTH_BYTES) return fail(422, 'AUDIO_TOO_LONG')
   const now = Date.now()
   const attemptId = crypto.randomUUID()
   submitted.unshift({

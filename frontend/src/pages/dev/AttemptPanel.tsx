@@ -6,7 +6,7 @@ import Checkbox from '../../components/Checkbox'
 import { createMockAudioUrl } from '../../mocks/practice'
 import { ApiError, getErrorCode, useMock } from '../../services/api/client'
 import { getAttempt, retryAttempt, submitAttempt } from '../../services/api/practice'
-import { criterionKeys, levels, type AttemptDetail, type AttemptStatus, type Level, type NewAttempt } from '../../types/practice'
+import { criterionKeys, levels, MAX_RECORDING_SECONDS, type AttemptDetail, type AttemptStatus, type Level, type NewAttempt } from '../../types/practice'
 import styles from './DevPage.module.css'
 
 const TEST_MOTION = 'reformer-001'
@@ -77,6 +77,7 @@ export default function AttemptPanel() {
         {useMock ? '지금은 Mock입니다. 난이도를 골라 제출하면 3초 뒤에 그 결과가 나옵니다. 실패한 연습을 다시 분석하면 완료됩니다. 파일의 형식은 확인하지 않습니다.' : (
           <><code>UP-TEST-001</code>이나 <code>UP-TEST-002</code>만 됩니다. 16kHz, 모노, 16비트 WAV만 받습니다.</>
         )}{' '}
+        녹음은 {MAX_RECORDING_SECONDS}초까지 받습니다.{' '}
         로그인하고 녹음에 동의한 뒤에 씁니다. 파일을 고르지 않으면 1초짜리 시험 소리를 보냅니다.
       </p>
       <input ref={fileInput} type="file" accept=".wav,audio/wav" aria-label="녹음 파일" />
