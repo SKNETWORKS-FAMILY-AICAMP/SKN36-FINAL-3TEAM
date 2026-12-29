@@ -12,6 +12,8 @@ SEARCH_SECTIONS = """
 MATCH (section:Section {member_chat_approved: true})<-[:HAS_SECTION]-
       (motion:Motion)<-[:HAS_MOTION]-(:Chapter)<-[:HAS_CHAPTER]-(book:Textbook)
 WHERE NOT (motion:ManagedContent AND NOT coalesce(motion.published, false))
+  AND CASE WHEN section.pilot_textbook_id IS NULL THEN NOT book:PilotTextbook
+           ELSE section.pilot_textbook_id = book.textbook_id END
   AND any(alias IN section.chat_motion_terms WHERE
           size(alias) >= 2 AND
           CASE WHEN alias =~ '[a-z0-9 ]+' THEN $words CONTAINS (' ' + alias + ' ')
