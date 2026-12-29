@@ -9,6 +9,7 @@ import { deletionStatusText, formatDateTime, getMemberName } from '../text'
 import type { DeletionStatus } from '../types'
 import styles from './Members.module.css'
 import SectionTabs from './SectionTabs'
+import { readPage } from './readPage'
 import { useAdminLoad } from './useAdminLoad'
 
 const statuses = Object.keys(deletionStatusText) as DeletionStatus[]
@@ -16,7 +17,7 @@ const statuses = Object.keys(deletionStatusText) as DeletionStatus[]
 export default function DeletionsPage() {
   const [params, setParams] = useSearchParams()
   const status = statuses.find((item) => item === params.get('status')) ?? null
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const page = readPage(params)
   useTitle('탈퇴 요청')
 
   const load = useCallback((automatic: boolean) => getDeletions(status, page, automatic), [status, page])

@@ -5,18 +5,18 @@ import Brand from '../components/Brand'
 import Icon from '../components/Icon'
 import LanguageSelect from '../components/LanguageSelect'
 import SearchForm from '../components/SearchForm'
+import { useErrorMessage } from '../components/useErrorMessage'
 import { useGoBack } from '../components/useGoBack'
-import { askBeforeLeaving } from '../components/useLeaveGuard'
+import { useSignOut } from '../components/useSignOut'
 import { useSession } from '../session/context'
 import styles from './TopBar.module.css'
 import { useRouteInfo } from './useRouteInfo'
 
 function BackButton({ parent }: { parent: string }) {
   const { t } = useTranslation()
+  // TODO(LATER): 뒤로 가기를 항상 상위 화면으로 보낼지 디자인 최종 검수 때 정해서 통일
   const goBack = useGoBack()
   const params = useParams()
-
-  // TODO(LATER): 뒤로 가기를 항상 상위 화면으로 보낼지 디자인 최종 검수 때 정해서 통일
 
   return (
     <button type="button" className={styles.back} aria-label={t('action.back')} onClick={() => goBack(generatePath(parent, params))}>
@@ -27,9 +27,9 @@ function BackButton({ parent }: { parent: string }) {
 
 function AccountMenu() {
   const { t } = useTranslation()
-  const { signOut } = useSession()
+  const toMessage = useErrorMessage()
+  const { signingOut, errorCode, startSignOut } = useSignOut(useSession().signOut)
   const [open, setOpen] = useState(false)
-  const [failed, setFailed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
@@ -53,15 +53,6 @@ function AccountMenu() {
     }
   }, [open])
 
-  async function handleSignOut() {
-    setFailed(false)
-    try {
-      await signOut()
-    } catch {
-      setFailed(true)
-    }
-  }
-
   return (
     <div ref={containerRef} className={styles.account}>
       <button
@@ -76,11 +67,11 @@ function AccountMenu() {
         <Icon name="user" size={26} />
       </button>
       <div id="account-menu" className={styles.menu} hidden={!open}>
-        <Link to="/settings" onClick={() => setOpen(false)}>{t('topbar.settings')}</Link>
-        <Link to="/help" onClick={() => setOpen(false)}>{t('topbar.help')}</Link>
+        <Link to="/settings" onClick={() => setOpen(false)}>{t('page.settings')}</Link>
+        <Link to="/help" onClick={() => setOpen(false)}>{t('page.help')}</Link>
         <LanguageSelect />
-        <button type="button" onClick={() => askBeforeLeaving(() => void handleSignOut())}>{t('action.signOut')}</button>
-        {failed && <p role="alert">{t('error.SERVER_ERROR')}</p>}
+        <button type="button" disabled={signingOut} onClick={startSignOut}>{t('action.signOut')}</button>
+        {errorCode && <p role="alert">{toMessage(errorCode)}</p>}
       </div>
     </div>
   )

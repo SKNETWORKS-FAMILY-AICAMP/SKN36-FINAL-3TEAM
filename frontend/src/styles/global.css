@@ -71,6 +71,12 @@ a {
   outline-offset: 2px;
 }
 
+/* 회원이나 관리자가 쓴 긴 글. 줄바꿈을 그대로 보여 주고 긴 단어는 끊습니다. */
+.user-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -1,5 +1,7 @@
 // docs/policies/api.md 4장과 5장의 모양입니다. 5장은 아직 확정되지 않았습니다.
 
+import type { Page } from './page'
+
 export const levels = ['beginner', 'intermediate', 'advanced'] as const
 export type Level = (typeof levels)[number]
 
@@ -29,12 +31,7 @@ export type AttemptSummary = {
   createdAt: string
 }
 
-export type AttemptList = {
-  items: AttemptSummary[]
-  page: number
-  pageSize: number
-  total: number
-}
+export type AttemptList = Page<AttemptSummary>
 
 /** 평가 기준 v0.5-test의 항목. 서버의 backend/practice/rubric.py와 같습니다. 예전 기록에는 다른 항목이 있을 수 있습니다. */
 export const criterionKeys = ['completeness', 'accuracy', 'structure', 'teaching', 'naturalness'] as const

@@ -29,7 +29,7 @@ export default function HelpPage() {
                 {question}
                 <Icon name="chevron" size={20} />
               </summary>
-              <p className={styles.answer}>{answer}</p>
+              <p className={`${styles.answer} user-text`}>{answer}</p>
             </details>
           </li>
         ))}

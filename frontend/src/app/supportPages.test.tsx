@@ -135,3 +135,22 @@ it('문의를 보내는 중에 나가려고 하면 묻고, 등록되면 결과�
   await waitFor(() => expect(isAsking()).toBe(false))
   expect(window.location.pathname).toBe('/my/inquiries')
 })
+
+it('상단 메뉴의 로그아웃은 처리하는 동안 한 번만 요청하고, 실패한 이유를 알린다', async () => {
+  updateMockState(member)
+  await openPage('/help')
+  const { ApiError } = await import('../services/api/client')
+  let fail = () => {}
+  const logout = vi.spyOn(await import('../services/api/auth'), 'logout').mockReturnValue(new Promise((_, reject) => {
+    fail = () => reject(new ApiError('NETWORK_ERROR', 0))
+  }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  expect(button.disabled).toBe(true)
+  expect(logout).toHaveBeenCalledTimes(1)
+  await act(async () => fail())
+  await screen.findByText('Could not connect. Check your internet connection and try again.')
+  expect(button.disabled).toBe(false)
+})

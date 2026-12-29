@@ -27,9 +27,7 @@
   "topbar": {
     "search": "搜索",
     "searchPlaceholder": "搜索动作、视频、口令",
-    "account": "账户菜单",
-    "settings": "设置",
-    "help": "帮助与问答"
+    "account": "账户菜单"
   },
   "page": {
     "start": "United Pilates AI",
