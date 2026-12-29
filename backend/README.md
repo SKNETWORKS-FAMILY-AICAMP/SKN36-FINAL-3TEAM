@@ -372,13 +372,31 @@ PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 
 
 `DJANGO_DEBUG=True`에서만 열리며, 운영 환경에서는 404입니다. 현재 범위는 로컬 키워드 검색과 출처 표시입니다.
 
-## 회원용 챗봇 API 로컬 검증
+## 회원 Ask AI 검색과 답변
 
-로컬 Ollama의 `qwen3:8b`와 `DJANGO_DEBUG=True`를 사용합니다. 로그인과 필수 약관 동의가 끝난 회원의 Django 세션과 CSRF 토큰으로 `POST /api/v1/chat`을 호출합니다. 예시 본문은 `{"question":"헌드레드 준비 내용을 알려줘"}`입니다.
+`POST /api/v1/chat`은 로그인과 필수 약관 동의가 끝난 회원이 사용합니다. 세션과 CSRF 토큰이 필요하며 질문은 앞뒤 공백을 뺀 뒤 100자까지 받습니다.
 
-- 합성 근거가 있으면 Ollama로 답변을 생성하고 서버가 조회한 출처를 함께 반환합니다.
-- 근거가 없으면 모델을 호출하지 않고 안내와 빈 `sources`를 반환합니다.
-- 모델 응답을 받을 수 없거나 운영에서 챗봇 검색이 미설정이면 `503 TEMPORARILY_UNAVAILABLE`을 반환합니다.
+- Neo4j 검색을 사용하려면 `backend/.env`에 `NEO4J_*` 연결 정보와 `MEMBER_CHAT_RETRIEVAL=True`를 설정하고 Django를 다시 켭니다. Django와 같은 서버에서 Ollama를 `127.0.0.1:11434`에 실행합니다. 기본 모델은 `qwen3:8b`이며 `MEMBER_CHAT_MODEL`로 지정할 수 있습니다. 로컬 모델을 선택합니다.
+- `Textbook → Chapter → Motion → Section`에서 `member_chat_approved=true`인 청크를 찾습니다. 동작 별칭(`chat_motion_terms`)과 질문 주제(`chat_topic_terms`)가 둘 다 맞아야 합니다. 별칭과 주제는 NFKC로 정규화한 소문자 문자열 배열로 등록합니다. 관리자 화면에서 비공개인 동작의 청크는 검색에서 제외됩니다.
+- 검색한 청크를 최대 3개 보내 답변을 생성합니다. 출처(`sources`)는 서버가 교재명과 쪽수로 만듭니다. 공개된 회원 동작이 있으면 `motionLinks`도 반환합니다. 근거가 없으면 모델을 호출하지 않고 안내와 빈 `sources`를 반환합니다.
+- Neo4j나 Ollama를 사용할 수 없으면 `503 TEMPORARILY_UNAVAILABLE`을 반환합니다. 검색 설정이 꺼진 경우 개발 환경의 합성 예제는 기존대로 동작하고, 운영 환경은 503을 반환합니다. 배포 서버에서 사용하려면 Neo4j 연결 설정 전달과 Ollama 실행 환경이 필요합니다. 실제 교재는 사용 범위 승인 후 등록합니다.
+
+### 합성 자료로 확인
+
+시험용 Neo4j 데이터베이스에서 다음 Cypher를 한 번 실행합니다. 공개 동작의 상세 링크까지 확인하려면 회원 화면에서도 조회 가능한 공개 동작을 사용합니다.
+
+```cypher
+CREATE (:Textbook {textbook_id: 'chat-fixture', title: 'Synthetic notes'})
+  -[:HAS_CHAPTER]->(:Chapter {chapter_id: 'chat-fixture'})
+  -[:HAS_MOTION]->(:Motion:ManagedContent {motion_id: 'chat-fixture', name: 'Sample movement', apparatus: 'mat', published: true})
+  -[:HAS_SECTION]->(:Section {
+    section_id: 'chat-fixture', page: 2, text: 'The synthetic note records a sample check.',
+    member_chat_approved: true, chat_motion_terms: ['sample movement', '테스트 동작'],
+    chat_topic_terms: ['check', '확인']
+  })
+```
+
+회원 웹에서 Mock을 끄고 로그인한 뒤 Ask AI에 `테스트 동작 확인`을 입력합니다. 답변과 `Synthetic notes · p. 2` 출처, `Sample movement` 상세 링크가 표시됩니다. `오늘 날씨는?`을 입력하면 근거 없음 안내가 표시됩니다.
 
 ## 로컬 Neo4j 합성 데이터 적재 검증
 
