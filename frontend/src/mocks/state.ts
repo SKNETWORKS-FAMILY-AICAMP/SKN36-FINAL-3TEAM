@@ -12,7 +12,7 @@ type MemberData = {
 /** Mock 서버가 기억하는 값. 새로고침해도 남고, 탭을 닫으면 지워집니다. */
 export type MockState = MemberData & {
   account: 'up' | 'google' | null
-  inquiries?: Record<string, { id: string; body: string; createdAt: string; answer: null }[]>
+  inquiries?: Record<string, { id: string; body: string; createdAt: string; answer: string | null }[]>
   googlePending: boolean
   /** 지금, 또는 마지막으로 로그인한 계정 */
   username: string | null

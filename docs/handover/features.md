@@ -221,6 +221,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `frontend/src/pages/HelpPage.tsx`, `pages/my/InquiriesPage.tsx` | 회원 화면 |
 | `frontend/admin/pages/FaqPage.tsx`, `InquiriesPage.tsx`, `InquiryPage.tsx` | 관리자 화면 |
 
+- 회원이 쓰던 문의가 있으면 메뉴 이동, 뒤로 가기, 새로고침, 로그아웃 전에 묻습니다. `frontend/src/components/useLeaveGuard.tsx`를 씁니다. 쓰던 글을 저장하지는 않으므로 로그인이 끝나면 사라집니다.
 - 고른 언어의 질문이나 답변이 비어 있으면 영어로 보여 줍니다.
 - 문의 하나에 답변은 한 번만 등록할 수 있습니다. 이미 답변했으면 409입니다.
 - FAQ를 지우는 API는 없습니다.
