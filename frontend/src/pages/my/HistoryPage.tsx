@@ -18,6 +18,7 @@ import type { AttemptList, AttemptSummary } from '../../types/practice'
 import styles from './HistoryPage.module.css'
 import PlayButton from './PlayButton'
 import { useAttemptText } from './attemptText'
+import { feedbackReady, getFeedbackPath } from './feedback'
 import { useMotions } from './useMotions'
 import { useRecordingPlayer } from './useRecordingPlayer'
 
@@ -94,7 +95,7 @@ function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[
   return (
     <>
       <h2 className={styles.heading}>{t('history.heading')}</h2>
-      <p className={styles.description}>{t('history.description')}</p>
+      <p className={styles.description}>{t(feedbackReady ? 'history.feedbackDescription' : 'history.description')}</p>
 
       <ul className={styles.list}>
         {attempts.map((attempt) => {
@@ -104,7 +105,7 @@ function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[
             <li key={attemptId}>
               <div className={styles.text}>
                 <time dateTime={attempt.createdAt}>{toDate(attempt.createdAt)}</time>
-                <Link to={`/practice/feedback/${encodeURIComponent(attemptId)}`}>{name}</Link>
+                {feedbackReady ? <Link to={getFeedbackPath(attemptId)}>{name}</Link> : <strong>{name}</strong>}
                 <small>{detail}</small>
               </div>
               <div className={styles.side}>
@@ -122,7 +123,7 @@ function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[
                       onStop={stop}
                     />
                   )}
-                  <Icon name="chevron" size={20} />
+                  {feedbackReady && <Icon name="chevron" size={20} />}
                 </span>
               </div>
               {error?.attemptId === attemptId && (

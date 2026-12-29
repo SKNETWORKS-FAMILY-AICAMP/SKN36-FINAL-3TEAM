@@ -4,24 +4,31 @@ import Button from '../../components/Button'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
+import Pager from '../../components/Pager'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import { formatDateTime } from '../../components/format'
-import { getErrorCode, request } from '../../services/api/client'
+import { useErrorMessage } from '../../components/useErrorMessage'
+import { useLeaveGuard } from '../../components/useLeaveGuard'
+import { getErrorCode } from '../../services/api/client'
+import { getInquiries, sendInquiry } from '../../services/api/support'
 import { useLoad } from '../../services/useLoad'
+import type { InquiryList as InquiryListData } from '../../types/support'
+import styles from './InquiriesPage.module.css'
 
-type Inquiry = { id: string; body: string; createdAt: string; answer: string | null }
-type InquiryPage = { items: Inquiry[]; total: number; pageSize: number }
+const MAX_LENGTH = 2000
 
 export default function InquiriesPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const toMessage = useErrorMessage()
   const [page, setPage] = useState(1)
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const sendingRef = useRef(false)
-  const load = useCallback(() => request<InquiryPage>('GET', `/me/inquiries?page=${page}`), [page])
+  const load = useCallback(() => getInquiries(page), [page])
   const inquiries = useLoad(load)
+  const leaveGuard = useLeaveGuard(body.trim() !== '', sending)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -29,16 +36,16 @@ export default function InquiriesPage() {
     if (!message || sendingRef.current) return
     sendingRef.current = true
     setSending(true)
-    setError(null)
+    setErrorCode(null)
     setSent(false)
     try {
-      await request<Inquiry>('POST', '/me/inquiries', { body: message })
+      await sendInquiry(message)
       setBody('')
       setSent(true)
       if (page === 1) inquiries.reload()
       else setPage(1)
     } catch (cause) {
-      setError(getErrorCode(cause))
+      setErrorCode(getErrorCode(cause))
     } finally {
       sendingRef.current = false
       setSending(false)
@@ -46,40 +53,71 @@ export default function InquiriesPage() {
   }
 
   return (
-    <>
+    <div className={styles.page}>
       <PageTitle>{t('inquiry.title')}</PageTitle>
-      <form onSubmit={submit}>
+      <form className={styles.form} onSubmit={submit}>
         <label htmlFor="inquiry-body">{t('inquiry.body')}</label>
-        <div>
-          <textarea id="inquiry-body" value={body} onChange={(event) => setBody(event.target.value)}
-            rows={5} maxLength={2000} required disabled={sending} />
-        </div>
+        <textarea
+          id="inquiry-body"
+          value={body}
+          placeholder={t('inquiry.placeholder')}
+          aria-describedby="inquiry-count"
+          rows={5}
+          maxLength={MAX_LENGTH}
+          required
+          disabled={sending}
+          onChange={(event) => {
+            setBody(event.target.value)
+            setSent(false)
+          }}
+        />
+        <p id="inquiry-count" className={styles.count}>
+          {t('inquiry.count', { length: body.length, max: MAX_LENGTH })}
+        </p>
         <Button type="submit" loading={sending} disabled={!body.trim()}>{t('inquiry.send')}</Button>
       </form>
-      {error && <Notice kind="alert">{t(error === 'VALIDATION_ERROR' ? 'inquiry.invalid' : 'error.SERVER_ERROR')}</Notice>}
-      {sent && <div role="status"><Notice>{t('inquiry.sent')}</Notice></div>}
-      <h2>{t('inquiry.history')}</h2>
+      {errorCode && (
+        <Notice kind="alert">
+          {errorCode === 'VALIDATION_ERROR' ? t('inquiry.invalid') : toMessage(errorCode)}
+        </Notice>
+      )}
+      <div role="status">{sent && <Notice>{t('inquiry.sent')}</Notice>}</div>
+
+      <h2 className={styles.heading}>{t('inquiry.history')}</h2>
       {inquiries.status === 'loading' && <LoadingView />}
       {inquiries.status === 'error' && <LoadError code={inquiries.code} onRetry={inquiries.reload} />}
-      {inquiries.status === 'ready' && (
-        <>
-          {inquiries.data.items.length === 0
-            ? <MessageView kind="empty" title={t('inquiry.empty')} />
-            : <ul>{inquiries.data.items.map((inquiry) => (
-                <li key={inquiry.id}>
-                  <time dateTime={inquiry.createdAt}>
-                    {formatDateTime(inquiry.createdAt, i18n.resolvedLanguage)}
-                  </time>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{inquiry.body}</p>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{inquiry.answer ?? t('inquiry.pending')}</p>
-                </li>
-              ))}</ul>}
-          {page > 1 && <Button onClick={() => setPage(page - 1)}>{t('inquiry.previous')}</Button>}
-          {page * inquiries.data.pageSize < inquiries.data.total && (
-            <Button onClick={() => setPage(page + 1)}>{t('inquiry.next')}</Button>
-          )}
-        </>
-      )}
+      {inquiries.status === 'ready' && <InquiryList page={page} data={inquiries.data} onMove={setPage} />}
+      {leaveGuard.dialog}
+    </div>
+  )
+}
+
+function InquiryList({ page, data, onMove }: { page: number; data: InquiryListData; onMove: (page: number) => void }) {
+  const { t, i18n } = useTranslation()
+  if (data.total === 0) return <MessageView kind="empty" title={t('inquiry.empty')} />
+
+  return (
+    <>
+      <ul className={styles.list}>
+        {data.items.map(({ id, body, createdAt, answer }) => (
+          <li key={id}>
+            <div className={styles.meta}>
+              <time dateTime={createdAt}>{formatDateTime(createdAt, i18n.language)}</time>
+              <span className={styles.status} data-answered={answer !== null}>
+                {t(answer === null ? 'inquiry.pending' : 'inquiry.answered')}
+              </span>
+            </div>
+            <p className="user-text">{body}</p>
+            {answer !== null && (
+              <div className={styles.answer}>
+                <strong>{t('inquiry.answer')}</strong>
+                <p className="user-text">{answer}</p>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Pager {...data} page={page} onMove={onMove} />
     </>
   )
 }

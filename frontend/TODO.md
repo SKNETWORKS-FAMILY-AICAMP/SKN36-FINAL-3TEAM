@@ -35,6 +35,7 @@
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | AWS에 이메일 스택을 만들면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
+| `src/pages/my/feedback.ts` | 연습 기록에서 피드백 화면으로 연결. 값을 `true`로 바꾸면 링크와 안내 문구가 돌아옴 | 피드백 화면을 만들면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
 | `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 회원용 콘텐츠 API가 큐잉 문장을 보내면. 지금은 보내지 않음 |
 
@@ -47,7 +48,7 @@
 | `src/services/api/auth.ts` | 가입을 그만둘 때 가입 대기를 지우는 주소 | Google 가입 API가 확정되면 |
 | `src/mocks/server.ts` | 위 주소에 맞춰 Mock 수정 | Google 가입 API가 확정되면 |
 | `src/i18n/index.ts` | 한국어·중국어 문구 | 번역 검수를 받으면 |
-| `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역, 로그인 만료 처리 | 챗봇 담당과 협의하면 |
+| `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역 | 챗봇 담당과 협의하면 |
 | `src/services/api/practice.ts` | 녹음 제출, 결과 조회, 다시 분석의 주소와 형식 | `api.md` 5장이 확정되면 |
 | `src/mocks/practice.ts` | 녹음 제출, 결과 조회, 다시 분석 Mock | `api.md` 5장이 확정되면 |
 | `src/types/content.ts` | 동작 정보 형식 | 콘텐츠 API가 확정되면 |
@@ -58,7 +59,6 @@
 | `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내. 지금은 철회한 동안 서버가 재생을 막지만(임시 기준) 화면에는 안내가 없음 | 처리 방법이 승인되면 |
 | `src/pages/settings/DeleteAccountPage.tsx` | 삭제 항목과 안내 문구 | 삭제·보관 기준이 승인되면 |
 | `vite.admin.config.ts` | 관리자 웹 폴더와 배포 주소 | 팀에서 위치와 주소를 정하면 |
-| `admin/router.tsx` | 운영 현황 화면 연결 | 운영 지표의 집계 원천이 확정되면 |
 | `admin/mocks/server.ts` | OTP 실패 횟수와 잠금 시간(지금은 5번, 5분). 5분 대기와 20번 잠금은 서버에만 있음 | 제한 기준이 확정되면 |
 | `admin/pages/DeletionPage.tsx` | 실제 서버에서도 삭제 처리 허용. 서버(`backend/accounts/admin_views.py`)와 함께 바꾸기 | 삭제·보관 기준이 승인되면 |
 | `src/pages/my/ActivityGrid.tsx` | 연습한 날의 시작일과 주 경계 | 기준이 확정되면 |

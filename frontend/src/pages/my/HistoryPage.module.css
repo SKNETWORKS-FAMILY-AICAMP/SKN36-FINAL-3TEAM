@@ -17,7 +17,7 @@
   list-style: none;
 }
 
-/* 카드 전체를 누를 수 있게 링크 영역을 넓히고, 재생 버튼은 그 위에 둡니다. */
+/* 링크가 있으면 카드 전체를 누를 수 있게 링크 영역을 넓히고, 재생 버튼은 그 위에 둡니다. */
 .list li {
   position: relative;
   display: grid;
@@ -29,7 +29,7 @@
   background: var(--color-surface);
 }
 
-.list li:hover {
+.list li:has(a):hover {
   border-color: var(--color-button);
 }
 
@@ -40,7 +40,8 @@
   font-size: var(--text-sm);
 }
 
-.text a {
+.text a,
+.text strong {
   color: var(--color-text);
   font-size: var(--text-md);
   font-weight: 700;

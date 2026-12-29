@@ -31,7 +31,7 @@ function press(element: HTMLElement) {
   fireEvent.click(element)
 }
 
-async function pressButton(name: string) {
+async function pressButton(name: string | RegExp) {
   press(await screen.findByRole('button', { name }))
 }
 
@@ -48,6 +48,15 @@ async function signIn() {
   await screen.findByRole('button', { name: '관리자 로그인' })
   type('code', MOCK_OTP)
   await pressButton('관리자 로그인')
+  await openMembers()
+}
+
+/** 로그인하면 운영 현황이 먼저 나옵니다. 메뉴를 눌러 회원 목록으로 갑니다. */
+async function openMembers() {
+  await screen.findByRole('heading', { name: '운영 현황' })
+  await screen.findByText('활성 회원 계정')
+  press(screen.getByRole('link', { name: '회원' }))
+  await screen.findByRole('heading', { name: '회원 관리' })
   await screen.findByText('45명')
 }
 
@@ -132,10 +141,10 @@ it('운영 현황에서 응답받은 집계와 AI 사용량 상태를 표시한�
   await signIn()
   await openPage('/dashboard')
   await screen.findByText('시드니 기준', { exact: false })
-  expect(screen.getByText('활성 회원 계정').nextElementSibling?.textContent).toBe('45명')
+  expect(screen.getByText('활성 회원 계정').closest('dt')!.nextElementSibling?.textContent).toBe('45명')
   expect(screen.getByText('오늘 신규 가입').nextElementSibling?.textContent).toBe('0명')
   expect(screen.getByText('오늘 연습 제출').nextElementSibling?.textContent).toBe('0건')
-  expect(screen.getByText('미답변 문의').nextElementSibling?.textContent).toBe('1건')
+  expect(screen.getByText('미답변 문의').closest('dt')!.nextElementSibling?.textContent).toBe('1건')
   expect(screen.getByText('AI/API 사용량·비용은 집계 준비 중이에요.')).toBeTruthy()
 })
 
@@ -352,7 +361,10 @@ it('문의 상세에서 답변을 한 번 등록하고 새로고침 후 다시 �
   fireEvent.change(field, { target: { value: '마이페이지에서 확인할 수 있어요.' } })
   const submit = screen.getByRole('button', { name: '답변 등록' })
   press(submit)
-  press(submit)
+  expect(server.mock.calls.some(([, path]) => path.endsWith('/reply'))).toBe(false)
+  const confirm = screen.getByRole('button', { name: '등록' })
+  press(confirm)
+  press(confirm)
   await screen.findByRole('heading', { name: '답변 완료' })
   expect(server.mock.calls.filter(([method, path]) => method === 'POST' && path === '/admin/inquiries/1/reply')).toHaveLength(1)
 
@@ -364,14 +376,14 @@ it('문의 상세에서 답변을 한 번 등록하고 새로고침 후 다시 �
 it('콘텐츠를 등록한 뒤 다시 열어 수정하고 FAQ로 이동할 수 있다', async () => {
   await signIn()
   await openPage('/contents')
-  await screen.findByText('등록된 콘텐츠가 없어요.')
+  await screen.findByText('등록된 콘텐츠가 없어요')
   type('motionId', 'mat-001')
   type('name', 'Sample Mat')
   await pressButton('저장')
   await screen.findByText('콘텐츠를 저장했어요.')
 
   await openPage('/contents')
-  await pressButton('Sample Mat (mat-001)')
+  await pressButton(/^Sample Mat ?mat-001/)
   const id = screen.getByLabelText<HTMLInputElement>('동작 ID')
   expect(id.readOnly).toBe(true)
   expect(id.value).toBe('mat-001')
@@ -380,20 +392,19 @@ it('콘텐츠를 등록한 뒤 다시 열어 수정하고 FAQ로 이동할 수 �
   expect(publish.checked).toBe(false)
   press(publish)
   await pressButton('저장')
-  await screen.findByRole('button', { name: 'Sample Mat Updated (mat-001)' })
+  await screen.findByRole('button', { name: /^Sample Mat Updated ?mat-001/ })
   await openPage('/contents')
-  await pressButton('Sample Mat Updated (mat-001)')
+  await pressButton(/^Sample Mat Updated ?mat-001/)
   expect(screen.getByRole<HTMLInputElement>('checkbox', { name: '회원 목록과 검색에 공개' }).checked).toBe(true)
 
-  press(screen.getByRole('link', { name: 'FAQ 관리' }))
+  press(screen.getByRole('link', { name: 'FAQ' }))
   await screen.findByRole('heading', { name: 'FAQ 관리' })
 })
-
 
 it('교재 출처를 저장하고 잘못된 쪽수 범위를 거절한다', async () => {
   await signIn()
   await openPage('/contents')
-  await screen.findByText('등록된 콘텐츠가 없어요.')
+  await screen.findByText('등록된 콘텐츠가 없어요')
   type('motionId', 'mat-source')
   type('name', 'Source sample')
   type('textbookTitle', 'Synthetic notes')
@@ -409,8 +420,178 @@ it('교재 출처를 저장하고 잘못된 쪽수 범위를 거절한다', asyn
   await pressButton('저장')
   await screen.findByText('콘텐츠를 저장했어요.')
   await openPage('/contents')
-  await pressButton('Source sample (mat-source)')
+  await pressButton(/Source sample/)
   expect(screen.getByRole('checkbox', { name: '공개 동작 상세에 교재 출처 표시' })).toHaveProperty('checked', true)
   expect(screen.getByLabelText('시작 쪽수')).toHaveProperty('value', '7')
   expect(screen.getByLabelText('끝 쪽수')).toHaveProperty('value', '7')
+})
+
+it('현황에서는 자세히 볼 화면이 있는 숫자만 연결한다', async () => {
+  await signIn()
+  await openPage('/dashboard')
+  await screen.findByText('활성 회원 계정')
+  expect(screen.getByRole('link', { name: '전체 회원 보기' }).getAttribute('href')).toBe('/members')
+  expect(screen.queryByRole('link', { name: /오늘/ })).toBeNull()
+  press(screen.getByRole('link', { name: '전체 문의 보기' }))
+  await screen.findByRole('heading', { name: '문의 관리' })
+})
+
+const content = {
+  motionId: 'mat-001', name: 'First', apparatus: 'mat' as const, textbookTitle: '', textbookEdition: '',
+  sourcePageStart: null, sourcePageEnd: null, sourcePublished: false, cueing: '',
+  videoUrl: '', captionsUrl: '', englishScript: '', published: true, videoPublished: false,
+}
+
+it('콘텐츠를 고치던 중에 다른 항목이나 화면으로 가려고 하면 묻는다', async () => {
+  await signIn()
+  updateMockState({ contents: [content, { ...content, motionId: 'reformer-001', name: 'Second', apparatus: 'reformer', published: false }] })
+  await openPage('/contents')
+  const first = await screen.findByRole('button', { name: /First/ })
+  const second = screen.getByRole('button', { name: /Second/ })
+  expect(first.textContent).toContain('Mat공개')
+  expect(second.textContent).toContain('Reformer비공개')
+  const name = () => document.querySelector<HTMLInputElement>('input[name="name"]')!.value
+  const isAsking = () => document.querySelector('dialog[open]') !== null
+
+  // 고치지 않았으면 바로 바뀌고, 입력 영역으로 옮깁니다.
+  press(first)
+  expect(name()).toBe('First')
+  expect(first.getAttribute('aria-current')).toBe('true')
+  expect(document.activeElement?.textContent).toBe('콘텐츠 수정')
+
+  type('name', 'Changed')
+  press(second)
+  expect(isAsking()).toBe(true)
+  await pressButton('계속 작성')
+  expect(name()).toBe('Changed')
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(isAsking()).toBe(true))
+  await pressButton('계속 작성')
+  expect(window.location.pathname).toBe('/contents')
+
+  press(second)
+  await pressButton('나가기')
+  expect(name()).toBe('Second')
+  expect(isAsking()).toBe(false)
+  press(screen.getByRole('link', { name: '문의' }))
+  await screen.findByRole('heading', { name: '문의 관리' })
+})
+
+it('FAQ 목록에 없는 번역을 표시하고, 저장하면 이동할 때 묻지 않는다', async () => {
+  await signIn()
+  updateMockState({ faqs: [{
+    id: '1', question_en: 'How?', answer_en: 'Like this.', question_ko: '어떻게요?', answer_ko: '이렇게요.',
+    question_zh: '', answer_zh: '', sort_order: 1,
+  }] })
+  await openPage('/contents/faqs')
+  const item = await screen.findByRole('button', { name: /How/ })
+  expect(item.textContent).toContain('중국어 번역 없음')
+  expect(item.textContent).not.toContain('한국어 번역 없음')
+  press(item)
+  type('question_en', 'How now?')
+  await pressButton('저장')
+  await screen.findByText('FAQ를 저장했어요.')
+  press(screen.getByRole('link', { name: '동작·큐잉' }))
+  await screen.findByRole('heading', { name: '콘텐츠 관리' })
+})
+
+it('쓰던 답변이 있어도 로그인이 끝나면 묻지 않고 로그인 화면으로 보낸다', async () => {
+  await signIn()
+  await openPage('/inquiries/1')
+  fireEvent.change(await screen.findByRole('textbox', { name: '답변 내용' }), { target: { value: '쓰던 답변' } })
+  await wait(15.1 * MINUTE)
+  await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
+  expect(window.location.pathname).toBe('/login')
+  expect(document.body.textContent).not.toContain('쓰던 답변')
+})
+
+/** 저장 요청의 응답을 원하는 때에 보냅니다. */
+function holdSave() {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  server.mockImplementation(async (method, ...rest) => {
+    const response = await mockFetch(method, ...rest)
+    if (method !== 'GET') await held
+    return response
+  })
+  return () => act(async () => release())
+}
+
+const asksOnReload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+const dialogTitle = () => document.querySelector('dialog[open] h2')?.textContent
+
+it('저장하는 중에 나가려고 하면 묻고, 저장이 끝나면 화면에 남아 결과를 보여 준다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  press(await screen.findByRole('button', { name: /First/ }))
+  // 고치지 않고 저장해도 결과가 나올 때까지는 묻습니다.
+  const release = holdSave()
+  await pressButton('저장')
+  expect(asksOnReload()).toBe(true)
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('아직 저장하고 있어요'))
+  await pressButton('기다리기')
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  press(screen.getByRole('button', { name: '로그아웃' }))
+  expect(dialogTitle()).toBe('아직 저장하고 있어요')
+
+  await release()
+  await screen.findByText('콘텐츠를 저장했어요.')
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(window.location.pathname).toBe('/contents')
+  expect(asksOnReload()).toBe(false)
+  press(screen.getByRole('link', { name: '문의' }))
+  await screen.findByRole('heading', { name: '문의 관리' })
+})
+
+it('저장하는 중에 이동 확인 창이 떠 있어도 저장에 실패하면 쓴 내용과 오류를 보여 준다', async () => {
+  await signIn()
+  await openPage('/contents/faqs')
+  await screen.findByText('등록된 FAQ가 없어요')
+  type('question_en', 'How?')
+  fireEvent.change(screen.getByRole('textbox', { name: '영어 답변' }), { target: { value: 'Like this.' } })
+  let fail = () => {}
+  server.mockImplementation((method, ...rest) => method === 'GET'
+    ? mockFetch(method, ...rest)
+    : new Promise((_, reject) => { fail = () => reject(new TypeError()) }))
+  await pressButton('저장')
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('아직 저장하고 있어요'))
+  await act(async () => fail())
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(document.querySelector<HTMLInputElement>('input[name="question_en"]')!.value).toBe('How?')
+  press(screen.getByRole('link', { name: '문의' }))
+  await waitFor(() => expect(dialogTitle()).toBe('저장하지 않고 나갈까요?'))
+})
+
+it('답변을 등록하는 중에 뒤로 가면 묻고, 등록되면 결과를 보여 준다', async () => {
+  await signIn()
+  press(screen.getByRole('link', { name: '문의' }))
+  press(await screen.findByRole('link', { name: '문의 #1' }))
+  fireEvent.change(await screen.findByRole('textbox', { name: '답변 내용' }), { target: { value: '답변' } })
+  await pressButton('답변 등록')
+  const release = holdSave()
+  await pressButton('등록')
+  act(() => window.history.back())
+  await screen.findByText('아직 저장하고 있어요')
+  await release()
+  await screen.findByRole('heading', { name: '답변 완료' })
+  await waitFor(() => expect(dialogTitle()).toBeUndefined())
+  expect(window.location.pathname).toBe('/inquiries/1')
+})
+
+it('저장하는 중에 로그인이 끝나면 묻지 않고 로그인 화면으로 보낸다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  press(await screen.findByRole('button', { name: /First/ }))
+  const release = holdSave()
+  await pressButton('저장')
+  await wait(17 * MINUTE)
+  await screen.findByText('로그인이 끝났어요. 다시 로그인해 주세요.')
+  await release()
+  expect(window.location.pathname).toBe('/login')
+  expect(asksOnReload()).toBe(false)
 })

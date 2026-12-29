@@ -15,29 +15,66 @@
   line-height: 1.25;
 }
 
-.heading button {
-  min-height: var(--touch-size);
-  padding-inline: var(--space-3);
-  border: 1px solid var(--color-button);
-  border-radius: var(--radius-md);
-  background: var(--color-button);
-  color: var(--color-surface);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
+/* 항목을 고르면 이 제목으로 옮깁니다. 위에 붙어 있는 막대에 가려지지 않게 합니다. */
+.form h2 {
+  scroll-margin-top: 5.5rem;
 }
 
-.heading button:enabled {
+.form h2:focus {
+  outline: none;
+}
+
+.list {
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.list button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.heading button:enabled:hover {
-  background: var(--color-button-hover);
-  border-color: var(--color-button-hover);
+.list button:hover:enabled {
+  border-color: var(--color-button);
 }
 
-.heading button:disabled {
-  opacity: 0.6;
+.list button[aria-current='true'] {
+  border-color: var(--color-button);
+  background: var(--color-selected);
+  box-shadow: 0 0 0 1px var(--color-button);
+}
+
+.list strong {
+  flex: 1 0 100%;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.badge {
+  font-weight: 600;
+}
+
+.badge[data-on='true'] {
+  color: var(--color-button);
+}
+
+.badge[data-alert='true'] {
+  color: var(--color-error);
 }
 
 .list,
@@ -55,33 +92,38 @@
 }
 
 .form label,
-.form legend,
-.form select,
-.form input,
-.form textarea {
+.form legend {
   font-size: var(--text-sm);
 }
 
 .form fieldset {
   min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .form select,
 .form input,
 .form textarea {
   width: 100%;
-  padding: var(--space-2);
+  min-height: var(--touch-size);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .form .checkbox {
   display: flex;
   align-items: center;
+  min-height: var(--touch-size);
 }
 
 .form .checkbox input {
-  width: auto;
+  flex: none;
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-button);
 }

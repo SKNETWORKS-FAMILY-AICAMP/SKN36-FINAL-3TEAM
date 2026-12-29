@@ -22,16 +22,14 @@ export function formatDate(value: string, language: string, now = new Date()): s
 }
 
 /** 날짜와 시각을 시드니 기준으로 함께 표시합니다. */
-export function formatDateTime(value: string, language?: string): string {
-  const locale = language ? (dateLocales[language] ?? language) : undefined
-  return new Intl.DateTimeFormat(locale, {
+export function formatDateTime(value: string, language: string): string {
+  return new Intl.DateTimeFormat(dateLocales[language], {
     timeZone: TIME_ZONE,
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: '2-digit',
   }).format(new Date(value))
 }
 

@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Button from '../../components/Button'
 import Checkbox from '../../components/Checkbox'
+import ConsentDocumentModal from '../../components/ConsentDocumentModal'
 import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
-import Modal from '../../components/Modal'
 import Notice from '../../components/Notice'
 import { LoadingView } from '../../components/StatusView'
 import { useErrorMessage } from '../../components/useErrorMessage'
@@ -123,19 +123,12 @@ function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCard
         {t('record.agreeAction')}
       </Button>
 
-      <Modal
+      <ConsentDocumentModal
         open={open}
         title={t('page.recordingConsent')}
-        onClose={() => closeDocument(false)}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => closeDocument(false)}>{t('action.close')}</Button>
-            <Button onClick={() => closeDocument(true)}>{t('terms.agree')}</Button>
-          </>
-        }
-      >
-        {document.content}
-      </Modal>
+        content={document.content}
+        onClose={closeDocument}
+      />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { formatDateTime as formatInSydney } from '../src/components/format'
 import type { DeletionItem, DeletionStatus, Member } from './types'
 
 export const memberTypeText = { student: '수강생', general: '일반' }
@@ -30,15 +31,9 @@ export function getMemberName({ email, upId, userId }: Pick<Member, 'email' | 'u
   return email ?? upId ?? `회원 번호 ${userId}`
 }
 
-const dateTime = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Australia/Sydney',
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
 /** 시드니 기준 날짜와 시각. 없으면 — */
 export function formatDateTime(value: string | null) {
-  return value ? dateTime.format(new Date(value)) : '—'
+  return value ? formatInSydney(value, 'ko') : '—'
 }
 
 const errorText: Record<string, string> = {
@@ -64,4 +59,11 @@ const invalidStateText: Record<string, string> = {
 export function getInvalidStateText(details: unknown) {
   const reason = (details as { reason?: string } | null)?.reason ?? ''
   return invalidStateText[reason] ?? '요청 상태가 바뀌어 처리하지 못했어요.'
+}
+
+/** 연결이 끊기면 서버에 저장됐는지 알 수 없습니다. */
+export function getSaveErrorText(code: string) {
+  return code === 'NETWORK_ERROR'
+    ? '저장됐는지 확인하지 못했어요. 목록에서 확인한 뒤 다시 저장해 주세요.'
+    : getErrorText(code)
 }

@@ -106,14 +106,6 @@
   color: var(--color-error);
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-}
-
 .name {
   overflow-wrap: anywhere;
 }
@@ -197,17 +189,4 @@
 
 .progress:empty {
   display: none;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--touch-size);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-button);
-  font-weight: 600;
-  cursor: pointer;
 }
