@@ -14,7 +14,7 @@ export type AdminState =
 export function getHomePath({ status }: AdminState) {
   if (status === 'guest') return '/login'
   if (status === 'otp') return '/login/otp'
-  return status === 'admin' ? '/members' : null
+  return status === 'admin' ? '/dashboard' : null
 }
 
 /** 서버의 오류 코드에 따라 접근을 막습니다. 그 밖의 오류는 상태를 바꾸지 않습니다. */

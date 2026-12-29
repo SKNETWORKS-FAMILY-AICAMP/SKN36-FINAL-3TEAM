@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Button from '../../components/Button'
+import ConsentDocumentModal from '../../components/ConsentDocumentModal'
 import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
-import Modal from '../../components/Modal'
 import Notice from '../../components/Notice'
 import { LoadingView } from '../../components/StatusView'
 import { useErrorMessage } from '../../components/useErrorMessage'
@@ -144,19 +144,12 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
         </Button>
       </div>
 
-      <Modal
+      <ConsentDocumentModal
         open={openDocument !== undefined}
         title={openKind ? t(`terms.${openKind}`) : ''}
-        onClose={() => closeDocument(false)}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => closeDocument(false)}>{t('action.close')}</Button>
-            <Button onClick={() => closeDocument(true)}>{t('terms.agree')}</Button>
-          </>
-        }
-      >
-        {openDocument?.content}
-      </Modal>
+        content={openDocument?.content}
+        onClose={closeDocument}
+      />
     </div>
   )
 }

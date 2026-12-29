@@ -1,14 +1,15 @@
 import { useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import LoadError from '../../src/components/LoadError'
+import Pager from '../../src/components/Pager'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { getDeletions } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { deletionStatusText, formatDateTime, getMemberName } from '../text'
 import type { DeletionStatus } from '../types'
 import styles from './Members.module.css'
-import MemberTabs from './MemberTabs'
-import Pager from './Pager'
+import SectionTabs from './SectionTabs'
+import { readPage } from './readPage'
 import { useAdminLoad } from './useAdminLoad'
 
 const statuses = Object.keys(deletionStatusText) as DeletionStatus[]
@@ -16,7 +17,7 @@ const statuses = Object.keys(deletionStatusText) as DeletionStatus[]
 export default function DeletionsPage() {
   const [params, setParams] = useSearchParams()
   const status = statuses.find((item) => item === params.get('status')) ?? null
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const page = readPage(params)
   useTitle('탈퇴 요청')
 
   const load = useCallback((automatic: boolean) => getDeletions(status, page, automatic), [status, page])
@@ -55,7 +56,7 @@ export default function DeletionsPage() {
   return (
     <>
       <h1>탈퇴 요청</h1>
-      <MemberTabs />
+      <SectionTabs section="members" />
       <label className={styles.filter}>
         상태
         <select

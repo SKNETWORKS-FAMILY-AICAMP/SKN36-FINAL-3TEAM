@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import nav from '../../src/app/MemberLayout.module.css'
 import Brand from '../../src/components/Brand'
 import Icon, { type IconName } from '../../src/components/Icon'
 import Notice from '../../src/components/Notice'
-import { getErrorCode } from '../../src/services/api/client'
+import { useSignOut } from '../../src/components/useSignOut'
 import { useAdmin } from '../session/context'
 import { getErrorText } from '../text'
 import styles from './AdminLayout.module.css'
@@ -18,23 +17,10 @@ const menu = [
 
 /** 메뉴 배치는 회원 웹과 같습니다. 모바일은 하단 탭, 태블릿은 아이콘 레일, 웹은 사이드 메뉴 */
 export default function AdminLayout() {
-  const { signOut } = useAdmin()
+  const { signingOut, errorCode, startSignOut } = useSignOut(useAdmin().signOut)
   const { pathname } = useLocation()
-  const [signingOut, setSigningOut] = useState(false)
-  const [errorCode, setErrorCode] = useState<string | null>(null)
   // 탈퇴 요청은 회원 메뉴 안에 있습니다.
   const section = pathname.startsWith('/deletions') ? '/members' : `/${pathname.split('/')[1]}`
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    setErrorCode(null)
-    try {
-      await signOut()
-    } catch (error) {
-      setErrorCode(getErrorCode(error))
-      setSigningOut(false)
-    }
-  }
 
   return (
     <div className={`${nav.layout} ${nav.withMenu}`}>
@@ -60,7 +46,7 @@ export default function AdminLayout() {
             <div className={styles.brand}><Brand /></div>
             <p>관리자 전용 웹</p>
           </div>
-          <button type="button" disabled={signingOut} onClick={() => void handleSignOut()}>로그아웃</button>
+          <button type="button" disabled={signingOut} onClick={startSignOut}>로그아웃</button>
         </header>
         <main id="main" className={nav.main} tabIndex={-1}>
           <div className={styles.page}>

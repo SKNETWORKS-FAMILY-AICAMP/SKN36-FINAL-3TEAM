@@ -1,8 +1,9 @@
 import { getErrorCode, request } from '../src/services/api/client'
+import type { Page } from '../src/types/page'
 import { markActive } from './session/activity'
-import type { AdminSession, Deletion, DeletionStatus, DeletionSummary, Member, MemberType, Page } from './types'
+import type { AdminSession, Deletion, DeletionStatus, DeletionSummary, Member, MemberType } from './types'
 
-export const PAGE_SIZE = 20
+const PAGE_SIZE = 20
 
 /**
  * automatic은 관리자가 누른 것이 아니라 화면이 스스로 보내는 요청입니다.

@@ -2,6 +2,7 @@ import { useCallback, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
+import Pager from '../../src/components/Pager'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
 import { formatScore } from '../../src/components/format'
 import { getMembers, type MemberFilter } from '../adminApi'
@@ -10,8 +11,7 @@ import { useAdmin } from '../session/context'
 import { deletionStatusText, getMemberName, memberTypeText } from '../text'
 import type { MemberType } from '../types'
 import styles from './Members.module.css'
-import MemberTabs from './MemberTabs'
-import Pager from './Pager'
+import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 
 /** 방문 기록에 남기는 검색 조건과, 검색한 관리자의 번호 */
@@ -72,7 +72,7 @@ export default function MembersPage() {
   return (
     <>
       <h1>회원 관리</h1>
-      <MemberTabs />
+      <SectionTabs section="members" />
       {/* key를 바꿔서, 뒤로 가기를 해도 검색칸이 지금 검색어와 같게 합니다. */}
       <form key={keyword} className={styles.search} role="search" onSubmit={handleSearch}>
         <input

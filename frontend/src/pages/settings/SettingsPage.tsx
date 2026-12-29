@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import Icon from '../../components/Icon'
@@ -6,7 +5,7 @@ import LanguageSelect from '../../components/LanguageSelect'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
 import { useErrorMessage } from '../../components/useErrorMessage'
-import { getErrorCode } from '../../services/api/client'
+import { useSignOut } from '../../components/useSignOut'
 import { useSession } from '../../session/context'
 import RecordingConsentCard from './RecordingConsentCard'
 import styles from './SettingsPage.module.css'
@@ -15,20 +14,8 @@ export default function SettingsPage() {
   const { t } = useTranslation()
   const toMessage = useErrorMessage()
   const { state, signOut } = useSession()
-  const [signingOut, setSigningOut] = useState(false)
-  const [errorCode, setErrorCode] = useState<string | null>(null)
+  const { signingOut, errorCode, startSignOut } = useSignOut(signOut)
   const user = state.status === 'member' ? state.info.user : null
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    setErrorCode(null)
-    try {
-      await signOut()
-    } catch (error) {
-      setErrorCode(getErrorCode(error))
-      setSigningOut(false)
-    }
-  }
 
   return (
     <div className={styles.page}>
@@ -62,13 +49,13 @@ export default function SettingsPage() {
         </li>
         <li>
           <Link to="/help">
-            <Icon name="mail" size={22} />
+            <Icon name="help" size={22} />
             <span>{t('page.help')}</span>
             <Icon name="chevron" size={20} />
           </Link>
         </li>
         <li>
-          <button type="button" disabled={signingOut} onClick={() => void handleSignOut()}>
+          <button type="button" disabled={signingOut} onClick={startSignOut}>
             <Icon name="signOut" size={22} />
             <span>{t('action.signOut')}</span>
           </button>

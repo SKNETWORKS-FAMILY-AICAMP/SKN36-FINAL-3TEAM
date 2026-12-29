@@ -4,12 +4,14 @@
     "body": "Message",
     "send": "Send inquiry",
     "invalid": "Enter up to 2,000 characters.",
-    "sent": "Inquiry sent.",
+    "sent": "Inquiry sent. You can read the reply here.",
     "history": "My inquiries",
-    "empty": "No inquiries yet.",
+    "empty": "No inquiries yet",
     "pending": "Awaiting a reply",
-    "previous": "Previous",
-    "next": "Next"
+    "placeholder": "Describe your question…",
+    "count": "{{length}} / {{max}} characters",
+    "answered": "Answered",
+    "answer": "Reply from United Pilates"
   },
   "language": {
     "label": "Language",
@@ -25,9 +27,7 @@
   "topbar": {
     "search": "Search",
     "searchPlaceholder": "Search movements, videos, cues",
-    "account": "Account menu",
-    "settings": "Settings",
-    "help": "Help & Q&A"
+    "account": "Account menu"
   },
   "page": {
     "start": "United Pilates AI",
@@ -184,7 +184,7 @@
   },
   "history": {
     "heading": "All practices",
-    "description": "Select a record to review transcript and feedback.",
+    "description": "Your practices, newest first.",
     "feedbackOnly": "Feedback only",
     "queued": "Waiting",
     "processing": "Analysing",
@@ -196,7 +196,8 @@
     "emptyTitle": "No practice records yet",
     "emptyDescription": "Record your first cueing to see it here.",
     "more": "Show more",
-    "unknownMotion": "Unavailable movement"
+    "unknownMotion": "Unavailable movement",
+    "feedbackDescription": "Select a record to review transcript and feedback."
   },
   "practice": {
     "choose": "Choose a movement",
@@ -226,9 +227,24 @@
     "version": "Consent version: {{version}}",
     "agreeAction": "Agree & start"
   },
-  "help": {"empty": "No FAQs are available yet."},
-  "content": {"source": "Textbook source", "pages": "Page(s) {{pages}}", "englishCaptions": "English captions", "englishScript": "English transcript", "videoUnavailable": "There is no video for this movement yet.", "videoError": "This video could not be played.", "captionsError": "English captions could not be loaded."},
-  "search": { "resultFor": "Results for “{{query}}”", "noResults": "No results found." },
+  "help": {
+    "empty": "No FAQs are available yet",
+    "faq": "Frequently asked",
+    "more": "Still need help?"
+  },
+  "content": {
+    "source": "Textbook source",
+    "pages": "Page(s) {{pages}}",
+    "englishCaptions": "English captions",
+    "englishScript": "English transcript",
+    "videoUnavailable": "There is no video for this movement yet.",
+    "videoError": "This video could not be played.",
+    "captionsError": "English captions could not be loaded."
+  },
+  "search": {
+    "resultFor": "Results for “{{query}}”",
+    "noResults": "No results found."
+  },
   "status": {
     "loading": "Loading…",
     "preparingTitle": "This page is coming soon",
@@ -248,5 +264,19 @@
     "cancel": "Cancel",
     "close": "Close",
     "signOut": "Sign out"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "description": "What you have written will be lost.",
+    "stay": "Keep writing",
+    "leave": "Leave",
+    "savingTitle": "Still saving",
+    "savingDescription": "If you leave now, you won't see whether it was saved. If saving fails, what you have written will be lost.",
+    "wait": "Wait"
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next"
   }
 }
