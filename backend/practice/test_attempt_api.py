@@ -358,7 +358,7 @@ class SubmitTests(ApiTestCase):
         for content, status, code in [
             (b"", 422, "INVALID_AUDIO"),
             (b"\x1a\x45\xdf\xa3" + bytes(100), 422, "INVALID_AUDIO"),
-            (make_wav(60.01), 422, "AUDIO_TOO_LONG"),
+            (make_wav(120.0001), 422, "AUDIO_TOO_LONG"),
             (make_wav(rate=48_000), 422, "INVALID_AUDIO"),
             (make_wav(channels=2), 422, "INVALID_AUDIO"),
             (make_wav(width=1), 422, "INVALID_AUDIO"),
@@ -368,6 +368,31 @@ class SubmitTests(ApiTestCase):
         with patch("practice.audio.MAX_BYTES", 100):
             self.assertCode(self.submit(), 413, "FILE_TOO_LARGE")
         self.assertEqual(self.snapshot(), before)
+
+    def test_longest_audio(self):
+        """정확히 120초는 받는다. 1샘플(1/16000초)만 넘어도 거절하는 것은 test_wrong_audio에 있다."""
+        content = make_wav(120)
+        attempt_id = self.add_queued(audio=upload(content))
+        recording = Recording.objects.get(attempt_id=attempt_id)
+        self.assertEqual((recording.duration_ms, self.read_file(recording.s3_key)), (120_000, content))
+        # 같은 제출을 다시 보내면 저장한 녹음과 비교해 처음 연습을 돌려준다.
+        self.assertEqual(self.add_queued(audio=upload(content)), attempt_id)
+        self.assertEqual(self.files(), [recording.s3_key])
+
+    def test_every_length_is_saved_retried_and_played(self):
+        """예전 최대 길이(60초), 업로드가 임시 파일로 바뀌는 82초 앞뒤, 지금의 최대 길이 근처"""
+        for seconds in [60, 81, 83, 119, 120]:
+            with self.subTest(seconds):
+                content = make_wav(seconds)
+                attempt_id = self.add_queued(audio=upload(content), requestKey=f"key-{seconds}")
+                self.evaluate(attempt_id, "failed")
+                self.assertEqual(self.retry(attempt_id, {"runNo": 1}).status_code, 202)
+                self.evaluate(attempt_id)
+                self.assertEqual(Recording.objects.get(attempt_id=attempt_id).duration_ms, seconds * 1000)
+                url = self.client.get(f"{LIST}/{attempt_id}/recording-url").json()["url"]
+                whole, end = self.client.get(url), self.client.get(url, headers={"Range": "bytes=-2"})
+                self.assertEqual((whole.status_code, whole.content), (200, content))
+                self.assertEqual((end.status_code, end.content), (206, content[-2:]))
 
     def test_without_recording_consent_nothing_is_saved(self):
         self.client.post(f"{API}/me/consents/recording_ai/withdraw")

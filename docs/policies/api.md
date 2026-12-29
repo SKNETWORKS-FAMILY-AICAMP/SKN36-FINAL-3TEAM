@@ -88,7 +88,7 @@
 | 409 | `DELETION_ALREADY_STARTED` | 삭제가 시작돼 취소할 수 없음 | 안내 |
 | 413 | `FILE_TOO_LARGE` | 파일이 너무 큼 | 다시 녹음 |
 | 413 | `REQUEST_TOO_LARGE` | 녹음 파일이 아닌 요청 본문이 너무 큼(2.5MB 초과) (🟡) | 안내 |
-| 422 | `INVALID_AUDIO`, `AUDIO_TOO_LONG` | 읽을 수 없거나 정해진 형식이 아닌 음성, 60초 초과 | 다시 녹음 |
+| 422 | `INVALID_AUDIO`, `AUDIO_TOO_LONG` | 읽을 수 없거나 정해진 형식이 아닌 음성, 120초 초과 | 다시 녹음 |
 | 429 | `RATE_LIMITED` | 횟수 초과. 가능하면 `Retry-After` 헤더 | 기다리라고 안내 |
 | 500 | `SERVER_ERROR` | 서버 오류 | 다시 시도 안내 |
 | 503 | `TEMPORARILY_UNAVAILABLE` | 지금 요청을 받을 수 없음 | 다시 시도 안내 |
@@ -455,7 +455,7 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 
 | 요청 필드 | 타입 | 뜻 |
 |---|---|---|
-| `audio` | file | 녹음. 16kHz, 모노, 16비트 PCM WAV만. 60초, 12MiB(12,582,912바이트)까지 (🟡 형식과 크기. [backend.md](backend.md) 7장) |
+| `audio` | file | 녹음. 16kHz, 모노, 16비트 PCM WAV만. 120초, 12MiB(12,582,912바이트)까지 (🟡 형식과 크기. [backend.md](backend.md) 7장) |
 | `motionId` | string | 동작 |
 | `level` | string | 난이도 |
 | `saveOriginal` | boolean | Save & get feedback은 `true`, Feedback only는 `false` |
@@ -475,7 +475,7 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
 | 저장소에 연결할 수 없거나 녹음을 읽지 못함 | 503 `TEMPORARILY_UNAVAILABLE`. 잠시 뒤 같은 `requestKey`로 다시 보냄 |
 | 녹음 동의가 없거나 철회함, 지금 문구 버전에 동의하지 않음 | 403 `RECORDING_CONSENT_REQUIRED` |
 | 없거나 승인되지 않은 동작 | 400 `VALIDATION_ERROR` |
-| 60초 초과 | 422 `AUDIO_TOO_LONG` |
+| 120초 초과 | 422 `AUDIO_TOO_LONG` |
 | 읽을 수 없는 음성, 정해진 형식이 아닌 음성 | 422 `INVALID_AUDIO` |
 | 12,582,912바이트보다 큰 파일 | 413 `FILE_TOO_LARGE` |
 

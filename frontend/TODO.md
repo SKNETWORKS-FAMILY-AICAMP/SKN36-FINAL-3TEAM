@@ -37,7 +37,7 @@
 | `src/services/api/chat.ts` | 근거 없음(`NO_EVIDENCE`) 안내를 실제 응답으로 확인. 그 전에는 서버의 영어 안내가 나옴 | 서버가 `NO_EVIDENCE`를 보내면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
 | `src/pages/my/feedback.ts` | 연습 기록에서 피드백 화면으로 연결. 값을 `true`로 바꾸면 링크와 안내 문구가 돌아옴 | 피드백 화면을 만들면 |
-| `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
+| `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결. 최대 길이는 `src/types/practice.ts`의 `MAX_RECORDING_SECONDS` 사용 | 녹음·검토 기능이 만들어지면 |
 | `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 회원용 콘텐츠 API가 큐잉 문장을 보내면. 지금은 보내지 않음 |
 
 ## TODO(PENDING) 협의나 기관 승인 필요

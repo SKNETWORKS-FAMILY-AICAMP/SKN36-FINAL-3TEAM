@@ -219,6 +219,20 @@ it('녹음을 제출하면 분석을 거쳐 난이도에 맞는 결과가 나온
   expect(await read(failed)).toMatchObject({ code: 'NOT_FOUND' })
 })
 
+it('녹음은 정확히 120초까지 받고, 한 샘플이라도 넘으면 거절한다', async () => {
+  await signIn('student')
+  await send('POST', '/consents', { language: 'en', consents: [{ kind: 'recording_ai', version: 'v1', agreed: true }] })
+  const longest = 44 + 120 * 32_000
+  for (const seconds of [60, 119, 120]) {
+    const audio = new Blob([new Uint8Array(44 + seconds * 32_000)])
+    expect((await record(`${seconds}`, 'beginner', audio)).status).toBe(202)
+  }
+  expect(await record('too-long', 'beginner', new Blob([new Uint8Array(longest + 2)]))).toMatchObject({
+    status: 422,
+    body: { code: 'AUDIO_TOO_LONG' },
+  })
+})
+
 it('처음 녹음이 지워졌으면 같은 번호를 받지 않고 기존 기록을 알려 준다', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   await signIn('student')

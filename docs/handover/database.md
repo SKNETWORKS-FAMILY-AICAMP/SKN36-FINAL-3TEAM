@@ -85,7 +85,7 @@ erDiagram
 
 1. 모델을 고치고 마이그레이션 파일을 만들어 같은 PR에 넣습니다. 이미 병합된 마이그레이션 파일은 고치지 않습니다.
 2. 이전 코드가 바뀐 DB에서도 동작하는지 봅니다. 칸 삭제나 이름 변경은 두 번에 나눠 배포합니다.
-3. AWS에는 `sudo up-deploy dev --migrate`로 적용합니다. 위험한 변경은 확인 없이는 배포가 거절됩니다.
+3. AWS에는 `sudo up-deploy dev --migrate`로 적용합니다. 위험한 변경은 확인 없이는 배포가 거절됩니다. 데이터가 있는 DB에 `practice.0002`(녹음 최대 120초)를 적용할 때도 제약을 바꾸므로 `--reviewed`가 필요합니다.
 4. 새 테이블에 회원 정보가 있으면 탈퇴 때 지울 항목에도 넣습니다.
 
 나누는 방법과 위험한 변경의 기준은 [infra/aws/README.md](../../infra/aws/README.md)의 "코드 교체와 마이그레이션", 규칙은 [backend.md](../policies/backend.md) 4장에 있습니다.

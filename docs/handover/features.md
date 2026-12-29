@@ -115,7 +115,7 @@
 |---|---|
 | `backend/practice/attempts.py` | `submit`, `start`, `send`, `save_result`, `retry`, `fail_late`, `stop_all` |
 | `backend/practice/rubric.py` | 평가 항목, 비중, 횟수·시간 제한. 모두 확정 전의 제안 값 |
-| `backend/practice/audio.py` | 형식, 크기, 길이 확인 |
+| `backend/practice/audio.py` | 형식, 크기, 길이(최대 120초) 확인 |
 | `backend/practice/recordings.py` | 저장, 이동, 삭제, 정리할 녹음 찾기, 재생 |
 | `backend/practice/storage.py`, `s3.py` | 저장소 고르기, 로컬 폴더, S3. 오류를 파일 없음, 권한, 장애로 구분 |
 | `backend/practice/bucket_owner.py` | 버킷과 DB가 맞는지 확인 |
@@ -140,7 +140,16 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 - 값이 다르면 `submit()`이 `ValueError`로 멈추고 파일과 연습을 남기지 않습니다. 회원에게는 500이 나가므로 화면을 연결하기 전에 두 선택을 모두 시험합니다.
 - 예는 `backend/practice/views.py`의 `AttemptsView`에 있습니다.
 
-**실제 STT와 AI 평가를 붙일 때**: 분석 작업이 `start()`, `send()`, `save_result()`를 차례로 부릅니다. 점수나 상태를 DB에 직접 쓰지 않습니다. 함수의 역할과 상태는 [backend.md](../policies/backend.md) 6장에 있습니다.
+**녹음 최대 길이를 바꿀 때**: 아래를 함께 고칩니다. 하나만 바꾸면 서버가 받은 녹음을 DB가 거절하거나 화면과 서버의 기준이 달라집니다.
+
+| 위치 | 값 |
+|---|---|
+| `backend/practice/audio.py` | `MAX_MS`. 서버 검증과 `models.py`의 DB 제약이 함께 씀 |
+| `backend/practice/migrations/` | `makemigrations practice`로 새 파일 추가. 빠뜨리면 자동 검사가 실패 |
+| `frontend/src/types/practice.ts` | `MAX_RECORDING_SECONDS`. Mock과 개발 화면이 씀. 녹음 화면을 만들 때도 이 값을 사용 |
+| 정책 문서 | [backend.md](../policies/backend.md) 7장, [frontend.md](../policies/frontend.md) 7장 등 |
+
+**실제 STT와 AI 평가를 붙일 때**: 고른 STT가 120초 녹음을 한 번에 받는지 먼저 확인합니다. 분석 작업이 `start()`, `send()`, `save_result()`를 차례로 부릅니다. 점수나 상태를 DB에 직접 쓰지 않습니다. 함수의 역할과 상태는 [backend.md](../policies/backend.md) 6장에 있습니다.
 
 없는 것: 실제 STT·평가, 분석을 실행할 도구, 전사문 테이블, `fail_late()`를 부르는 정기 작업. S3는 코드가 있고 실제 AWS에서는 미검증입니다. 만들고 확인하는 방법은 [infra/aws/README.md](../../infra/aws/README.md#녹음)에 있습니다.
 
