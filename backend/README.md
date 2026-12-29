@@ -204,8 +204,10 @@ dev를 새로 받았을 때는 먼저 `uv sync`와 `migrate`를 실행합니다.
 
 4. `http://localhost:5173/login`에서 **Continue with Google**을 누릅니다. `127.0.0.1`로 열면 주소가 달라 실패합니다.
 
-- Google 화면이 "테스트" 상태이면 Google Cloud Console에 등록한 테스트 사용자만 로그인할 수 있습니다.
+- Google 화면이 "테스트" 상태여도 등록하지 않은 사람이 로그인할 수 있습니다. 이름과 이메일만 요청하는 앱에는 Google이 이 제한을 적용하지 않습니다.
+- 로컬, AWS 개발 서버, 운영은 클라이언트를 따로 만듭니다. AWS에서 연결하는 방법은 [infra/aws/README.md](../infra/aws/README.md#google-로그인)에 있습니다. AWS 개발 서버에서는 [허용한 계정](accounts/google_access.py)만 로그인합니다.
 - `EMAIL_SENDER=console`이면 탈퇴 코드가 이메일로 가지 않고 **서버 터미널**에 나옵니다. `DJANGO_DEBUG=False`이면 동작하지 않습니다.
+- 실제 이메일은 AWS 서버에서 `EMAIL_SENDER=ses`로 보냅니다. 비밀번호 대신 서버의 IAM 역할을 쓰고, `EMAIL_ALLOWED_RECIPIENTS`에 적은 주소에만 갑니다. [이메일](../infra/aws/README.md#이메일)을 봅니다.
 - Gmail이나 Google Workspace 계정으로만 가입할 수 있습니다. 다른 회사의 이메일로 만든 Google 계정은 안내만 나오고 가입되지 않습니다.
 - 이미 가입한 회원의 Google 이메일이 그런 주소로 바뀌면 로그인은 되지만 탈퇴 코드를 받을 수 없습니다.
 - 가입하면 로컬 DB에 실제 이메일과 이름이 저장됩니다. 테스트용 계정을 씁니다.
@@ -269,7 +271,7 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 | 실제 S3에서 저장, 재생, 정리 확인 | AWS에 만든 뒤. 코드와 가짜 S3 테스트는 있음 |
 | 녹음을 정해진 WAV로 바꾸기 | 녹음 화면에서. 서버는 바꾸지 않고 거절함 |
 | 운영에서 녹음 자동 정리 | 운영에서 지우는 것이 승인되면. 공용 개발 서버는 15분마다 실행 |
-| 실제 Google 계정 확인, 실제 이메일 발송 | Google 클라이언트와 이메일 발송 계정을 받으면 |
+| 실제 Google 계정 확인, 실제 이메일 발송 | Google 클라이언트와 AWS 계정이 준비되면. 코드와 AWS 파일은 있음 |
 | 관리자 등록·복구용 화면(QR) | 납품 전에 검토 |
 | 오래된 관리자 활동 기록 삭제 | 보관 기간이 승인되면. 그전에는 DB가 삭제를 막음 |
 | 탈퇴한 회원의 데이터 삭제, 항목별 결과 테이블 | 삭제·보관 기준이 승인되면. 삭제를 시작할 때 탈퇴 요청 줄을 잠그고 상태를 다시 확인 |
@@ -283,13 +285,15 @@ Django 기본 관리자 페이지(`/admin/`)는 OTP를 거치지 않으므로 �
 | 환경변수 | 개발 (`.env.example` 그대로) | 운영 |
 |---|---|---|
 | `ALLOWED_HOSTS` | 내 컴퓨터의 주소만 받음 | **회원 사이트**의 실제 주소를 적음. 두 값을 모두 비우면 모든 요청을 400으로 거절. `*`이나 `.example.com`을 적으면 서버가 켜지지 않음 |
+| `APP_ENV` | 비움 | `production`. 공용 개발 서버는 `dev`. 없거나 틀리면 실제 이메일과 Google 로그인이 막힘 |
+| `GOOGLE_ALLOWED_ACCOUNTS` | 비움. 제한하지 않음 | 비움. 공용 개발 서버에서만 적고, 비우면 아무도 Google로 로그인하지 못함 |
 | `ADMIN_HOSTS` | 비움. 주소를 나누지 않음 | **관리자 사이트**의 실제 주소를 적음. 필수. `ALLOWED_HOSTS`와 겹치면 안 됨. `*` 규칙은 같음 |
 | `TRUST_PROTO_HEADER` | 헤더를 믿지 않음 | 앞단 서버가 `X-Forwarded-Proto`를 항상 새로 덮어쓸 때만 `True` |
 | `HSTS_SECONDS` | 항상 0 | 적지 않으면 3600. 문제가 없으면 늘림 |
 | `RECORDING_STORAGE`, `RECORDING_BUCKET` | `local`이나 비움 | `s3`와 버킷 이름. `s3`인데 버킷이 없으면 서버가 켜지지 않음. 운영용 버킷은 아직 만들지 않음 |
 | `POSTGRES_SSLROOTCERT` | 비움. 기존처럼 연결 | DB 인증서를 확인할 파일의 경로. 운영은 항상 `verify-full`로 연결하므로 비우면 DB에 연결하지 않음 |
 
-아래 값도 운영에서는 모두 필요합니다: `DJANGO_SECRET_KEY`(맨 위 `.env` 만들기의 명령으로 새로 만든 값), `POSTGRES_`로 시작하는 접속 정보, `TRUSTED_PROXY_COUNT`(프록시가 없으면 `0`), `OTP_ENCRYPTION_KEYS`, `GOOGLE_`로 시작하는 세 값(`GOOGLE_CALLBACK_URL`은 `ALLOWED_HOSTS`에 적은 회원 도메인), `EMAIL_SENDER=smtp`와 `EMAIL_`로 시작하는 나머지 값
+아래 값도 운영에서는 모두 필요합니다: `DJANGO_SECRET_KEY`(맨 위 `.env` 만들기의 명령으로 새로 만든 값), `POSTGRES_`로 시작하는 접속 정보, `TRUSTED_PROXY_COUNT`(프록시가 없으면 `0`), `OTP_ENCRYPTION_KEYS`, `GOOGLE_`로 시작하는 세 값(`GOOGLE_CALLBACK_URL`은 `ALLOWED_HOSTS`에 적은 회원 도메인), `EMAIL_SENDER=ses`, `EMAIL_FROM`, `EMAIL_ALLOWED_RECIPIENTS`(모든 회원에게 보내려면 `*`. 개발 서버에서는 동작하지 않음)
 
 운영에서는 HTTP로 온 요청을 HTTPS로 옮깁니다. 앞단 서버가 HTTPS를 풀어 http로 넘기는데 `TRUST_PROTO_HEADER`가 없으면 같은 주소로 끝없이 옮겨집니다.
 

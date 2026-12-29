@@ -20,6 +20,8 @@
 | 영역 | 남은 것 | 먼저 필요한 것 |
 |---|---|---|
 | AWS | CloudWatch 로그와 알림. [꼭 넣을 알림](#step-9에-꼭-넣을-알림) 포함 | 비용 승인, AWS 계정 |
+| 이메일 | 운영용 발송(도메인 인증, DKIM, AWS 승인), 반송과 스팸 신고 처리 | 도메인, 운영 구성 결정 |
+| Google 로그인 | 운영용 Google Cloud 프로젝트와 앱 정보 등록 | 도메인, 개인정보처리방침 주소 |
 | AWS | 운영 환경 | 개발 환경 검증, 운영 구성 결정 |
 | 녹음 | 녹음·검토 화면, WAV 변환, 피드백 화면 | API 형식 확정 |
 | 평가 | STT, AI 평가, 분석 실행 도구, 전사문 저장, 오래 걸린 분석 정리 | 모델, 실행 방식, 평가 기준 확정 |
@@ -76,8 +78,9 @@
 | AWS 스택 생성, 서버 설치, 배포, 복구 | [infra/aws/README.md](../../infra/aws/README.md#실제-aws에서-확인할-것)의 목록 |
 | RDS 연결, DB 계정 권한 | 위와 같음 |
 | 백업 복원 | [STEP 9에서 할 실제 AWS 복원 검증](#step-9에서-할-실제-aws-복원-검증) |
-| 실제 Google 계정으로 가입, 재로그인, 취소 | [security.md](../policies/security.md) 10장 |
-| 실제 이메일로 탈퇴 코드 받기 | 위와 같음 |
+| 실제 Google 계정으로 가입, 재로그인, 취소 | [확인할 항목](../../infra/aws/README.md#실제-aws와-google에서-확인할-항목) |
+| 개발 서버의 허용 계정 제한과 로그아웃 | 위와 같음 |
+| 실제 SES의 발송, 서버 권한, Sandbox, 탈퇴 코드 받기 | 위와 같음 |
 | CloudFront를 거친 로그인, 쿠키, CSRF, 캐시, 화면 배포 | [infra/aws/README.md](../../infra/aws/README.md#cloudfront)의 `check_web.py`, `check_login.py`와 목록 |
 | 실제 S3의 녹음 저장, 재생, 정리, 권한, 암호화 | [확인할 녹음 항목](../../infra/aws/README.md#실제-aws에서-확인할-녹음-항목) |
 | Safari와 휴대폰에서 녹음 재생 | 위와 같음. Chromium에서만 확인함 |

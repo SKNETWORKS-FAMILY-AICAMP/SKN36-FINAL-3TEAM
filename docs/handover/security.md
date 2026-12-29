@@ -51,9 +51,11 @@
 | 개발용 화면과 API(`/dev`, `/api/chat/`) | 열림 | 없음 | 없음 |
 | 오류 로그 | 터미널에 자세히 나옴 | 허용한 문구와 코드 위치만 | 공용 개발 서버와 같음 |
 | 서버 로그 보관 | 저장하지 않음 | 14일 | 결정 필요 |
-| 이메일 | 터미널에 출력하거나 보내지 않음 | 아직 보내지 않음 | 실제 발송(SMTP) |
+| 서버의 종류(`APP_ENV`) | 비움 | `dev` | `production`. 없거나 틀리면 이메일과 Google 로그인이 막힘 |
+| Google 로그인 | 개발용 클라이언트, `localhost` 주소 | 개발용 클라이언트, 회원 사이트 주소. **허용한 계정만.** 관리자 사이트에서는 404 | 다른 Google Cloud 프로젝트의 클라이언트 |
+| 이메일 | 터미널에 출력하거나 보내지 않음 | SES. `EMAIL_ALLOWED_RECIPIENTS`의 시험용 주소로만. `*`는 무시 | SES. 모든 회원에게 보내려면 `*`를 직접 적어야 함 |
 | DB 백업 | 없음 | 7일 | 추천은 7일. 확정 필요 |
-| `check --deploy` | 필요 없음 | `accounts.W005`(테스트 데이터 가능)는 정상 | 오류와 `W002`~`W005`가 하나도 없어야 함 |
+| `check --deploy` | 필요 없음 | `accounts.W005`(테스트 데이터 가능)는 정상 | 오류와 `W002`~`W006`이 하나도 없어야 함 |
 
 - 회원·관리자 권한 확인, OTP, CSRF, 로그인 횟수 제한, 세션 시간은 **모든 환경에서 같습니다.** 개발이라고 끄지 않습니다.
 - 공용 개발 서버의 설정 파일(`infra/aws/server/settings.env`, `03-database.yaml`)을 운영에 그대로 쓰지 않습니다. 테스트 데이터 설정이 함께 들어갑니다.
@@ -66,7 +68,9 @@
 | AWS 개발 서버 | Parameter Store의 SecureString. 서버가 켜질 때 읽고 디스크에 저장하지 않음 |
 
 - 서버가 읽을 수 있는 이름은 `infra/aws/server/with_env.py`의 `ALLOWED`와 `02-server.yaml` 두 곳에 적습니다. 추가할 때 함께 고칩니다.
-- 개발과 운영은 서로 다른 값을 씁니다.
+- 개발과 운영은 서로 다른 값을 씁니다. Google은 프로젝트부터 나눕니다.
+- 이메일에는 비밀 값이 없습니다. 서버의 IAM 역할로 보냅니다.
+- 인증 코드는 해시로만 저장하고, 로그에는 발송 실패의 종류만 남깁니다. Google의 `code`와 토큰도 남기지 않습니다.
 - 비밀 값이 GitHub나 채팅에 올라가면 지우는 것으로 끝내지 않고 **바로 새로 만들어 바꿉니다.** 방법은 [operations.md](operations.md#비밀-값-바꾸기)에 있습니다.
 
 ## 검증 방법
@@ -81,6 +85,9 @@ uv run python backend/manage.py test backend
 |---|---|
 | 로그인, 횟수 제한, 세션, CSRF | `backend/accounts/test_login.py`, `backend/config/tests.py` |
 | Google 로그인과 가입 | `backend/accounts/test_google.py`. 실제 Google에는 연결하지 않음 |
+| 개발 서버의 허용 계정, 목록에서 뺀 회원의 로그아웃, 틀린 설정 | `backend/accounts/test_google_access.py` |
+| 이메일 받는 사람 제한, 서버 구분이 틀렸을 때, SES 오류, 다시 보내지 않기 | `backend/accounts/test_ses.py`. 실제 SES에는 연결하지 않음 |
+| 이메일 권한, 콜백 주소, 서버가 읽는 이름 | `infra/aws/test_google_and_email.py` |
 | 관리자 OTP, 권한, 활동 기록 | `backend/accounts/test_admin.py`, `test_admin_members.py` |
 | 동의, 탈퇴 | `backend/accounts/test_consents.py`, `test_deletion.py` |
 | 녹음, 평가 결과, 다른 회원 차단 | `backend/practice/tests.py`, `test_attempts.py`, `test_attempt_api.py`, `test_recordings.py` |

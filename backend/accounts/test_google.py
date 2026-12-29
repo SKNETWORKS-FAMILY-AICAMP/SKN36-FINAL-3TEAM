@@ -31,7 +31,10 @@ CALLBACK = "https://app.example.com/api/v1/auth/google/callback"
 FAILED = "/login?error=google"
 SIGNED_OFF = {"pending": False, "displayName": None, "email": None}
 APP = {"client_id": "client-1", "secret": "SECRET-CLIENT"}
+# 운영 서버. backend/.env에 TEST_DATA_*가 있어도 결과가 같도록 비운다.
+PRODUCTION = {"APP_ENV": "production", "TEST_DATA_HOST": "", "TEST_DATA_DB": ""}
 USE_GOOGLE = override_settings(
+    **PRODUCTION,
     GOOGLE_CLIENT_ID=APP["client_id"],
     GOOGLE_CLIENT_SECRET=APP["secret"],
     GOOGLE_CALLBACK_URL=CALLBACK,
@@ -39,7 +42,7 @@ USE_GOOGLE = override_settings(
         "google": {"APP": APP, "SCOPE": ["openid", "email", "profile"], "OAUTH_PKCE_ENABLED": True}
     },
 )
-USE_EMAIL = override_settings(EMAIL_SENDER="console", DEBUG=True)
+USE_EMAIL = override_settings(EMAIL_SENDER="console", DEBUG=True, APP_ENV="")  # 내 컴퓨터
 
 
 # Google이 지금 주인을 보증하지 않는 이메일. 마지막은 저장된 주소와 같지만 회사가 Workspace를 그만둔 경우
@@ -67,7 +70,8 @@ class FakeGoogle:
         # 받은 곳이 Google의 주소이고 TLS로 직접 받으므로 서명은 확인하지 않는다.
         token = jwt.encode(self.claims, "x" * 32, algorithm="HS256")
         body = {"access_token": "SECRET-TOKEN", "expires_in": 3600, "id_token": token}
-        response._content = json.dumps(self.answer or body).encode()
+        is_text = isinstance(self.answer, str)
+        response._content = (self.answer if is_text else json.dumps(self.answer or body)).encode()
         return response
 
 
@@ -110,6 +114,11 @@ class GoogleTestCase(ApiTestCase):
         """버튼을 누르고 Google에서 돌아온다. claims의 값이 None이면 뺀다."""
         browser = browser or self.browser
         start = browser.start(**dict(form))
+        self.choose_account(start, uid, **claims)
+        return browser.come_back(start, **dict(query))
+
+    def choose_account(self, start, uid="g-1", **claims):
+        """Google이 돌려줄 ID 토큰을 정한다."""
         sent = parse_qs(urlsplit(start["Location"]).query)
         now = int(time.time())
         claims = {
@@ -127,7 +136,6 @@ class GoogleTestCase(ApiTestCase):
             **claims,
         }
         self.google.claims = {key: value for key, value in claims.items() if value is not None}
-        return browser.come_back(start, **dict(query))
 
     def assertGoesTo(self, response, path):
         self.assertEqual((response.status_code, response["Location"]), (302, path))
@@ -172,6 +180,9 @@ class StartTests(GoogleTestCase):
         for url in ["", CALLBACK.replace("https", "http"), CALLBACK + "/", "https://app.example.com/"]:
             with self.subTest(url), self.settings(GOOGLE_CALLBACK_URL=url):
                 self.assertEqual([item.id for item in check_google(None)], ["accounts.W003"])
+        # AWS는 주소를 먼저 만든다. ID와 비밀 값을 넣기 전에는 경고하지 않고, 하나만 넣으면 경고한다.
+        with self.settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            self.assertEqual(check_google(None), [])
         with self.settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CALLBACK_URL=""):
             self.assertEqual(check_google(None), [])
 
@@ -311,6 +322,8 @@ class CallbackTests(GoogleTestCase):
             {"error": "invalid_grant"},
             {"access_token": "x"},  # id_token이 없음. 사용자 정보 주소로 넘어가지 않아야 한다.
             {"access_token": "x", "id_token": "not-a-token"},
+            ["not", "an", "object"],
+            "<html>502</html>",  # 장애 때 JSON이 아닌 화면이 올 수 있다.
         ]:
             with self.subTest(str(answer)), self.assertLogs("accounts.google") as logs:
                 self.google.answer, self.google.calls = answer, []
@@ -876,17 +889,12 @@ class EmailCodeTests(GoogleTestCase):
         self.assertEqual(mail.outbox[0].to, ["sample@example.com"])
 
     def test_refuses_when_email_is_not_set_up(self):
-        smtp = {"EMAIL_HOST": "h", "EMAIL_HOST_USER": "u", "EMAIL_HOST_PASSWORD": "p", "DEFAULT_FROM_EMAIL": "f@example.com"}
-        cases = [{"EMAIL_SENDER": ""}, {"EMAIL_SENDER": "console", "DEBUG": False}]
-        cases += [{"EMAIL_SENDER": "smtp", **smtp, name: ""} for name in smtp]
+        cases = [{"EMAIL_SENDER": ""}, {"EMAIL_SENDER": "console", "DEBUG": False, "APP_ENV": "production"}, {"EMAIL_SENDER": "ses"}]
         for case in cases:
             with self.subTest(case), self.settings(**case):
                 self.assertError(self.ask(), 503, "TEMPORARILY_UNAVAILABLE")
                 self.assertEqual([item.id for item in check_email(None)], ["accounts.W004"])
         self.assertEqual((len(mail.outbox), DeletionCode.objects.count()), (0, 0))
-        with self.settings(EMAIL_SENDER="smtp", DEBUG=False, **smtp):
-            self.assertTrue(mailer.is_ready())
-            self.assertEqual(check_email(None), [])
 
     def test_send_failure(self):
         sent = []
@@ -923,13 +931,14 @@ class EmailCodeTests(GoogleTestCase):
         self.assertIsNone(DeletionCode.objects.get().used_at)
 
 
-@USE_GOOGLE
 @USE_EMAIL
+@USE_GOOGLE
 @FAST_HASH
 class RaceTests(TransactionTestCase):
     """여러 요청이 정말 동시에 온 경우"""
 
-    visit, join, assertGoesTo = GoogleTestCase.visit, GoogleTestCase.join, GoogleTestCase.assertGoesTo
+    visit, choose_account = GoogleTestCase.visit, GoogleTestCase.choose_account
+    join, assertGoesTo = GoogleTestCase.join, GoogleTestCase.assertGoesTo
 
     def setUp(self):
         for kind in consents.Kind.values:
