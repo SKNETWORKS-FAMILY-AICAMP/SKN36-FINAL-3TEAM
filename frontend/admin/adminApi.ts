@@ -136,3 +136,17 @@ export function saveContent(content: AdminContent, editing: boolean) {
   const { motionId, ...fields } = content
   return send<AdminContent>('PATCH', `/admin/contents/${encodeURIComponent(motionId)}`, fields, false)
 }
+
+
+export type AdminOverview = {
+  date: string
+  timeZone: string
+  enabledMembers: number
+  membersJoinedToday: number
+  practiceSubmissionsToday: number
+  unansweredInquiries: number
+}
+
+export function getOverview(automatic: boolean) {
+  return get<AdminOverview>('/admin/overview', automatic)
+}
