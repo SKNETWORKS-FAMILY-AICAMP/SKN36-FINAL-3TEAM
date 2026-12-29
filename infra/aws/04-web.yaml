@@ -416,6 +416,14 @@ Resources:
       Type: String
       Value: !GetAtt AdminSite.DomainName
 
+  # Google에 등록할 주소와 한 글자도 달라지지 않게 스택이 만든다. ID와 비밀 값은 직접 넣는다 (README.md의 "Google 로그인").
+  GoogleCallback:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/GOOGLE_CALLBACK_URL"
+      Type: String
+      Value: !Sub "https://${MemberSite.DomainName}/api/v1/auth/google/callback"
+
   # 두 주소를 넣은 뒤에 만들고, 스택을 지울 때는 먼저 지운다.
   # 이 값이 있는데 두 주소가 없으면 up-check가 "아직 만들지 않음"이 아니라 실패로 본다.
   SitesReady:
@@ -431,6 +439,9 @@ Outputs:
     Value: !Sub "https://${MemberSite.DomainName}"
   AdminAddress:
     Value: !Sub "https://${AdminSite.DomainName}"
+  GoogleCallbackUrl:
+    Description: Register this address in Google Cloud Console
+    Value: !GetAtt GoogleCallback.Value
   WebFilesBucket:
     Description: Upload the built screens to member/ and admin/ with deploy_web.py
     Value: !Ref WebFiles

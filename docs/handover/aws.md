@@ -2,7 +2,7 @@
 
 명령, 넣을 값, 확인 목록은 모두 [infra/aws/README.md](../../infra/aws/README.md)에 있습니다. 이 문서는 전체 그림과 순서를 알려 줍니다.
 
-> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사, 시험 서버(Ubuntu, PostgreSQL 16), 흉내 낸 CloudFront와 S3로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
+> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사, 시험 서버(Ubuntu, PostgreSQL 16), 흉내 낸 CloudFront, S3, SES로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
 
 ## 구성
 
@@ -14,7 +14,8 @@
 | 3 | `03-database.yaml` | RDS PostgreSQL 16 | 파일 있음, 미검증 |
 | 4 | `04-web.yaml` | 회원·관리자 CloudFront, 서버로 가는 길, 화면용 S3 | 파일 있음, 미검증 |
 | 5 | `05-recordings.yaml` | 녹음용 비공개 S3와 서버 권한 | 파일 있음, 미검증 |
-| 6 | 정해지지 않음 | CloudWatch 로그와 알림 | 없음 |
+| 6 | `06-email.yaml` | 이메일 발신 주소(SES)와 서버 권한 | 파일 있음, 미검증 |
+| 7 | 정해지지 않음 | CloudWatch 로그와 알림 | 없음 |
 
 **인터넷에서는 CloudFront로만 서버에 접속할 수 있습니다.** `04-web.yaml`을 만들고 보안 그룹까지 연결하기 전에는 접속할 길이 없습니다. 서버 관리는 Session Manager로 합니다.
 
@@ -32,6 +33,12 @@
 | 서버를 뗐다 붙이는 값(`ConnectServer`) | AWS는 CloudFront가 쓰는 서버를 바꾸지 못하게 함. 떼면 사이트 주소를 그대로 두고 서버를 다시 만들 수 있음 |
 | 화면은 `index.html` 하나만 바꿔서 배포 | 서로 다른 버전의 파일이 섞이지 않고, 되돌리기도 한 번에 끝남 |
 | 녹음은 S3 버킷 하나를 DB 하나만 씀 | 다른 DB가 멀쩡한 녹음을 모르는 파일로 보고 지우지 않게 함 |
+| 이메일은 SMTP 대신 IAM 역할로 SES를 부름 | 보관하고 바꿔야 할 비밀번호가 없음. 보내는 주소와 받는 주소도 권한으로 제한할 수 있음 |
+| 개발에서 받는 사람을 세 곳(서버, IAM, Sandbox)에서 제한 | 하나를 잘못 설정해도 실제 회원에게 메일이 가지 않음 |
+| 서버의 종류를 `APP_ENV` 하나로 정하고, 없거나 틀리면 막음 | 다른 설정으로 짐작하면 빠뜨렸을 때 개발 서버를 운영으로 볼 수 있음 |
+| 개발 서버의 Google 로그인은 허용 목록으로 제한 | Google의 "테스트" 상태는 이 서비스의 접속을 막지 못함. 목록은 Parameter Store에만 두고 DB는 바꾸지 않음 |
+| 예전 버전이 읽는 이름을 서버 권한에 남김 | 권한이 하나라도 없으면 예전 버전으로 되돌릴 수 없음 |
+| Google에서 돌아올 주소는 웹 스택이 만듦 | CloudFront 주소를 손으로 옮기다 틀리지 않음 |
 | 버전마다 폴더를 따로 만들고 링크만 바꿈 | 새 버전이 실패하면 바로 이전 버전으로 돌아감 |
 
 ## 처음 만들기
@@ -44,9 +51,11 @@
 6. CloudFront 스택을 만들고, AWS가 만든 보안 그룹의 번호를 넣어 한 번 더 업데이트합니다. 서버를 다시 켭니다.
 7. `deploy_web.py`로 회원 화면과 관리자 화면을 배포하고 `check_web.py`로 확인합니다.
 8. 녹음 스택을 만들고 `check_recording_storage`로 확인합니다.
-9. `infra/aws/README.md`의 확인 목록을 모두 확인합니다.
+9. Google Cloud에 돌아올 주소를 등록하고 ID와 비밀 값을 Parameter Store에 넣습니다. 로그인할 시험용 계정의 목록도 함께 넣습니다.
+10. 이메일 스택을 만들고 주소를 인증한 뒤 `sendtestemail`로 확인합니다.
+11. `infra/aws/README.md`의 확인 목록을 모두 확인합니다.
 
-단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db), [CloudFront](../../infra/aws/README.md#cloudfront), [화면 배포](../../infra/aws/README.md#화면-배포), [녹음](../../infra/aws/README.md#녹음)을 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
+단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db), [CloudFront](../../infra/aws/README.md#cloudfront), [화면 배포](../../infra/aws/README.md#화면-배포), [녹음](../../infra/aws/README.md#녹음), [Google 로그인](../../infra/aws/README.md#google-로그인), [이메일](../../infra/aws/README.md#이메일)을 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
 
 ## 새 버전 배포
 
@@ -115,6 +124,6 @@ AWS 문서: [RDS 중지](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/
 새 계정에서 위 "처음 만들기"를 그대로 하면 됩니다. 파일에는 계정 번호나 주소가 들어 있지 않습니다. 다만 아래는 따로 해야 합니다.
 
 - 비밀 값은 옮기지 않고 새로 만듭니다. `OTP_ENCRYPTION_KEYS`를 새로 만들면 관리자는 모두 OTP를 다시 등록합니다.
-- Google 로그인과 이메일은 새 주소와 계정으로 다시 설정합니다.
+- Google 로그인은 새 주소를 Google Cloud에 등록합니다. 이메일은 새 계정에서 주소를 다시 인증하고, 운영 사용 승인도 다시 받습니다.
 - 데이터를 옮기는 방법은 정하지 않았습니다. 개발 DB에는 테스트 데이터만 있으므로 옮기지 않습니다.
 - 지금 파일은 개발 환경(`dev`) 전용입니다. 운영용은 HTTPS 구간, 백업 기간, 여러 대 구성을 정한 뒤 따로 만듭니다.

@@ -41,7 +41,7 @@
 | 콘텐츠 영상, 자막, 영어 스크립트 | 구현됨. Neo4j가 있어야 함 |
 | 녹음 화면, 피드백 화면, 실제 STT·AI 평가 | 없음 |
 | 챗봇 | 개발용. 배포 서버에서는 503 |
-| Google 로그인, 이메일 발송 | 미검증 |
+| Google 로그인, 이메일 발송(SES) | 코드와 AWS 파일 있음. 실제 Google과 SES는 미검증 |
 | AWS 네트워크, 서버, DB, CloudFront, 화면 배포, 녹음 S3 | 파일과 명령만 있음. **AWS에 아직 만들지 않음** |
 | 모니터링과 알림 | 없음 |
 
@@ -53,17 +53,17 @@
 
 | 문서 | 검증 날짜 | 기준 커밋 | 확인한 방법 |
 |---|---|---|---|
-| [architecture.md](architecture.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 폴더, 설정, AWS 파일을 코드와 대조 |
-| [features.md](features.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 바뀐 녹음, 동의, 콘텐츠를 코드와 대조, 자동 테스트. 나머지는 `681aba9` 기준 |
+| [architecture.md](architecture.md) | 2026-12-29 | `6f217a4` + SES | 폴더, 설정, AWS 파일을 코드와 대조 |
+| [features.md](features.md) | 2026-12-29 | `6f217a4` + SES | 바뀐 녹음, 동의, 콘텐츠를 코드와 대조, 자동 테스트. 나머지는 `681aba9` 기준 |
 | [database.md](database.md) | 2026-12-28 | `681aba9` | 모델·마이그레이션 대조, PostgreSQL 16에서 계정 권한 시험 |
-| [aws.md](aws.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 파일 대조, 시험 서버에서 설치·배포·복구, 흉내 낸 CloudFront와 S3에서 화면 배포와 녹음 재생. **실제 AWS는 미검증** |
-| [security.md](security.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 바뀐 부분을 코드와 대조, 자동 테스트. **실제 환경은 미검증** |
-| [operations.md](operations.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 명령을 코드와 대조, 시험 서버에서 배포 복구와 정기 정리. **실제 AWS는 미검증** |
-| [remaining.md](remaining.md) | 2026-12-29 | `f0ff0a0` + 녹음 S3 | 코드의 `TODO`, README, 정책 문서와 대조 |
+| [aws.md](aws.md) | 2026-12-29 | `6f217a4` + SES | 파일 대조, 시험 서버에서 설치·배포·복구, 흉내 낸 CloudFront, S3, SES에서 화면 배포, 녹음 재생, 이메일. **실제 AWS는 미검증** |
+| [security.md](security.md) | 2026-12-29 | `6f217a4` + SES | 바뀐 부분을 코드와 대조, 자동 테스트. **실제 환경은 미검증** |
+| [operations.md](operations.md) | 2026-12-29 | `6f217a4` + SES | 명령을 코드와 대조, 시험 서버에서 배포 복구와 정기 정리. **실제 AWS는 미검증** |
+| [remaining.md](remaining.md) | 2026-12-29 | `6f217a4` + SES | 코드의 `TODO`, README, 정책 문서와 대조 |
 
-- `f0ff0a0` + 녹음 S3: 그 커밋에 녹음 S3 연결을 더한 코드입니다. 추가한 파일은 `infra/aws/05-recordings.yaml`, `backend/practice/s3.py`, `bucket_owner.py`, `frontend/src/session/stopSound.ts`입니다.
+- `6f217a4` + SES: 그 커밋에 SES 이메일을 더한 코드입니다. 추가한 파일은 `infra/aws/06-email.yaml`, `backend/accounts/ses.py`, `google_access.py`, `environment.py`입니다.
 - `681aba9`의 전체 SHA: `681aba9e9726ee074bdcc3e9aa8d48d01f8c5e0d`. 이 커밋에서 GitHub의 자동 검사(백엔드, 화면, 운영 설정, 서버 배포, DB)가 모두 통과했습니다.
-- 그 뒤에 바뀐 것을 보려면 저장소에서 `git log --oneline f0ff0a0..origin/dev`를 실행합니다.
+- 그 뒤에 바뀐 것을 보려면 저장소에서 `git log --oneline 6f217a4..origin/dev`를 실행합니다.
 
 ## 이 문서를 고칠 때
 

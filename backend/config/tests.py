@@ -494,7 +494,7 @@ print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABAS
     SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
     GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret",
     GOOGLE_CALLBACK_URL="https://app.example.com/api/v1/auth/google/callback",
-    EMAIL_SENDER="smtp", EMAIL_HOST="smtp.example.com", EMAIL_HOST_USER="user", EMAIL_HOST_PASSWORD="password",
+    APP_ENV="production", TEST_DATA_HOST="", TEST_DATA_DB="", EMAIL_SENDER="ses", EMAIL_ALLOWED_RECIPIENTS=["*"],
     DEFAULT_FROM_EMAIL="no-reply@example.com", RECORDING_STORAGE="s3",
 )  # fmt: skip
 class DeployCheckTests(SimpleTestCase):
@@ -520,10 +520,12 @@ class DeployCheckTests(SimpleTestCase):
             ("GOOGLE_CLIENT_ID", {"GOOGLE_CLIENT_ID": ""}),
             ("GOOGLE_CLIENT_SECRET", {"GOOGLE_CLIENT_SECRET": ""}),
             ("GOOGLE_CALLBACK_URL", {"GOOGLE_CALLBACK_URL": ""}),
+            ("APP_ENV", {"APP_ENV": ""}),
+            ("APP_ENV", {"APP_ENV": "prod"}),
+            ("APP_ENV", {"TEST_DATA_HOST": "db.example.com"}),  # 운영이라면서 개발 설정이 있음
+            ("APP_ENV", {"TEST_DATA_DB": "pilates_dev"}),
             ("EMAIL_SENDER", {"EMAIL_SENDER": "console"}),  # 개발용
-            ("EMAIL_HOST", {"EMAIL_HOST": ""}),
-            ("EMAIL_HOST_USER", {"EMAIL_HOST_USER": ""}),
-            ("EMAIL_HOST_PASSWORD", {"EMAIL_HOST_PASSWORD": ""}),
+            ("EMAIL_ALLOWED_RECIPIENTS", {"EMAIL_ALLOWED_RECIPIENTS": []}),
             ("EMAIL_FROM", {"DEFAULT_FROM_EMAIL": ""}),
             ("RECORDING_STORAGE", {"RECORDING_STORAGE": "local"}),
             ("TRUST_PROTO_HEADER", {"SECURE_PROXY_SSL_HEADER": None}),
@@ -582,7 +584,7 @@ class DeployCheckTests(SimpleTestCase):
                     self.check()
 
     def test_values_are_not_shown(self):
-        with self.settings(MEMBER_HOSTS=[], EMAIL_HOST_PASSWORD="SECRET", GOOGLE_CLIENT_SECRET="SECRET"):
+        with self.settings(MEMBER_HOSTS=[], GOOGLE_CLIENT_ID="SECRET", GOOGLE_CLIENT_SECRET="SECRET"):
             with self.assertRaises(SystemCheckError) as error:
                 self.check()
         self.assertNotIn("SECRET", str(error.exception).replace("GOOGLE_CLIENT_SECRET", ""))
@@ -618,7 +620,7 @@ class DeployCheckTests(SimpleTestCase):
 
     def test_sites_do_not_need_google_or_email(self):
         with self.settings(
-            GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CALLBACK_URL="", EMAIL_SENDER="", EMAIL_HOST="",
+            GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="", GOOGLE_CALLBACK_URL="", EMAIL_SENDER="", DEFAULT_FROM_EMAIL="",
             OTP_ENCRYPTION_KEYS=[],
         ):  # fmt: skip
             self.check_sites()

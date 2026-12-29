@@ -9,6 +9,8 @@ from unittest.mock import patch
 
 import with_env
 
+# SES로 바꾸기 전 버전이 읽던 이름. 그 버전으로 되돌릴 수 있게 서버 권한에 남겨 둔다.
+OLD_NAMES = ("EMAIL_HOST", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD")
 SECRETS = {"DJANGO_SECRET_KEY": "a=b $\"'# c", "POSTGRES_PASSWORD": "test-only"}
 
 
@@ -69,12 +71,18 @@ class WithEnvTests(unittest.TestCase):
         self.assertEqual(asked, [with_env.PARAMETER_PATH + name for name in with_env.ALLOWED])
         self.assertLessEqual(set(values), set(with_env.ALLOWED))
 
-    def test_server_role_allows_the_same_names(self):
+    def test_server_role_allows_the_same_names_and_old_ones(self):
         template = Path(with_env.__file__).parent.parent / "02-server.yaml"
         names = re.findall(
             r"parameter/united-pilates/\$\{EnvironmentName\}/app/(\S+)", template.read_text(encoding="utf-8")
         )
-        self.assertEqual(sorted(names), sorted(with_env.ALLOWED))
+        self.assertEqual(sorted(names), sorted((*with_env.ALLOWED, *OLD_NAMES)))
+        self.assertFalse(set(OLD_NAMES) & set(with_env.ALLOWED))
+
+    def test_this_server_is_always_dev(self):
+        """이메일을 시험용 주소로만 보내게 하는 표시. Parameter Store로 바꿀 수 없다."""
+        self.assertNotIn("APP_ENV", with_env.ALLOWED)
+        self.assertEqual(self.run_main(SECRETS)[2]["APP_ENV"], "dev")
 
 
 if __name__ == "__main__":

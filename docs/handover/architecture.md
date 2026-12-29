@@ -9,7 +9,7 @@ flowchart LR
   D[Django API] --> P[(PostgreSQL<br/>회원, 동의, 연습, FAQ, 문의)]
   D --> N[(Neo4j<br/>동작 콘텐츠)]
   D -.-> G[Google 로그인]
-  D -.-> E[이메일 발송]
+  D -.-> E[이메일 발송, SES]
   D -.-> R[녹음 저장소]
   D -.-> S[STT, AI 평가]
 ```

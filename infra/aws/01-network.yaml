@@ -204,8 +204,7 @@ Resources:
       GroupDescription: Django server
       VpcId: !Ref Vpc
       SecurityGroupEgress:
-        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS (Google, AWS services, packages)" }
-        - { IpProtocol: tcp, FromPort: 587, ToPort: 587, CidrIp: 0.0.0.0/0, Description: "SES email (STARTTLS)" }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS (Google, AWS services with SES, packages)" }
       Tags:
         - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-app" }
 

@@ -159,6 +159,11 @@ TEST_DATA_DB = os.environ.get('TEST_DATA_DB', '')
 TEST_DATA_HOST = os.environ.get('TEST_DATA_HOST', '')
 
 
+# 이 서버가 dev(공용 개발)인지 production(운영)인지. 로컬에서는 비운다. 짐작하지 않고 적은 값만 본다.
+# 서버에서 비었거나 다른 설정과 맞지 않으면 이메일과 Google 로그인을 막는다 (accounts/environment.py).
+APP_ENV = os.environ.get('APP_ENV', '')
+
+
 # 회원 모델. 첫 마이그레이션 이후에는 바꾸지 않는다.
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -208,6 +213,8 @@ GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
 # Google에 등록한 리디렉션 주소와 한 글자도 다르지 않아야 한다.
 GOOGLE_CALLBACK_URL = os.environ.get('GOOGLE_CALLBACK_URL', '')
+# 개발 서버(APP_ENV=dev)에서 Google 로그인을 쓸 수 있는 주소. 비우면 아무도 쓸 수 없다 (accounts/google_access.py).
+GOOGLE_ALLOWED_ACCOUNTS = read_list('GOOGLE_ALLOWED_ACCOUNTS')
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {'client_id': GOOGLE_CLIENT_ID, 'secret': GOOGLE_CLIENT_SECRET},
@@ -218,22 +225,20 @@ SOCIALACCOUNT_PROVIDERS = {
 
 
 # 이메일 (accounts/mailer.py)
-# console은 개발용으로 터미널에 출력한다. smtp는 실제로 보낸다. 비우면 보내지 않는다.
+# console은 개발용으로 터미널에 출력한다. ses는 AWS로 실제로 보낸다. 비우면 보내지 않는다.
 EMAIL_BACKENDS = {
     '': 'django.core.mail.backends.dummy.EmailBackend',
     'console': 'django.core.mail.backends.console.EmailBackend',
-    'smtp': 'django.core.mail.backends.smtp.EmailBackend',
+    'ses': 'accounts.ses.EmailBackend',
 }
 EMAIL_SENDER = os.environ.get('EMAIL_SENDER', '')
 if EMAIL_SENDER not in EMAIL_BACKENDS:
-    raise ImproperlyConfigured('EMAIL_SENDER must be empty, console or smtp.')
+    raise ImproperlyConfigured('EMAIL_SENDER must be empty, console or ses.')
 EMAIL_BACKEND = EMAIL_BACKENDS[EMAIL_SENDER]
-EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-EMAIL_TIMEOUT = 10  # 초
+EMAIL_REGION = 'ap-southeast-2'  # 시드니
+# 메일을 받을 수 있는 주소. 쉼표로 이어 적는다. 비우면 아무에게도 보내지 않는다.
+# 모든 회원에게 보내는 *는 운영에서만 된다 (accounts/ses.py).
+EMAIL_ALLOWED_RECIPIENTS = read_list('EMAIL_ALLOWED_RECIPIENTS')
 DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_FROM', '')
 
 
