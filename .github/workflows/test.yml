@@ -59,11 +59,9 @@ jobs:
         run: uv sync --locked
       - name: Check migrations
         run: uv run --locked python backend/manage.py makemigrations --check --dry-run
+      # 콘텐츠를 포함한 모든 앱의 테스트를 실행한다. 새 앱 폴더에 __init__.py가 없으면 찾지 못한다.
       - name: Test
         run: uv run --locked python backend/manage.py test backend
-      # backend/contents에 __init__.py가 없어 위 명령이 찾지 못하므로 따로 실행한다.
-      - name: Test contents
-        run: uv run --locked python backend/manage.py test contents.tests contents.test_member_chat contents.test_admin_catalog contents.test_textbook_pilot
 
   frontend:
     runs-on: ubuntu-24.04

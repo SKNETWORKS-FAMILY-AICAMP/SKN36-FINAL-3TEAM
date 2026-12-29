@@ -117,7 +117,6 @@ Python 3.13, [uv](https://docs.astral.sh/uv/), Docker가 필요합니다.
 
 ```powershell
 uv run python backend/manage.py test backend
-uv run python backend/manage.py test contents.tests contents.test_member_chat contents.test_admin_catalog
 ```
 
 ```powershell
