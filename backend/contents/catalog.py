@@ -50,7 +50,7 @@ def catalog_session():
         ) as driver, driver.session(database=settings.NEO4J_DATABASE) as session:
             yield session
     except (DriverError, Neo4jError) as error:
-        logger.warning("Content catalog unavailable (%s)", type(error).__name__)
+        logger.warning("Content catalog unavailable (%s)", type(error))
         raise ApiError(503, "TEMPORARILY_UNAVAILABLE") from error
 
 
