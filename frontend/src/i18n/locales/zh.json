@@ -189,7 +189,7 @@
   },
   "history": {
     "heading": "全部练习",
-    "description": "选择一条记录查看转写和反馈。",
+    "description": "按练习时间从新到旧显示。",
     "feedbackOnly": "仅反馈",
     "queued": "等待中",
     "processing": "分析中",
@@ -201,7 +201,8 @@
     "emptyTitle": "还没有练习记录",
     "emptyDescription": "录制第一段口令后会显示在这里。",
     "more": "显示更多",
-    "unknownMotion": "无法查看的动作"
+    "unknownMotion": "无法查看的动作",
+    "feedbackDescription": "选择一条记录查看转写和反馈。"
   },
   "practice": {
     "choose": "选择动作",

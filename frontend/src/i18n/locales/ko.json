@@ -189,7 +189,7 @@
   },
   "history": {
     "heading": "모든 연습",
-    "description": "기록을 고르면 전사문과 피드백을 볼 수 있어요.",
+    "description": "최근에 연습한 순서로 보여 줘요.",
     "feedbackOnly": "피드백만",
     "queued": "대기 중",
     "processing": "분석 중",
@@ -201,7 +201,8 @@
     "emptyTitle": "아직 연습 기록이 없어요",
     "emptyDescription": "첫 큐잉을 녹음하면 여기에 나와요.",
     "more": "더 보기",
-    "unknownMotion": "볼 수 없는 동작"
+    "unknownMotion": "볼 수 없는 동작",
+    "feedbackDescription": "기록을 고르면 전사문과 피드백을 볼 수 있어요."
   },
   "practice": {
     "choose": "동작 고르기",

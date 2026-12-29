@@ -182,7 +182,7 @@ it('콘텐츠 API가 없거나 오류가 나도 마이페이지와 연습 기록
     expect(screen.queryByRole('alert')).toBeNull()
     await act(() => router.navigate('/my/history'))
     await screen.findByRole('heading', { name: 'All practices' })
-    expect(screen.getAllByRole('link', { name: /^(mat|reformer)-00\d$/ })).toHaveLength(20)
+    expect(screen.getAllByText(/^(mat|reformer)-00\d$/)).toHaveLength(20)
     expect(screen.queryByRole('alert')).toBeNull()
   }
 })
@@ -197,10 +197,10 @@ it('동작 목록이 늦게 오면 기록을 먼저 보여 주고 이름을 채�
   })
   vi.spyOn(await import('../services/api/content'), 'getMotions').mockReturnValue(late)
   await act(() => router.navigate('/my/history'))
-  expect((await screen.findAllByRole('link', { name: 'mat-001' })).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText('mat-001')).length).toBeGreaterThan(0)
   await act(async () => finish())
-  expect(screen.queryByRole('link', { name: 'mat-001' })).toBeNull()
-  expect(screen.getAllByRole('link', { name: 'Late name' }).length).toBeGreaterThan(0)
+  expect(screen.queryByText('mat-001')).toBeNull()
+  expect(screen.getAllByText('Late name').length).toBeGreaterThan(0)
 })
 
 it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 안내한다', async () => {

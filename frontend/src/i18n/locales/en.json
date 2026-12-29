@@ -189,7 +189,7 @@
   },
   "history": {
     "heading": "All practices",
-    "description": "Select a record to review transcript and feedback.",
+    "description": "Your practices, newest first.",
     "feedbackOnly": "Feedback only",
     "queued": "Waiting",
     "processing": "Analysing",
@@ -201,7 +201,8 @@
     "emptyTitle": "No practice records yet",
     "emptyDescription": "Record your first cueing to see it here.",
     "more": "Show more",
-    "unknownMotion": "Unavailable movement"
+    "unknownMotion": "Unavailable movement",
+    "feedbackDescription": "Select a record to review transcript and feedback."
   },
   "practice": {
     "choose": "Choose a movement",

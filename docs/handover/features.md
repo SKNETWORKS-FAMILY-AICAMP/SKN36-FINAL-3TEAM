@@ -89,7 +89,7 @@
 |---|---|
 | `backend/practice/records.py` | 점수, 활동, 목록 계산 |
 | `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView`(재생 주소), `RecordingView`(소리) |
-| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts` |
+| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 피드백 화면을 만들 때까지 기록에 링크를 두지 않으며, `feedback.ts`에서 켬 |
 | `frontend/src/session/stopSound.ts` | 소리 멈추기, 다른 탭에 알리기. **녹음을 재생하는 화면을 새로 만들면 `onStopSound`를 연결** |
 
 기준: [database.md](../policies/database.md) 6장
