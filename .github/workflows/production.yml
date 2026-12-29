@@ -24,6 +24,7 @@ jobs:
       UV_NO_DEV: "1"
       DJANGO_SETTINGS_MODULE: config.settings
       DJANGO_DEBUG: "False"
+      APP_ENV: production
       ALLOWED_HOSTS: app.example.com
       ADMIN_HOSTS: admin.example.com
       TRUSTED_PROXY_COUNT: "2"
@@ -37,11 +38,9 @@ jobs:
       GOOGLE_CLIENT_ID: ci-only
       GOOGLE_CLIENT_SECRET: ci-only
       GOOGLE_CALLBACK_URL: https://app.example.com/api/v1/auth/google/callback
-      EMAIL_SENDER: smtp
-      EMAIL_HOST: smtp.example.com
-      EMAIL_HOST_USER: ci-only
-      EMAIL_HOST_PASSWORD: ci-only
+      EMAIL_SENDER: ses
       EMAIL_FROM: no-reply@example.com
+      EMAIL_ALLOWED_RECIPIENTS: "*"
       RECORDING_STORAGE: s3
       RECORDING_BUCKET: ci-only
 
@@ -82,7 +81,7 @@ jobs:
           if ALLOWED_HOSTS= uv run --locked python backend/manage.py check --deploy > result.txt 2>&1; then exit 1; fi
           grep accounts.E002 result.txt
       - name: Address check does not need Google or email
-        env: { GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_CALLBACK_URL: "", EMAIL_SENDER: "", EMAIL_HOST: "" }
+        env: { GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_CALLBACK_URL: "", EMAIL_SENDER: "", EMAIL_FROM: "" }
         run: DJANGO_SECRET_KEY=$(openssl rand -hex 40) uv run --locked python backend/manage.py check --deploy --tag sites
       - name: Deploy check fails unless the admin site has its own address
         run: |

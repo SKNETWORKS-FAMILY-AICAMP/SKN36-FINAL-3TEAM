@@ -64,10 +64,15 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_ID
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CLIENT_SECRET
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_CALLBACK_URL
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/GOOGLE_ALLOWED_ACCOUNTS
+                  # EMAIL_HOST*는 예전 버전이 함께 읽는 이름이다. 값은 만들지 않는다. 읽을 권한이 하나라도 없으면
+                  # 예전 버전은 설정을 모두 읽지 못해 다시 켜지거나 되돌아갈 수 없다. 그 버전을 쓰지 않게 된 뒤에 지운다.
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_USER
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_HOST_PASSWORD
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_SENDER
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_FROM
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/EMAIL_ALLOWED_RECIPIENTS
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/RECORDING_STORAGE
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/united-pilates/${EnvironmentName}/app/RECORDING_BUCKET
               - Effect: Allow

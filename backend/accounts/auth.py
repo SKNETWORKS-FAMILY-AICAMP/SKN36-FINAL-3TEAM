@@ -16,6 +16,8 @@ from config.sessions import ADMIN, KIND
 
 from .consents import get_missing_kinds
 from .deletion import get_open_request, lock_user
+from .google_access import allows
+from .models import User
 
 LOGIN_AT = "login_at"
 MAX_LOGIN_SECONDS = 365 * 24 * 60 * 60  # 계속 써도 1년마다 다시 로그인한다.
@@ -81,11 +83,15 @@ def is_expired(session):
 
 
 def get_member(request):
-    """로그인한 회원. 관리자 계정이거나 로그인한 지 1년이 지났으면 None"""
+    """로그인한 회원. 관리자 계정이거나 로그인한 지 1년이 지났으면 None.
+
+    개발 서버에서 허용 목록에서 빠진 Google 회원도 받지 않는다. 이미 로그인한 기기도 다음 요청에서 끝난다.
+    """
     user = request.user
     if not user.is_authenticated or is_admin(user) or request.session.get(KIND) == ADMIN:
         return None
-    if is_expired(request.session):
+    is_removed = user.member_type == User.MemberType.GENERAL and not allows(user.email)
+    if is_expired(request.session) or is_removed:
         end_session(request)
         return None
     return user

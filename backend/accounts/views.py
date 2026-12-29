@@ -246,6 +246,9 @@ class DeletionEmailCodeView(APIView):
         with auth.lock_request(self) as session:
             user = request.user
             email = deletion_code.get_verified_email(user)
+            if not mailer.can_send_to(email):  # 코드를 만들기 전이라 발송 횟수에 들어가지 않는다.
+                logger.warning("Deletion code refused: EMAIL_ALLOWED_RECIPIENTS does not have the address.")
+                raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Email is not allowed on this server.")
             row, code = deletion_code.issue(user, session.session_key)
         # 보내는 동안 회원 줄을 잠그지 않도록 저장한 뒤에 보낸다.
         try:

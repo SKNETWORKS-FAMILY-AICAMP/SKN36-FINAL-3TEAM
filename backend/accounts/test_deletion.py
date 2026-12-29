@@ -9,7 +9,7 @@ from allauth.usersessions.models import UserSession
 from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
 from django.db import IntegrityError, connection, transaction
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
 from accounts import consents, deletion, views
@@ -138,6 +138,7 @@ class ReauthTests(DeletionTestCase):
         self.assertBlocked(self.confirm(), 300)
         self.assertBlocked(phone.login(), 300)
 
+    @override_settings(APP_ENV="production", TEST_DATA_HOST="", TEST_DATA_DB="")
     def test_google_member_cannot_use_a_password(self):
         """이메일로 받은 코드만 쓴다. 비밀번호로 대신 확인하지 않는다. (test_google.py)"""
         self.assertError(

@@ -1,0 +1,71 @@
+# 이메일을 보내는 SES. 발신 주소와 서버의 권한만 만든다. 순서와 확인 방법은 README.md의 "이메일"에 있다.
+# 스택을 만들면 발신 주소로 AWS의 확인 메일이 간다. 링크를 눌러야 보낼 수 있다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - SES email
+
+Parameters:
+  # dev만 받는다. 운영은 도메인을 인증하고 받는 사람의 제한이 다르므로 따로 만든다.
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  FromAddress:
+    Type: String
+    Description: Sender address that you can open (see README.md)
+    AllowedPattern: "[a-z0-9._+-]+@[a-z0-9.-]+[.][a-z]+"
+    ConstraintDescription: must be one lowercase email address without a display name
+  # 팀의 시험용 주소만 넣는다. 실제 회원의 주소는 넣지 않는다.
+  TestRecipients:
+    Type: CommaDelimitedList
+    Description: Test addresses that can receive email, separated by commas without spaces
+
+Resources:
+  Sender:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref FromAddress
+
+  # 서버의 역할에 메일 보내기 하나만 더한다. 주소를 인증하거나 SES 설정을 바꿀 수 없다.
+  ServerAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: email
+      Roles:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-server-role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ses:SendEmail
+            # Sandbox에서는 받는 주소의 identity에도 권한이 있어야 한다. 누가 누구에게 보내는지는 아래 조건으로 막는다.
+            Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+            Condition:
+              StringEquals: { "ses:FromAddress": !Ref FromAddress }
+              ForAllValues:StringEqualsIgnoreCase: { "ses:Recipients": !Ref TestRecipients }
+              # ForAllValues는 값이 없어도 참이 되므로, 받는 사람이 꼭 있어야 한다고 따로 적는다.
+              "Null": { "ses:Recipients": "false" }
+
+  # ---------- 서버가 읽는 설정 ----------
+  EmailFrom:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/EMAIL_FROM"
+      Type: String
+      Value: !Ref FromAddress
+
+  # 서버도 같은 목록을 확인한다 (backend/accounts/ses.py). *를 넣어도 개발 서버는 보내지 않는다.
+  AllowedRecipients:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/EMAIL_ALLOWED_RECIPIENTS"
+      Type: String
+      Value: !Join [",", !Ref TestRecipients]
+
+  EmailSender:
+    Type: AWS::SSM::Parameter
+    DependsOn: [ServerAccess, EmailFrom, AllowedRecipients]
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/EMAIL_SENDER"
+      Type: String
+      Value: ses

@@ -37,6 +37,7 @@
 |---|---|
 | `backend/accounts/views.py`, `auth.py` | 로그인 API, 세션 시작·종료, 회원 권한 |
 | `backend/accounts/google.py` | Google 로그인과 가입 |
+| `backend/accounts/google_access.py`, `environment.py` | 개발 서버에서 허용한 계정만 받기, 개발과 운영의 구분 |
 | `backend/accounts/login_limits.py` | 실패 횟수 제한 |
 | `backend/config/sessions.py` | 세션 저장 방식, 회원·관리자 쿠키 분리 |
 | `frontend/src/session` | 로그인 상태 확인과 화면 이동 |
@@ -154,11 +155,12 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 요청하고 7일 뒤부터 삭제할 수 있음. DB도 확인 | 잘못 누른 요청을 되돌릴 시간 |
 | 회원 정보를 바꾸는 기능은 모두 같은 회원 줄을 잠금 | 탈퇴와 다른 변경이 겹쳐도 하나씩 처리 |
 | 이메일 코드를 회원, 세션과 합친 해시로 저장 | DB를 봐도 코드를 알 수 없고 다른 기기에서 쓸 수 없음 |
+| 이메일을 자동으로 다시 보내지 않음 | 답만 늦은 경우 같은 메일이 두 번 가지 않게 함. 실패하면 코드를 무효로 하고 회원이 다시 요청 |
 
 | 코드 | 하는 일 |
 |---|---|
 | `backend/accounts/deletion.py` | 본인 확인 기록, 요청, 취소 |
-| `backend/accounts/deletion_code.py`, `mailer.py` | 이메일 코드와 발송 |
+| `backend/accounts/deletion_code.py`, `mailer.py`, `ses.py` | 이메일 코드와 발송. SES 연결과 받는 사람 제한 |
 | `backend/accounts/admin_members.py` | 관리자 조회. `DELETION_APPROVED = False` |
 | `frontend/src/pages/settings/DeleteAccountPage.tsx`, `pages/DeletionPendingPage.tsx` | 탈퇴와 "탈퇴 중" 화면 |
 

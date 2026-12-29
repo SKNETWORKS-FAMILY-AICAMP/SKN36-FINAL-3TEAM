@@ -19,7 +19,7 @@
 | 언제 | 할 일 |
 |---|---|
 | 매주 | `sudo up-deploy --status`, `sudo up-check`, `systemctl status united-pilates-cleanup` 확인. 녹음 정리가 실패한 동안에는 24시간이 지난 녹음이 지워지지 않음. 모니터링이 생기기 전까지 필요 |
-| 매월 | AWS 비용, 디스크, RDS CPU 확인. 패키지의 보안 업데이트 확인 |
+| 매월 | SES의 반송·신고 비율, AWS 비용, 디스크, RDS CPU 확인. 패키지의 보안 업데이트 확인 |
 | 관리자가 바뀔 때 | 새 관리자는 `create_admin`, 그만둔 관리자는 `revoke_admin`. 계정을 같이 쓰지 않음 |
 | 3개월마다 | 백업에서 복원해 보기 |
 
@@ -53,7 +53,9 @@ Python은 `infra/aws/server/python-version`, uv는 `infra/aws/server/setup.sh`�
 | `DJANGO_SECRET_KEY` | Parameter Store에서 바꾸고 서버를 다시 켬 | 모든 회원과 관리자가 로그아웃됨 |
 | `POSTGRES_PASSWORD`, `MIGRATE_PASSWORD` | Parameter Store에서 바꾸고 `sudo up-setup-db`, 서버 다시 켜기 | 바꾸는 동안 잠깐 DB 연결이 끊길 수 있음 |
 | `OTP_ENCRYPTION_KEYS` | 새 키를 맨 앞에 추가하고 예전 키는 뒤에 둠 | 그대로 로그인됨. **예전 키를 지우면** 그 키로 저장한 관리자는 OTP를 다시 등록 |
-| `GOOGLE_*`, `EMAIL_*` | 발급한 곳에서 새로 만들고 Parameter Store에서 바꿈 | 없음 |
+| `GOOGLE_CLIENT_SECRET` | Google Cloud에서 새 비밀 값을 추가하고 Parameter Store에서 바꾼 뒤 서버를 다시 켬. 로그인이 되면 예전 값을 지움 | 없음. 로그인한 회원은 그대로 |
+| `GOOGLE_ALLOWED_ACCOUNTS` (개발 서버) | Parameter Store에서 바꾸고 서버를 다시 켬 | 뺀 계정은 다음 요청에서 로그아웃됨. 비우면 Google 회원이 모두 로그아웃됨 |
+| 이메일 | 비밀 값이 없음. 주소는 이메일 스택에서 바꾸고 새 주소를 인증 | 인증하기 전에는 보내지 못함 |
 
 서버를 다시 켜는 명령은 `sudo systemctl restart united-pilates`입니다. OTP 키가 **유출**됐으면 새 키를 추가하는 것으로 끝내지 않고 모든 관리자의 OTP를 초기화한 뒤 예전 키를 지웁니다.
 
@@ -88,6 +90,8 @@ sudo up-check
 | 관리자 로그인이 503 | `OTP_ENCRYPTION_KEYS`가 없거나 틀림 |
 | 관리자 콘텐츠와 회원 콘텐츠가 503 | Neo4j 설정이 없거나 연결되지 않음. AWS 개발 서버에서는 지금 정상적인 결과 |
 | 챗봇이 503 | 배포 서버의 Ask AI 검색 설정, Neo4j 연결과 로컬 Ollama 실행 상태 확인 |
+| Google 로그인이 안 됨 | [증상별 할 일](../../infra/aws/README.md#google-로그인이-안-될-때). UP 회원의 로그인에는 영향 없음 |
+| 탈퇴 코드 요청이 503 | 개발 서버에서 목록에 없는 주소이면 정상. 아니면 [이메일이 안 갈 때](../../infra/aws/README.md#이메일이-안-갈-때) |
 | 녹음 제출이 404 | 테스트 회원이나 테스트 DB가 아님 |
 | 녹음 제출이나 재생이 503 | 녹음 저장소가 없거나, DB를 복원한 뒤 [다시 연결](../../infra/aws/README.md#db를-복원한-뒤)하지 않았거나, S3의 권한·연결 문제. 서버에서 `check_recording_storage` 실행 |
 | 저장한 녹음이 재생되지 않음(404) | 녹음 동의를 철회함, 만료, 삭제. 다시 동의하면 남아 있는 녹음은 재생됨 |
@@ -103,5 +107,6 @@ sudo up-check
 - DB는 지우거나 덮어쓰지 않습니다. 복원은 항상 새 DB로 하고, 확인한 뒤 바꿉니다.
 - DB를 복원할 때는 서버와 정기 정리를 멈추고, 외부 접근을 막고, 녹음 버킷의 연결을 끊습니다. 동의·탈퇴 이력 복원, 모두 로그아웃, 데이터 검증이 끝난 뒤에만 외부를 열고, 정리는 마지막에 켭니다.
 - 지운 녹음은 되살릴 수 없습니다. 버전 관리도 백업도 없습니다. S3의 `original/`은 자동으로 지우지 않습니다.
+- 이메일을 넣기 전 버전으로 되돌리면 Google 로그인의 허용 목록도 없어집니다. 먼저 [Google 값을 지웁니다](../../infra/aws/README.md#이메일을-넣기-전-버전에서-바꾸거나-되돌리기).
 - 코드는 되돌려도 DB는 되돌리지 않습니다. 고치는 마이그레이션을 새로 만듭니다.
 - 백업을 복원하면 그 뒤에 삭제한 회원 정보가 되살아납니다. 실제 삭제 기능을 만들 때 다시 지우는 절차도 함께 만들어야 합니다.
