@@ -20,6 +20,9 @@ const paths = {
   signOut: <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5v.01" /></>,
+  bot: <><rect x="4" y="8" width="16" height="11" rx="2" /><path d="M12 8V4M9 12v1.5M15 12v1.5M9.5 16h5" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  send: <path d="M12 20V5m-6 6 6-6 6 6" />,
   inbox: <path d="M4 13 6.5 5h11L20 13v6H4zm0 0h5l1 2.5h4l1-2.5h5" />,
 } satisfies Record<string, ReactNode>
 

@@ -48,7 +48,7 @@
 | `src/services/api/auth.ts` | 가입을 그만둘 때 가입 대기를 지우는 주소 | Google 가입 API가 확정되면 |
 | `src/mocks/server.ts` | 위 주소에 맞춰 Mock 수정 | Google 가입 API가 확정되면 |
 | `src/i18n/index.ts` | 한국어·중국어 문구 | 번역 검수를 받으면 |
-| `src/app/MemberLayout.tsx` | 챗봇 디자인, 번역 | 챗봇 담당과 협의하면 |
+| `src/app/MemberLayout.tsx` | 챗봇 번역 | 챗봇 담당과 협의하면 |
 | `src/services/api/practice.ts` | 녹음 제출, 결과 조회, 다시 분석의 주소와 형식 | `api.md` 5장이 확정되면 |
 | `src/mocks/practice.ts` | 녹음 제출, 결과 조회, 다시 분석 Mock | `api.md` 5장이 확정되면 |
 | `src/types/content.ts` | 동작 정보 형식 | 콘텐츠 API가 확정되면 |

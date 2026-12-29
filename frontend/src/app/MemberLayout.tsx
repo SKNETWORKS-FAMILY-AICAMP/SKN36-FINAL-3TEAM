@@ -48,9 +48,9 @@ export default function MemberLayout() {
         </main>
       </div>
 
-      {/* TODO(PENDING): 챗봇의 디자인과 번역은 챗봇 담당과 협의한 뒤 적용 */}
+      {/* TODO(PENDING): 챗봇의 번역은 챗봇 담당과 협의한 뒤 적용 */}
       {/* 화면을 옮겨도 대화가 남도록 지우지 않고 숨기기만 합니다. */}
-      <div hidden={info?.hideChatbot}>
+      <div className={styles.chatbot} hidden={info?.hideChatbot}>
         <Chatbot />
       </div>
       <ScrollRestoration />
