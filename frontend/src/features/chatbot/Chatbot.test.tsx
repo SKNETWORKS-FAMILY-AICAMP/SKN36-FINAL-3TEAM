@@ -63,3 +63,27 @@ it('공백을 제외한 질문이 100자를 넘으면 전송하지 않는다', a
   fireEvent.change(field, { target: { value: '🙂'.repeat(101) } })
   expect(button.disabled).toBe(true)
 })
+
+
+it('정식 API의 출처와 유효한 동작 상세 링크를 표시한다', async () => {
+  vi.stubEnv('VITE_USE_MOCK', 'false')
+  vi.resetModules()
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    answer: 'The notes describe a check.',
+    sources: ['Synthetic notes · p. 2'],
+    motionLinks: [
+      { motionId: 'test-motion', name: 'Synthetic movement' },
+      { motionId: '../invalid', name: 'Invalid movement' },
+    ],
+  }))))
+  const { default: Chatbot } = await import('./Chatbot')
+  const { MemoryRouter } = await import('react-router')
+  render(<MemoryRouter><Chatbot /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
+
+  await ask('Synthetic check')
+  await screen.findByText('Synthetic notes · p. 2', { exact: false })
+  expect((await screen.findByRole('link', { name: 'Synthetic movement' })).getAttribute('href'))
+    .toBe('/content/test-motion')
+  expect(screen.queryByRole('link', { name: 'Invalid movement' })).toBeNull()
+})

@@ -1,3 +1,5 @@
+import io
+import json
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -11,7 +13,7 @@ from accounts.test_consents import add_version
 URL = "/api/v1/chat"
 
 
-@override_settings(DEBUG=True)
+@override_settings(DEBUG=True, MEMBER_CHAT_RETRIEVAL=False)
 class MemberChatTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -73,3 +75,54 @@ class MemberChatTests(TestCase):
         )
         self.assertEqual(response.status_code, 503)
         generate.assert_not_called()
+
+    @override_settings(DEBUG=False, MEMBER_CHAT_RETRIEVAL=True)
+    @patch("contents.chat_retrieval.catalog_session")
+    @patch("contents.member_chat.build_opener")
+    def test_production_returns_neo4j_sources_and_links(self, opener, catalog):
+        link = {"motionId": "test-motion", "name": "Synthetic movement"}
+        session = catalog.return_value.__enter__.return_value
+        session.run.return_value = [
+            {"textbook": "Synthetic notes", "page": 2, "excerpt": "Approved excerpt.", "link": link},
+            {"textbook": "Synthetic notes", "page": 2, "excerpt": "Another excerpt.", "link": link},
+        ]
+        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
+            b'{"message":{"content":"The synthetic notes describe a check."},"sources":["fake"]}'
+        )
+        self.client.force_login(self.member)
+        response = self.client.post(
+            URL, {"question": "Synthetic check"}, content_type="application/json", secure=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "answer": "The synthetic notes describe a check.",
+            "sources": ["Synthetic notes · p. 2"],
+            "motionLinks": [link],
+        })
+        request = opener.return_value.open.call_args.args[0]
+        prompt = json.loads(json.loads(request.data)["messages"][1]["content"])
+        self.assertEqual(prompt, {
+            "question": "Synthetic check",
+            "excerpts": ["Approved excerpt.", "Another excerpt."],
+        })
+        self.assertEqual(session.run.call_args.kwargs["words"], " synthetic check ")
+
+    @override_settings(MEMBER_CHAT_RETRIEVAL=True)
+    @patch("contents.chat_retrieval.catalog_session")
+    @patch("contents.member_chat.build_opener")
+    def test_empty_neo4j_results_skip_model(self, opener, catalog):
+        catalog.return_value.__enter__.return_value.run.return_value = []
+        self.client.force_login(self.member)
+        response = self.ask("Hundreds setup")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["sources"], [])
+        opener.assert_not_called()
+
+    @override_settings(MEMBER_CHAT_RETRIEVAL=True, NEO4J_URI="")
+    @patch("contents.member_chat.build_opener")
+    def test_unavailable_neo4j_skips_model(self, opener):
+        self.client.force_login(self.member)
+        response = self.ask("Hundreds setup")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
+        opener.assert_not_called()
