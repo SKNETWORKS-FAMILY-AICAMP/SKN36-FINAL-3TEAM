@@ -224,6 +224,32 @@ it('마이페이지와 연습 기록을 오갈 때 동작 목록을 1분 동안 
   now.mockRestore()
 })
 
+it('동작 목록을 받지 못하면 남기지 않고 다음 화면에서 다시 받는다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/settings')
+  const { ApiError } = await import('../services/api/client')
+  const { router } = await import('./router')
+  const load = vi.spyOn(await import('../services/api/content'), 'getMotions')
+  load.mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0))
+  await act(() => router.navigate('/my'))
+  await screen.findByText(/couldn't load this movement/)
+  await act(() => router.navigate('/my/history'))
+  await screen.findByRole('heading', { name: 'All practices' })
+  expect(load).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(screen.queryByText(/^(mat|reformer)-00\d$/)).toBeNull())
+})
+
+it('동작 목록이 남아 있어도 로그인이 끝나면 회원 화면을 보여 주지 않는다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/my')
+  await screen.findByText('Best')
+  const { router } = await import('./router')
+  updateMockState({ account: null })
+  await act(() => router.navigate('/my/history'))
+  await waitForPath('/')
+  expect(screen.queryByRole('heading', { name: 'All practices' })).toBeNull()
+})
+
 it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 안내한다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/practice')

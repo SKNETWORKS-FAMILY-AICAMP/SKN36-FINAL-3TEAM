@@ -154,3 +154,48 @@ it('상단 메뉴의 로그아웃은 처리하는 동안 한 번만 요청하고
   await screen.findByText('Could not connect. Check your internet connection and try again.')
   expect(button.disabled).toBe(false)
 })
+
+it('버튼이 비활성화되기 전에 겹쳐 눌러도 로그아웃은 한 번만 요청한다', async () => {
+  updateMockState(member)
+  await openPage('/settings')
+  const auth = await import('../services/api/auth')
+  let finish = () => {}
+  const logout = vi.spyOn(auth, 'logout').mockReturnValue(new Promise((resolve) => (finish = resolve)))
+  fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
+  const buttons = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Sign out' })
+  expect(buttons).toHaveLength(2)
+  // 한 번의 act 안에서는 화면이 다시 그려지지 않아 두 버튼 모두 아직 눌립니다.
+  act(() => [...buttons, ...buttons].forEach((button) => button.click()))
+  expect(logout).toHaveBeenCalledTimes(1)
+  await act(async () => finish())
+  await waitForPath('/')
+})
+
+it('쓰던 글을 두고 로그아웃하다 실패하면 이유와 글이 남고, 다시 로그아웃할 수 있다', async () => {
+  updateMockState(member)
+  await openPage('/my/inquiries')
+  const field = await writeDraft()
+  const signOut = async () => {
+    const menu = screen.getByRole('button', { name: 'Account menu' })
+    if (menu.getAttribute('aria-expanded') !== 'true') fireEvent.click(menu)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    const leave = await screen.findByRole('button', { name: 'Leave' })
+    fireEvent.pointerDown(leave)
+    act(() => {
+      leave.click()
+      leave.click()
+    })
+  }
+  const { ApiError } = await import('../services/api/client')
+  const logout = vi.spyOn(await import('../services/api/auth'), 'logout').mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0))
+  await signOut()
+  const alert = await screen.findByText('Could not connect. Check your internet connection and try again.')
+  expect(alert.closest('[hidden]')).toBeNull()
+  expect(field.value).toBe('Draft question')
+  expect(logout).toHaveBeenCalledTimes(1)
+
+  await signOut()
+  await waitForPath('/')
+  expect(logout).toHaveBeenCalledTimes(2)
+  expect(isAsking()).toBe(false)
+})

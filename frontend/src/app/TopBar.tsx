@@ -28,8 +28,10 @@ function BackButton({ parent }: { parent: string }) {
 function AccountMenu() {
   const { t } = useTranslation()
   const toMessage = useErrorMessage()
-  const { signingOut, errorCode, startSignOut } = useSignOut(useSession().signOut)
+  const { signOut } = useSession()
   const [open, setOpen] = useState(false)
+  // 나가기 확인 창을 누르면 메뉴가 닫힙니다. 로그아웃하지 못했으면 다시 열어 이유를 보여 줍니다.
+  const { signingOut, errorCode, startSignOut } = useSignOut(signOut, () => setOpen(true))
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
