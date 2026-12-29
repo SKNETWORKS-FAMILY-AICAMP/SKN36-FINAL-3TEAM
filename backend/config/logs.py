@@ -15,6 +15,8 @@ ALLOWED_TEXTS = {
     "Google login failed: nonce mismatch",
     "Google login refused: GOOGLE_* settings are missing.",
     "Login refused: client IP is unknown. Check TRUSTED_PROXY_COUNT.",
+    "Recording storage failed: %s",
+    "Recording storage was refused: the bucket belongs to another database.",
     "Recording was not compared: %s",
     "Recording was not settled: %s",
     "Unused recording was not deleted: %s",

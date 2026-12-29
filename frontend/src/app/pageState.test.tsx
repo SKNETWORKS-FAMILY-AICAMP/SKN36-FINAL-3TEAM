@@ -121,6 +121,8 @@ it('녹음이 재생 도중에 끊기면 멈춤으로 돌아가고 다시 재생
     src = ''
     play = vi.fn(async () => {})
     pause = vi.fn()
+    removeAttribute = vi.fn()
+    load = vi.fn()
     constructor() {
       players.push(this)
     }

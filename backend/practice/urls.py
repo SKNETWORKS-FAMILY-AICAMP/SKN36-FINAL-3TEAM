@@ -6,7 +6,7 @@ from . import views
 urlpatterns = [
     path("me/dashboard", views.DashboardView.as_view()),
     path("practice/attempts/<uuid:attempt_id>/recording-url", views.RecordingUrlView.as_view()),
-    path("dev/recordings", views.LocalRecordingView.as_view()),
+    path("practice/attempts/<uuid:attempt_id>/recording", views.RecordingView.as_view()),
     path("practice/attempts", views.AttemptsView.as_view()),
     path("practice/attempts/<uuid:attempt_id>", views.AttemptView.as_view()),
     path("practice/attempts/<uuid:attempt_id>/retry", views.RetryView.as_view()),

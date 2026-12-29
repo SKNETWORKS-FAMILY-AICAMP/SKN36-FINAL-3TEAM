@@ -264,7 +264,7 @@ class ServerLogTests(SimpleTestCase):
         with patch.object(handler, "stream", output):
             for line in [
                 "GET /api/v1/auth/google/callback?code=SECRET&state=SECRET HTTP/1.1",
-                "GET /api/v1/dev/recordings?token=SECRET?SECRET HTTP/1.1",
+                "GET /api/v1/practice/attempts/1/recording?token=SECRET?SECRET HTTP/1.1",
                 "GET /my?SECRET SECRET",
                 "GET /api/v1/auth/session HTTP/1.1",
             ]:
@@ -495,7 +495,7 @@ print(json.dumps([getattr(settings, name) for name in names] + [settings.DATABAS
     GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret",
     GOOGLE_CALLBACK_URL="https://app.example.com/api/v1/auth/google/callback",
     EMAIL_SENDER="smtp", EMAIL_HOST="smtp.example.com", EMAIL_HOST_USER="user", EMAIL_HOST_PASSWORD="password",
-    DEFAULT_FROM_EMAIL="no-reply@example.com",
+    DEFAULT_FROM_EMAIL="no-reply@example.com", RECORDING_STORAGE="s3",
 )  # fmt: skip
 class DeployCheckTests(SimpleTestCase):
     """배포 전에 실행하는 manage.py check --deploy. 오류가 있으면 0이 아닌 값으로 끝나 배포가 멈춘다."""
@@ -525,6 +525,7 @@ class DeployCheckTests(SimpleTestCase):
             ("EMAIL_HOST_USER", {"EMAIL_HOST_USER": ""}),
             ("EMAIL_HOST_PASSWORD", {"EMAIL_HOST_PASSWORD": ""}),
             ("EMAIL_FROM", {"DEFAULT_FROM_EMAIL": ""}),
+            ("RECORDING_STORAGE", {"RECORDING_STORAGE": "local"}),
             ("TRUST_PROTO_HEADER", {"SECURE_PROXY_SSL_HEADER": None}),
         ]:
             with self.subTest(setting), self.settings(**setting), self.assertRaises(SystemCheckError) as error:

@@ -170,7 +170,7 @@ async function submit(form: FormData, owner: string, canRecord: boolean) {
   return json(202, { attemptId, status: 'queued' })
 }
 
-type Member = { username: string | null; hasPractice: boolean; canRecord: boolean }
+type Member = { username: string | null; hasPractice: boolean; canRecord: boolean; recordingWithdrawnAt: string | null }
 
 /** 녹음 제출, 결과 조회, 다시 분석. 다른 주소면 null */
 export async function handleAttempt(
@@ -190,7 +190,7 @@ export async function handleAttempt(
   const attempt = getAttempts(member.hasPractice, now, owner).find((item) => item.attemptId === decodeURIComponent(id))
   if (!attempt) return fail(404, 'NOT_FOUND')
   const detail = getDetail(attempt, now)
-  if (!retry) return json(200, detail)
+  if (!retry) return json(200, { ...detail, canPlay: detail.canPlay && !member.recordingWithdrawnAt })
 
   const { runNo } = (body ?? {}) as { runNo?: unknown }
   if (!Number.isInteger(runNo) || Number(runNo) < 1 || Number(runNo) > detail.runNo) {

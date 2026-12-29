@@ -243,6 +243,10 @@ Resources:
 
 # 다음 스택이 이 값을 가져다 쓴다. 쓰는 스택이 있으면 AWS가 이 스택의 삭제를 거절한다.
 Outputs:
+  S3EndpointId:
+    Description: The recordings bucket accepts files only through this endpoint
+    Value: !Ref S3Endpoint
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-s3-endpoint" }
   VpcId:
     Value: !Ref Vpc
     Export: { Name: !Sub "united-pilates-${EnvironmentName}-vpc" }

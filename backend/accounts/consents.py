@@ -117,6 +117,16 @@ def save_consents(user, language, agreed_versions):
             )
 
 
+def is_recording_withdrawn(user):
+    """마지막 녹음 동의를 철회했는지. 다시 동의하면 거짓이 된다.
+
+    문구가 새 버전으로 바뀌어 다시 동의해야 하는 것은 철회가 아니다.
+    """
+    records = ConsentRecord.objects.filter(user=user, consent_version__kind=Kind.RECORDING_AI)
+    last = records.order_by("-id").values_list("withdrawn_at", flat=True).first()
+    return last is not None
+
+
 @transaction.atomic
 def withdraw_recording_consent(user):
     """녹음 동의를 철회한다. 이미 철회했으면 아무것도 바뀌지 않는다."""
