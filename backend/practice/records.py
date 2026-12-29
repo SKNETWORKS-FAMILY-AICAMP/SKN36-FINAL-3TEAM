@@ -12,6 +12,8 @@ from django.db.models import Count, Max, Window
 from django.db.models.functions import RowNumber, TruncDate
 from django.utils import timezone
 
+from accounts.consents import is_recording_withdrawn
+
 from .models import Attempt, Recording
 
 TIME_ZONE = "Australia/Sydney"
@@ -111,15 +113,16 @@ def get_attempt_list(user, page, page_size):
     start = (page - 1) * page_size
     now = timezone.now()
     rows = attempts.select_related("result", "recording")[start : start + page_size]
+    withdrawn = is_recording_withdrawn(user)
     return {
-        "items": [summarize(attempt, now) for attempt in rows],
+        "items": [summarize(attempt, now, withdrawn) for attempt in rows],
         "page": page,
         "pageSize": page_size,
         "total": attempts.count(),
     }
 
 
-def summarize(attempt, now):
+def summarize(attempt, now, withdrawn):
     completed = attempt.status == Attempt.Status.COMPLETED
     result = getattr(attempt, "result", None)
     return {
@@ -129,7 +132,7 @@ def summarize(attempt, now):
         "status": attempt.status,
         "overallScore": result.overall_score if completed and result else None,
         "saveOriginal": attempt.save_original,
-        "canPlay": can_play(attempt, now),
+        "canPlay": can_play(attempt, now, withdrawn),
         "createdAt": attempt.created_at,
     }
 
@@ -159,7 +162,7 @@ def describe(attempt, now, blocked):
         "rubricVersion": attempt.rubric_version,
         "runNo": attempt.run_no,
         "saveOriginal": attempt.save_original,
-        "canPlay": can_play(attempt, now),
+        "canPlay": can_play(attempt, now, is_recording_withdrawn(attempt.user)),
         "canRetry": attempt.status == Attempt.Status.FAILED and blocked is None,
         "retryBlockedReason": blocked,
         "recordingExpiresAt": (
@@ -176,11 +179,15 @@ def describe(attempt, now, blocked):
     return body
 
 
-def can_play(attempt, now):
-    """완료된 연습의 보관된 원본만 재생할 수 있다."""
+def can_play(attempt, now, withdrawn):
+    """완료된 연습의 보관된 원본만 재생할 수 있다. 녹음 동의를 철회한 동안에는 들을 수 없다.
+
+    TODO(PENDING): 철회 중 재생 차단은 임시 정책. 기관이 저장된 녹음의 처리를 정하면 맞춤 (security.md 9장)
+    """
     recording = getattr(attempt, "recording", None)
     return (
-        recording is not None
+        not withdrawn
+        and recording is not None
         and attempt.status == Attempt.Status.COMPLETED
         and attempt.save_original
         and recording.kind == Recording.Kind.ORIGINAL

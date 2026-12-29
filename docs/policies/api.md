@@ -124,7 +124,7 @@
 - 판정 보류 확인 뒤 다시 평가 (⬜ 5장)
 - 챗봇 음성 질문 (⬜ 8장)
 
-동의를 철회하기 전에 저장한 녹음을 계속 재생할 수 있는지는 ⬜ [security.md](security.md) 9장의 결정을 따릅니다.
+동의를 철회하면 전에 저장한 녹음도 재생할 수 없습니다. 오류는 403이 아니라 `canPlay: false`와 404입니다. 다시 동의하면 남아 있는 녹음만 재생할 수 있습니다. 기관이 정할 때까지의 임시 기준입니다. (🟡) 문구의 새 버전에 아직 동의하지 않은 것은 철회가 아니므로 재생할 수 있습니다.
 
 정식 API는 Django REST Framework(DRF)로 만듭니다. (✅) 아래는 `backend/config/api.py`에서 한 번에 처리하므로 API마다 따로 만들지 않습니다.
 
@@ -353,6 +353,7 @@
 | GET | `/practice/attempts` | 내 연습 기록 | 회원 |
 | GET | `/practice/attempts/{attemptId}` | 연습 1개의 상태와 결과 | 회원, 본인 것만 |
 | GET | `/practice/attempts/{attemptId}/recording-url` | 보관된 녹음 재생 주소 | 회원, 본인 것만 |
+| GET | `/practice/attempts/{attemptId}/recording?token=...` | 위 주소가 가리키는 녹음 소리 | 회원, 본인 것만 |
 
 ### `GET /me/dashboard`
 
@@ -418,12 +419,21 @@
 요청 필드는 없습니다. 응답 200
 
 ```json
-{ "url": "https://...", "expiresAt": "2026-12-22T04:05:00Z" }
+{ "url": "/api/v1/practice/attempts/.../recording?token=...", "expiresAt": "2026-12-22T04:05:00Z" }
 ```
 
 - 응답에 `Cache-Control: no-store`를 붙입니다.
 - 주소는 5분 동안 열립니다. (🟡) 화면은 저장해 두지 않고 재생할 때마다 새로 받습니다.
-- 오류: 404 `NOT_FOUND`. 남의 녹음, 임시 파일, 만료·삭제된 파일이 모두 같습니다. 503 `TEMPORARILY_UNAVAILABLE` (저장소에 연결할 수 없음)
+- `url`은 우리 서버의 주소입니다. 화면은 `token`을 직접 만들지 않고 받은 주소를 그대로 씁니다. (🟡)
+- 오류: 404 `NOT_FOUND`. 남의 녹음, 임시 파일, 만료·삭제된 파일, 녹음 동의를 철회한 회원이 모두 같습니다. 503 `TEMPORARILY_UNAVAILABLE` (저장소에 연결할 수 없거나, 권한이 없거나, 저장소가 다른 DB의 것임)
+
+### `GET /practice/attempts/{attemptId}/recording?token=...`
+
+녹음 소리를 보냅니다. (🟡) 응답은 JSON이 아니라 WAV(`audio/x-wav`)이고 `Cache-Control: no-store`를 붙입니다.
+
+- 요청마다 로그인, 탈퇴, 녹음 동의 철회, 본인 녹음, 만료를 다시 확인합니다. 주소를 받은 뒤에 하나라도 바뀌면 거절합니다.
+- `Range`로 일부만 요청하면 206으로 그 부분만 보냅니다. 소리의 앞뒤를 옮길 때 브라우저가 씁니다. 범위가 틀리면 416입니다.
+- 오류: 401 `AUTH_REQUIRED`(로그아웃), 403 `ACCOUNT_DELETION_PENDING`(탈퇴 중), 404 `NOT_FOUND`(만료된 주소, 다른 회원, 다른 연습, 동의 철회), 503 `TEMPORARILY_UNAVAILABLE`
 
 ## 5. 녹음 제출과 분석
 
@@ -581,6 +591,7 @@ Discard는 제출 전에 화면에서 끝나므로 API가 없습니다. 점수�
   1. `status`가 `completed`이고 Save를 골랐음
   2. S3 보관 폴더에 원본 저장이 확인됨
   3. 삭제되지 않았고 만료 시각이 지나지 않음
+  4. 녹음 동의를 철회한 상태가 아님 (🟡 임시 기준, 1장)
 - 재생 주소를 만들기 직전에 S3에 파일이 있는지 다시 확인합니다. 없으면 404입니다. (🟡)
 - `deferred`와 `failed`에서는 "24시간 후"라고 고정해서 쓰지 않고, `recordingExpiresAt`을 시드니 시각이나 남은 시간으로 바꿔 표시합니다. 시각이 지났거나 `null`이면 이 안내를 숨깁니다.
 - 동의 철회나 탈퇴로 멈춘 경우의 삭제 시점은 [security.md](security.md) 4장, 7장을 따릅니다.

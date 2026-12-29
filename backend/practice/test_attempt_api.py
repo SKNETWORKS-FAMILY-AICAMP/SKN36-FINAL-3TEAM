@@ -737,7 +737,7 @@ class RaceApiTests(TransactionTestCase):
     def test_submitting_together(self):
         jobs = [lambda client=self.new_client(): self.submit(client).json()["attemptId"] for _ in range(4)]
         self.assertEqual(len(set(self.together(*jobs))), 1)
-        self.assertEqual((Attempt.objects.count(), len(storage.get().listdir("temp")[1])), (1, 1))
+        self.assertEqual((Attempt.objects.count(), len(storage.get().find_old("saving", timezone.now()))), (1, 1))
 
     def test_different_recordings_together(self):
         """같은 번호로 다른 녹음이 동시에 오면 하나만 저장하고 나머지는 409로 거절한다."""
@@ -749,7 +749,7 @@ class RaceApiTests(TransactionTestCase):
             ]
             codes = self.together(*jobs)
             self.assertIn(codes, [[202, 409, 202, 409], [409, 202, 409, 202]])
-        self.assertEqual((Attempt.objects.count(), len(storage.get().listdir("temp")[1])), (5, 5))
+        self.assertEqual((Attempt.objects.count(), len(storage.get().find_old("saving", timezone.now()))), (5, 5))
 
     def test_old_command_and_retry_together(self):
         """예전 실행의 명령과 다시 분석이 겹쳐도 새 실행은 기다리는 상태로 남는다."""

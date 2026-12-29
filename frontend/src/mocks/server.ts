@@ -281,12 +281,17 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
   if (url.pathname === '/practice/attempts') {
     const page = Number(url.searchParams.get('page') ?? 1)
     const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
-    return json(200, getMockAttempts(state.hasPractice, page, pageSize, state.username))
+    const list = getMockAttempts(state.hasPractice, page, pageSize, state.username)
+    // 녹음 동의를 철회한 동안에는 전에 저장한 녹음도 들을 수 없습니다. (security.md 5장)
+    if (state.recordingWithdrawnAt) list.items = list.items.map((item) => ({ ...item, canPlay: false }))
+    return json(200, list)
   }
   const recordingId = url.pathname.match(/^\/practice\/attempts\/([^/]+)\/recording-url$/)?.[1]
   if (recordingId) {
     // 없는 기록, 남의 기록, 재생할 수 없는 기록을 구분해 알려 주지 않습니다. (api.md 4장)
-    if (!canPlayMockAttempt(state.hasPractice, decodeURIComponent(recordingId), state.username)) return fail(404, 'NOT_FOUND')
+    if (state.recordingWithdrawnAt || !canPlayMockAttempt(state.hasPractice, decodeURIComponent(recordingId), state.username)) {
+      return fail(404, 'NOT_FOUND')
+    }
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString()
     return json(200, { url: createMockAudioUrl(), expiresAt })
   }

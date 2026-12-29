@@ -62,7 +62,7 @@ class SubmitView(APIView):
     def post(self, request):
         data = request.data
         values = {**VALUES, "request_key": data["requestKey"], "save_original": data["saveOriginal"] == "true"}
-        with recordings.hold(data["audio"]) as file, auth.lock_request(self):
+        with recordings.hold(data["audio"], save_original=values["save_original"]) as file, auth.lock_request(self):
             attempt = attempts.submit(request.user, file, **values)
         return Response({"attemptId": str(attempt.pk), "status": attempt.status}, status=202)
 
@@ -145,7 +145,7 @@ class WholeFlowTests(AttemptTestCase):
         self.assertEqual((page["latestScore"], page["highestScore"], page["activity"][-1]["count"]), (82, 82, 1))
         url = self.client.get(f"{API}/practice/attempts/{attempt.pk}/recording-url").json()["url"]
         sound = self.client.get(url)
-        self.assertEqual((sound.status_code, b"".join(sound.streaming_content)[:4]), (200, b"RIFF"))
+        self.assertEqual((sound.status_code, sound.content[:4]), (200, b"RIFF"))
 
     def test_feedback_only_leaves_no_file(self):
         attempt = self.add_processing(save=False)
@@ -182,7 +182,7 @@ class WholeFlowTests(AttemptTestCase):
     def test_storage_failure_does_not_undo_the_result(self):
         attempt = self.add_processing()
         with (
-            patch.object(storage.LocalStorage, "save", side_effect=OSError("SECRET")),
+            patch.object(self.storage_class, "save", side_effect=OSError("SECRET")),
             self.assertLogs("practice.attempts") as logs,
         ):
             self.assertEqual(self.save(attempt), "saved")
@@ -239,8 +239,8 @@ class SubmitTests(AttemptTestCase):
         }.items():
             with self.subTest(code):
 
-                def save(file, _change=change):
-                    result = real(file)
+                def save(file, _change=change, **options):
+                    result = real(file, **options)
                     _change()
                     return result
 
@@ -254,6 +254,14 @@ class SubmitTests(AttemptTestCase):
         with patch("practice.attempts.Recording.objects.create", side_effect=OSError):
             self.assertEqual(self.submit().status_code, 500)
         self.assertNothingSaved()
+
+    def test_the_choice_decides_the_folder(self):
+        """Save를 고른 녹음은 처음부터 S3가 저절로 지우지 않는 폴더에 있다."""
+        for save, folder in [(True, "saving/"), (False, "temp/")]:
+            attempt = Attempt.objects.get(pk=self.submit(key=folder, save=save).json()["attemptId"])
+            self.assertTrue(attempt.recording.s3_key.startswith(folder))
+        with recordings.hold(upload(), save_original=False) as file, self.assertRaises(ValueError):
+            attempts.submit(self.user, file, **VALUES)
 
     def test_wrong_audio(self):
         self.assertCode(self.submit(audio=upload(b"hello")), 422, "INVALID_AUDIO")
@@ -705,6 +713,7 @@ class RetryTests(AttemptTestCase):
 class RaceTests(TransactionTestCase):
     """여러 요청이 정말 동시에 온 경우"""
 
+    storage_class = storage.LocalStorage
     add_member = PracticeTestCase.add_member
     submit, add_queued = AttemptTestCase.submit, AttemptTestCase.add_queued
 
@@ -742,8 +751,7 @@ class RaceTests(TransactionTestCase):
         results = self.together(*jobs)
         self.assertEqual(len({result["attemptId"] for result in results}), 1)
         self.assertEqual(Attempt.objects.count(), 1)
-        files = storage.get()
-        self.assertEqual(len(files.listdir("temp")[1]), 1)
+        self.assertEqual(len(storage.get().find_old("saving", timezone.now())), 1)
 
     def test_starting_and_saving_together(self):
         attempt = self.add_queued()
@@ -753,7 +761,7 @@ class RaceTests(TransactionTestCase):
         self.assertEqual(sorted(saved), ["already_saved"] * 3 + ["saved"])
         recording = Recording.objects.get()
         self.assertEqual((recording.kind, recording.cleanup_key), ("original", ""))
-        self.assertEqual(storage.get().listdir("temp")[1], [])
+        self.assertEqual(storage.get().find_old("saving", timezone.now()), [])
 
     def test_result_and_time_limit_together(self):
         """결과 저장과 시간 초과 처리가 겹치면 먼저 잠근 쪽만 남는다."""
@@ -850,7 +858,7 @@ class RaceTests(TransactionTestCase):
     def test_retry_after_cleaning_has_started(self):
         """정리가 먼저 확인했으면 "다시 분석"을 거절한다. 파일 없이 분석이 시작되지 않는다."""
         attempt = self.add_failed(seconds=-1)
-        deleting, real = Event(), storage.LocalStorage.delete
+        deleting, real = Event(), self.storage_class.delete
 
         def delete(files, name):
             deleting.set()
@@ -866,7 +874,7 @@ class RaceTests(TransactionTestCase):
             except ApiError as error:
                 return error.code
 
-        with patch.object(storage.LocalStorage, "delete", delete):
+        with patch.object(self.storage_class, "delete", delete):
             _, code = self.together(lambda: recordings.settle(attempt.pk), retry)
         self.assertEqual(code, "RETRY_NOT_AVAILABLE")
         self.assertIsNotNone(Recording.objects.get().deleted_at)

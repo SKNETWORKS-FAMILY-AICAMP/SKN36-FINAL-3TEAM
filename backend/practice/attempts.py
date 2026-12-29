@@ -22,7 +22,7 @@ from accounts import consents, deletion
 from accounts.models import ConsentRecord, ConsentVersion
 from config.api import ApiError
 
-from . import audio, recordings, rubric, storage
+from . import audio, recordings, rubric
 from .models import Attempt, EvaluationResult, Recording
 
 logger = logging.getLogger(__name__)
@@ -90,9 +90,10 @@ def why_stop(attempt, user):
 def submit(user, upload, *, motion_id, level, save_original, request_key, rubric_version):
     """연습을 만든다. 같은 요청 번호가 또 오면 새로 만들지 않고 처음 연습을 돌려준다.
 
-        with recordings.hold(file) as upload, auth.lock_request(self):
-            attempt = attempts.submit(request.user, upload, ...)
+        with recordings.hold(file, save_original=save) as upload, auth.lock_request(self):
+            attempt = attempts.submit(request.user, upload, save_original=save, ...)
 
+    save_original은 회원의 선택이고 두 곳에 같은 값을 넘긴다. 다르면 ValueError로 멈춘다.
     녹음까지 같은지는 파일을 읽어야 하므로 여기서 보지 않는다. 처음 연습을 돌려받았으면 부르는 쪽이
     잠금을 푼 뒤 compare_audio(), check_same()으로 확인한다. (예: views.py의 AttemptsView)
     동작이 평가할 수 있는 동작인지와 지금 평가 기준 버전은 부르는 쪽이 콘텐츠에서 확인해 넘긴다.
@@ -103,6 +104,8 @@ def submit(user, upload, *, motion_id, level, save_original, request_key, rubric
         if any(getattr(same, name) != value for name, value in values.items()):
             raise ApiError(409, "INVALID_STATE")
         return same
+    if save_original == upload.key.startswith(recordings.TEMP):
+        raise ValueError("hold() and submit() need the same save_original.")
     consent = get_recording_consent(user)
     attempt = Attempt.objects.create(
         user=user,
@@ -130,7 +133,7 @@ def compare_audio(attempt, file):
             return DIFFERENT
         if recording is None or recording.deleted_at:
             return UNKNOWN
-        files = storage.get()
+        files = recordings.get_files()
         try:
             old = recordings.digest(files, recording.s3_key)
         except FileNotFoundError:

@@ -13,8 +13,9 @@
 | 2 | `02-server.yaml` | `united-pilates-dev-server` | Django 서버와 서버의 권한 | 유료. NAT Gateway도 켜야 함 |
 | 3 | `03-database.yaml` | `united-pilates-dev-database` | 개발용 PostgreSQL과 접속 주소 설정 | 유료. 한 달에 약 21달러 |
 | 4 | `04-web.yaml` | `united-pilates-dev-web` | 회원·관리자 사이트의 CloudFront, 서버로 가는 길, 화면용 S3 | 개발에서 쓰는 양은 무료 범위 |
+| 5 | `05-recordings.yaml` | `united-pilates-dev-recordings` | 녹음용 비공개 S3와 서버 권한 | 테스트 녹음 1,000개에 한 달 약 0.05달러 |
 
-화면 파일은 스택을 만든 뒤 [화면 배포](#화면-배포)의 명령으로 올립니다. 녹음 저장소는 다음 단계에서 추가합니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
+화면 파일은 스택을 만든 뒤 [화면 배포](#화면-배포)의 명령으로 올립니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
 
 ### AWS 화면에서 만들기
 
@@ -26,6 +27,7 @@
    - `02-server.yaml`: 아래 [서버](#서버)에서 준비한 `ImageId`와 `CommitSha`
    - `03-database.yaml`: 바꿀 값 없음. 아래 [DB](#db)에서 비밀번호를 먼저 준비
    - `04-web.yaml`: 처음에는 바꿀 값 없음. 만든 뒤 한 번 더 업데이트해야 함. 아래 [CloudFront](#cloudfront) 참고
+   - `05-recordings.yaml`: 바꿀 값 없음. 네트워크 스택이 먼저 최신이어야 함. 아래 [녹음](#녹음) 참고
 4. 스택 옵션에서 **Termination protection**(종료 방지)을 켭니다.
 5. 만든 뒤 상태가 `CREATE_COMPLETE`인지 확인합니다.
 
@@ -122,7 +124,7 @@ EC2에서 서버를 고르고 **Connect**, **Session Manager**로 접속합니�
 - 비밀이 아닌 설정은 [settings.env](server/settings.env)에 있습니다. Parameter Store에서는 [with_env.py](server/with_env.py)의 `ALLOWED`에 적은 이름만 읽고, 같은 이름이 있으면 그 값을 씁니다. 서버의 AWS 권한도 같은 이름만 허용합니다.
 - 비밀 값은 서버의 디스크에 저장하지 않고, 켤 때마다 Parameter Store에서 읽습니다.
 - `DJANGO_DEBUG`가 `False`가 아니면 서버가 켜지지 않습니다.
-- 서버가 꺼지면 5초 뒤에 다시 켜지고, 재부팅해도 자동으로 켜집니다. 1시간마다 만료된 세션과 오래된 로그인 실패 기록을 지웁니다.
+- 서버가 꺼지면 5초 뒤에 다시 켜지고, 재부팅해도 자동으로 켜집니다. 15분마다 만료된 세션, 오래된 로그인 실패 기록, 만료된 녹음을 지웁니다.
 - 로그는 서버 디스크에 14일 동안 둡니다. CloudWatch 연결은 STEP 9에서 합니다.
 - 접근 로그에는 IP, 주소의 `?` 뒤, 쿠키, 브라우저 정보가 남지 않습니다.
 - `create_admin`처럼 비밀번호나 OTP 키가 화면에 나오는 명령은 Session Manager의 화면 기록(세션 로깅)이 꺼져 있는지 확인하고 실행합니다.
@@ -286,8 +288,26 @@ sudo up-check
 
 자동 백업(최근 7일 안의 원하는 시각, 보통 5분 전까지)이나 직접 만든 스냅샷을 씁니다. **지금 DB에 덮어쓸 수 없고 항상 새 DB가 만들어집니다.** 두 DB가 함께 있는 동안 비용이 두 배이므로 승인을 받고 시작합니다.
 
-1. **멈추기**: 서버에서 `sudo systemctl disable --now united-pilates united-pilates-cleanup.timer`를 실행합니다. 더 저장되지 않고, 재부팅해도 켜지지 않습니다.
-2. **지금 상태 남기기**: RDS에서 지금 DB의 스냅샷을 만들고 `Available`이 될 때까지 기다립니다.
+**중지와 외부 차단 → 복원 → 이력과 파일 확인 → 다시 연결 → 서버 안에서 검증 → 외부 열기 → 정리 재개** 순서를 지킵니다. 순서가 바뀌면 멀쩡한 녹음이 지워지거나, 철회해서 막은 녹음과 로그아웃한 로그인이 다시 열릴 수 있습니다. 배포(`up-deploy`)를 하는 중이면 끝난 뒤에 시작합니다.
+
+1. **멈추고 외부 막기**: 먼저 서버와 정기 정리를 모두 멈춥니다. 재부팅해도 켜지지 않습니다. 정리가 돌고 있었으면 그것도 멈춥니다.
+
+   ```bash
+   sudo systemctl disable --now united-pilates united-pilates-cleanup.timer
+   sudo systemctl stop united-pilates-cleanup
+   systemctl is-active united-pilates united-pilates-cleanup.timer united-pilates-cleanup
+   ```
+
+   마지막 명령에 `active`나 `activating`이 하나도 없어야 합니다. `inactive`와 `failed`는 멈춘 것입니다.
+
+   이어서 [외부 접근 막기](#외부-접근-막기)를 합니다. 뒤의 배포가 서버를 다시 켜도 회원과 관리자는 들어올 수 없습니다. **막힌 것을 확인하기 전에는 다음으로 가지 않습니다.**
+2. **지금 상태 남기기**: 녹음 S3를 만들었으면 버킷의 연결을 끊습니다. DB가 고장 났어도 됩니다. 도중에 무엇이 다시 켜져도 서버를 거치는 녹음의 저장, 재생, 정리가 막혀 있습니다. **S3의 7일 규칙은 연결과 상관없이 계속 작동합니다.** [끊어도 멈추지 않는 것](#연결을-끊어도-멈추지-않는-것)을 먼저 봅니다.
+
+   ```bash
+   sudo up-manage clear_recordings --disconnect-db
+   ```
+
+   DB에 연결되면 [이력 보기](#이력-보기)로 복원할 시각 뒤의 철회와 탈퇴 요청을 적어 둡니다. 그다음 RDS에서 지금 DB의 스냅샷을 만들고 `Available`이 될 때까지 기다립니다.
 3. **새 DB 만들기**: 되돌릴 시각을 알면 DB의 **Actions**, **Restore to point in time**을, 스냅샷이면 **Restore snapshot**을 누릅니다. 이름은 지금 DB의 이름 뒤에 `-restored`를 붙입니다. 고르지 않으면 AWS의 기본 설정이 들어가므로 아래를 모두 확인합니다.
 
    | 설정 | 값 |
@@ -302,10 +322,25 @@ sudo up-check
 
 4. **주소 바꾸기**: 데이터를 확인하기 전에 이름부터 바꿉니다. 지금 DB의 이름 뒤에 `-old`를 붙이고, 새 DB에 원래 이름을 줍니다. 이름을 바꾸면 재부팅되고 새 주소는 약 10분 뒤에 됩니다. 원래 이름을 쓰면 접속 주소가 그대로라 Parameter Store와 스택을 고치지 않아도 됩니다.
 5. **확인**: 서버에서 `sudo up-setup-db`를 실행해 비밀번호와 권한을 맞춥니다. 복원한 DB에는 그때의 비밀번호가 들어 있습니다.
-6. **코드 맞추기**: 그 DB를 쓰던 버전을 `sudo up-deploy 커밋_SHA`로 배포합니다. 배포가 DB와 API를 확인하고 서버를 다시 켭니다. `sudo up-deploy --status`가 `OK`인지, 데이터 수가 맞는지 봅니다. 마이그레이션이 더 필요하다고 나오면 버전을 잘못 고른 것입니다.
-7. **정리**: 문제가 없으면 `-old` DB의 삭제 방지를 끄고 지웁니다. 지울 때 마지막 스냅샷을 남깁니다. 지우기 전까지 비용이 나옵니다.
+6. **코드 맞추기**: 그 DB를 쓰던 버전을 `sudo up-deploy 커밋_SHA`로 배포합니다. `sudo up-deploy --status`가 `OK`인지, 데이터 수가 맞는지 봅니다. 마이그레이션이 더 필요하다고 나오면 버전을 잘못 고른 것입니다.
+7. **다시 멈추기**: 배포가 서버와 정기 정리를 다시 켭니다. **바로 1번의 명령을 다시 실행합니다.** 외부 접근은 막은 채로 둡니다.
+8. **확인하고 열기**: [DB를 복원한 뒤](#db를-복원한-뒤)를 끝까지 합니다. 외부 접근은 거기에서 검증을 마친 뒤에 엽니다. 녹음 S3가 없으면 파일 확인, 다시 연결, `check_recording_storage`만 건너뜁니다.
+9. **예전 DB 지우기**: 문제가 없으면 `-old` DB의 삭제 방지를 끄고 지웁니다. 지울 때 마지막 스냅샷을 남깁니다. 지우기 전까지 비용이 나옵니다. **DB에 없는 녹음 파일의 처리를 정하기 전에는 지우지 않습니다.** 그 파일이 누구의 것인지는 예전 DB에만 있습니다.
 
-이 순서는 AWS 문서로 확인했고 **실제 RDS에서는 아직 해 보지 않았습니다.** 특히 4번 뒤에 CloudFormation이 새 DB를 원래 DB로 보는지는 Change set과 Drift detection으로 확인해야 합니다.
+이 순서는 AWS 문서로 확인했고 **실제 RDS에서는 아직 해 보지 않았습니다.** 특히 4번 뒤에 CloudFormation이 새 DB를 원래 DB로 보는지는 Change set과 Drift detection으로 확인해야 합니다. 확인할 목록은 [remaining.md](../../docs/handover/remaining.md#step-9에서-할-실제-aws-복원-검증)에 있습니다.
+
+#### 외부 접근 막기
+
+CloudFront에서 서버로 들어오는 규칙 하나를 뺍니다. 회원 사이트와 관리자 사이트가 함께 막히고, 서버 안의 확인 명령과 Session Manager는 그대로 됩니다. 사이트 주소는 바뀌지 않고 비용도 없습니다. 웹 스택을 만들기 전이면 원래 닫혀 있으므로 건너뜁니다.
+
+1. 웹 스택의 `CloudFrontSecurityGroupId` 값을 적어 둡니다.
+2. 지금 쓰는 `04-web.yaml` 그대로 웹 스택을 업데이트하면서 그 값만 비웁니다. `ConnectServer`는 `true`로 둡니다. 변경 목록에 `ServerFromCloudFront`의 `Remove`만 있어야 합니다.
+3. `UPDATE_COMPLETE`가 되고 **Outputs**의 `ServerAccess`가 `closed`인지 봅니다.
+4. [보안 그룹 확인](#보안-그룹-확인)의 두 번째 명령에 **아무 줄도 나오지 않아야** 합니다. 남아 있으면 스택 밖에서 넣은 규칙이므로 멈추고 까닭을 찾습니다.
+
+막은 동안 화면 파일은 열리지만 API는 502나 504이고, 로그인할 수 없습니다. 스택 업데이트가 실패하면 규칙이 되돌아와 열려 있을 수 있으므로 진행하지 않습니다.
+
+**다시 열기**: 같은 방법으로 적어 둔 값을 다시 넣습니다. 변경 목록에 `ServerFromCloudFront`의 `Add`만 있어야 합니다. [보안 그룹 확인](#보안-그룹-확인)의 두 번째 명령에 한 줄만 나오는지 봅니다.
 
 ### 테스트 데이터를 만들 수 있는 곳
 
@@ -612,7 +647,260 @@ CSP에서 예외로 허용한 것과 까닭:
 - [ ] 배포하는 동안 같은 사이트를 다른 창에서 배포하면 멈추고, 배포 창을 강제로 닫은 뒤 `--recover`로 정리됨. 배포하는 중에는 `--recover`가 거절됨
 - [ ] Chrome, Safari, Firefox의 개발자 도구에 CSP 오류가 없음
 - [ ] 실제 Google 계정으로 로그인하고 회원 화면으로 돌아옴 (STEP 8)
-- [ ] 콘텐츠 영상과 자막, 저장한 녹음이 재생됨 (녹음은 STEP 7)
+- [ ] 콘텐츠 영상과 자막이 재생됨. 녹음은 [녹음](#실제-aws에서-확인할-녹음-항목)의 목록으로 확인
+
+## 녹음
+
+회원의 녹음을 두는 비공개 S3입니다. Django 서버만 읽고 쓰고, 화면은 S3에 직접 연결하지 않습니다. **테스트 회원의 테스트 녹음만 넣습니다.** 보관과 재생의 기준은 [security.md](../../docs/policies/security.md) 5장에 있습니다.
+
+| 버킷 안의 위치 | 내용 | 지우는 때 |
+|---|---|---|
+| `temp/` | Feedback only를 고른 녹음 | 분석이 완료되면 바로. 보류·실패하면 24시간 뒤. 정리를 멈추거나 DB와 연결을 끊어도 7일 뒤 S3가 지움 |
+| `saving/` | Save를 고른 녹음. 평가가 완료될 때까지 둠 | 완료되면 `original/`로 옮김. 보류·실패하면 24시간 뒤. **S3가 저절로 지우지 않음** |
+| `original/` | 회원이 Save를 고르고 평가가 완료된 녹음 | 정하지 않음. 자동으로 지우지 않음 |
+| `database.json` | 이 버킷을 쓰는 DB의 표시. 회원 정보는 없음 | 지우지 않음 |
+
+### 이렇게 만든 이유
+
+| 선택 | 이유 |
+|---|---|
+| S3의 임시 URL 대신 서버가 소리를 보냄 | 임시 URL은 취소할 수 없음. 서버를 거치면 철회, 로그아웃, 탈퇴 뒤에 이미 받은 주소도 바로 막힘 |
+| 버전 관리 끔, 백업 없음 | 지운 녹음이 남지 않게 함. 대신 잘못 지우면 되살릴 수 없음 |
+| 같은 이름이면 덮어쓰지 않고 거절 | 동시에 저장해도 기존 녹음이 사라지지 않음 |
+| Save를 고른 녹음은 처음부터 `saving/`에 둠 | 옮기는 일이 오래 실패하거나 분석이 멈춰도 7일 규칙에 지워지지 않음 |
+| 옮길 때 복사를 확인하고 DB를 바꾼 뒤 임시 파일을 지움 | 어디에서 멈춰도 녹음이 한 곳에는 남음 |
+| `database.json`과 지금 DB를 비교 | DB를 복원하거나 잘못 연결하면 멀쩡한 녹음이 지워지거나, 철회해서 막은 녹음이 다시 열릴 수 있음. 다르면 저장, 재생, 정리를 모두 멈춤 |
+| 읽기, 쓰기, 삭제는 VPC endpoint로만 | 서버 밖에서는 할 수 없고, NAT Gateway 요금도 나오지 않음. **AWS 화면에서 녹음을 내려받거나 지울 수 없는 것이 정상** |
+| 목록 보기는 서버의 권한만 VPC endpoint로 제한 | 없는 파일과 권한 오류를 구분하려면 필요함. 버킷 전체에서 막으면 AWS 화면과 CloudFormation의 확인까지 막힐 수 있음. 이름은 임의의 값이라 회원을 알 수 없음 |
+| 부분 재생은 필요한 부분만 S3에서 읽음 | Safari는 2바이트를 먼저 묻고 다시 요청함. 그때마다 전체를 읽지 않음 |
+
+### 24시간과 실제로 지워지는 시각
+
+| 시각 | 되는 일 |
+|---|---|
+| 보류·실패한 때부터 24시간 | 다시 분석이 바로 막힘. 보류·실패한 녹음은 처음부터 재생할 수 없음 |
+| 그 뒤 15분마다 | 서버의 정기 정리가 파일을 지움. 늦어도 16분쯤 뒤. 실패하면 다음 15분에 다시 함 |
+| 올린 지 7일 | 서버의 정리가 오래 멈췄을 때 S3가 `temp/`의 파일만 지움. 하루 단위라 며칠 더 걸릴 수 있음 |
+
+S3의 7일 규칙은 보조 수단이고 Feedback only에만 있습니다. 두 가지를 주의합니다.
+
+- 분석이 끝나지 않은 채 멈춘 연습은 24시간이 시작되지 않습니다. 오래 걸린 분석을 끝내는 `fail_late()`를 아직 아무도 부르지 않기 때문입니다. Feedback only의 파일은 7일 뒤 S3가 지우지만, **Save의 파일은 누가 정리할 때까지 남습니다.**
+- 보류·실패한 Save의 녹음도 서버의 정리만 지웁니다. 정리가 멈추면 24시간이 지나도 남으므로 `united-pilates-cleanup`이 `failed`인지 확인합니다. [알림](../../docs/handover/remaining.md#step-9에-꼭-넣을-알림)은 STEP 9에서 연결합니다.
+
+### 만들기
+
+서버, DB, CloudFront를 만들고 이 기능이 들어 있는 커밋을 배포한 뒤에 합니다. 예전 커밋은 이 설정을 읽지 못합니다.
+
+1. 네트워크 스택을 최신 `01-network.yaml`로 업데이트합니다. 새 Export 하나(`united-pilates-dev-s3-endpoint`)만 생기고 리소스는 바뀌지 않아야 합니다.
+2. 이미 만든 서버 스택이면 최신 `02-server.yaml`로 업데이트합니다. 서버가 새 설정 이름 두 개를 읽을 수 있게 됩니다. 변경 목록에 서버의 `Replacement`가 없어야 합니다.
+3. `05-recordings.yaml`로 스택을 만들고 종료 방지를 켭니다.
+4. 서버에서 실행합니다.
+
+   ```bash
+   sudo systemctl restart united-pilates
+   sudo up-manage check_recording_storage
+   ```
+
+   마지막 줄이 `All checks passed.`면 됩니다. 확인용 파일을 하나 만들었다 지우고, 회원의 녹음은 건드리지 않습니다.
+5. 버킷의 설정을 CloudShell에서 확인합니다. 읽기만 합니다.
+
+   ```bash
+   export AWS_DEFAULT_REGION=ap-southeast-2
+   BUCKET=$(aws cloudformation list-exports --output text --query "Exports[?Name=='united-pilates-dev-recordings'].Value")
+   aws s3api get-public-access-block --bucket $BUCKET
+   aws s3api get-bucket-encryption --bucket $BUCKET
+   aws s3api get-bucket-versioning --bucket $BUCKET
+   aws s3api get-bucket-lifecycle-configuration --bucket $BUCKET
+   aws s3api get-bucket-policy --bucket $BUCKET --query Policy --output text
+   ```
+
+   | 명령 | 통과 기준 |
+   |---|---|
+   | public access block | 네 값이 모두 `true` |
+   | encryption | `AES256` |
+   | versioning | 아무것도 나오지 않음. `Enabled`면 안 됨 |
+   | lifecycle | `temp/`, 7일 규칙 하나만 |
+   | policy | `HttpsOnly`와 `OnlyThroughTheEndpoint`가 있음 |
+
+### 정리 명령
+
+15분마다 `united-pilates-cleanup.timer`가 자동으로 실행합니다. 사람이 볼 때 씁니다.
+
+| 할 일 | 명령 |
+|---|---|
+| 정리할 개수만 보기 | `sudo up-manage clear_recordings` |
+| 바로 정리하기 | `sudo up-manage clear_recordings --delete` |
+| `original/`의 모르는 파일 하나 지우기 | `sudo up-manage clear_recordings --delete-unknown 이름` |
+| DB와 버킷을 비교해 한쪽에만 있는 것 보기 | `sudo up-manage clear_recordings --compare` |
+| 마지막 정리의 결과 | `systemctl status united-pilates-cleanup` |
+
+`original/`의 모르는 파일은 `--delete`로도 지우지 않고 첫 명령에 이름만 나옵니다. 까닭을 확인한 뒤 하나씩 지웁니다. **되살릴 수 없습니다.** DB에 있는 녹음과 하루가 지나지 않은 파일은 거절합니다.
+
+### DB를 복원한 뒤
+
+[백업에서 복원하기](#백업에서-복원하기) 7번까지 끝내고, **서버와 정기 정리가 멈추고 [외부 접근](#외부-접근-막기)이 막힌 채로** 시작합니다. 미리 연결을 끊지 못했어도 버킷과 다른 DB면 저장과 재생은 503, 정리는 실패로 멈춥니다. 다만 주소가 같고 사라진 녹음이 없으면 알아채지 못하므로 끊는 것을 빠뜨리지 않습니다.
+
+올바른 DB에 연결됐는지 복원한 시각과 데이터 수로 먼저 봅니다. 연결만 잘못한 것이면 연결을 고칩니다. 끊어 둔 적이 없으면 다시 연결할 것도 없습니다.
+
+1. **이력 복원과 모두 로그아웃**: 복원한 DB에는 그 시각 뒤의 기록이 없습니다. 2번에서 적어 둔 것을 [이력 되살리기](#이력-되살리기)로 다시 넣습니다. 관리자를 막거나(`revoke_admin`) OTP를 초기화한 일이 있었으면 다시 합니다. 적어 두지 못했고 예전 DB도 읽을 수 없으면 **녹음을 다시 연결하지 않고** 팀이 정합니다.
+2. **파일 확인**: 아무것도 바꾸지 않고, 한쪽에만 있는 것을 보여 줍니다.
+
+   ```bash
+   sudo up-manage clear_recordings --compare
+   ```
+
+   | 결과 | 뜻 | 할 일 |
+   |---|---|---|
+   | DB에 없는 `original/` 파일 | 복원한 시각 뒤에 보관한 녹음 | 회원에게 보이지 않지만 자동으로 지워지지 않음 |
+   | DB에 없는 `saving/`, `temp/` 파일 | 복원한 시각 뒤에 제출한 녹음 | **정리를 다시 켜면 저장한 지 하루가 지난 것부터 지워짐.** 필요하면 여기서 멈추고, 예전 DB에서 기록을 확인한 뒤 정함 |
+   | 파일이 없는 녹음 기록 | 복원한 시각 뒤에 지우거나 옮긴 녹음 | 재생은 404. 옮긴 것은 같은 이름이 `original/`에 있음. 개수가 많으면 DB를 잘못 고른 것 |
+
+3. **다시 연결**: 지우는 것은 없습니다. 예전 DB를 쓰는 서버가 따로 있으면 먼저 끕니다.
+
+   ```bash
+   sudo up-manage clear_recordings --connect-db
+   ```
+4. **서버 안에서 검증**: 서버만 켭니다. 외부 접근은 아직 막혀 있고, 정기 정리도 켜지 않습니다.
+
+   ```bash
+   sudo systemctl enable --now united-pilates
+   sudo up-check
+   sudo up-manage check_recording_storage
+   ```
+
+   이어서 [열기 전 확인](#열기-전-확인)을 합니다. 하나라도 다르면 열지 않습니다.
+5. **외부 열기**: 1번부터 4번까지 모두 끝났을 때만 [다시 열기](#외부-접근-막기)를 합니다. 내 컴퓨터에서 `check_web.py`가 `ALL CHECKS PASSED`인지 봅니다. 테스트 회원으로 로그인해 녹음을 재생하고, 철회하면 재생이 막히는지 봅니다. 다르면 서버를 멈추고 다시 막습니다.
+6. **정리 재개**: 지울 개수를 먼저 보고, 2번에서 정한 것과 맞을 때만 켭니다.
+
+   ```bash
+   sudo up-manage clear_recordings
+   sudo systemctl enable --now united-pilates-cleanup.timer
+   sudo systemctl start united-pilates-cleanup
+   systemctl status united-pilates-cleanup
+   ```
+
+확인을 마치기 전에는 `up-deploy`를 다시 실행하지 않습니다. 외부 접근은 막혀 있어도 정기 정리가 켜집니다.
+
+#### 연결을 끊어도 멈추지 않는 것
+
+`--disconnect-db`는 우리 서버의 저장, 재생, 정리만 멈춥니다. **S3의 7일 규칙은 AWS가 직접 실행하므로 서버를 꺼도, DB와 연결을 끊어도 `temp/`의 파일을 계속 지웁니다.**
+
+| 위치 | 끊은 동안 |
+|---|---|
+| `temp/` (Feedback only) | 올린 지 7일이 지나면 S3가 지움. 되살릴 수 없음. 복원한 DB에는 기록이 남아 `--compare`의 "파일이 없는 녹음 기록"에 나올 수 있음 |
+| `saving/`, `original/` (Save) | S3의 자동 삭제가 없어 그대로 남음 |
+
+복원이 길어지면 `temp/`의 확인을 먼저 합니다. 원래 24시간만 두는 녹음이므로 더 오래 두려고 규칙을 끄지 않습니다. 꼭 꺼야 하면 보관 기준이 바뀌는 일이라 먼저 승인을 받습니다.
+
+#### 이력 보기
+
+예전 DB에 연결된 동안 실행합니다. 첫 줄의 시각은 복원할 시각이고, 호주 시각으로 적습니다. 회원 번호와 시각만 나옵니다. 화면에서 확인하고, 파일로 남겼으면 복원이 끝난 뒤 지웁니다.
+
+```bash
+sudo up-manage shell -v0 -c "
+since = '2026-01-01 09:00'
+from datetime import datetime; from zoneinfo import ZoneInfo
+from accounts.models import ConsentRecord, DeletionRequest
+at = datetime.fromisoformat(since).replace(tzinfo=ZoneInfo('Australia/Sydney'))
+for one in ConsentRecord.objects.filter(withdrawn_at__gte=at): print('withdrawn', one.user_id, one.withdrawn_at)
+for one in DeletionRequest.objects.filter(requested_at__gte=at): print('deletion', one.user_id, one.status, one.requested_at)
+for one in DeletionRequest.objects.filter(cancelled_at__gte=at): print('cancelled', one.user_id, one.cancelled_at)
+"
+```
+
+철회한 뒤에 다시 동의한 회원도 `withdrawn`에 나옵니다. 그대로 철회로 되돌리면 재생이 막히고 회원이 다시 동의하면 됩니다. 취소한 탈퇴는 되살리지 않아도 됩니다. 회원이 "탈퇴 중" 화면에서 다시 취소할 수 있습니다.
+
+#### 이력 되살리기
+
+복원한 DB에 연결해 실행합니다. 적어 둔 회원 번호와 요청 시각을 넣습니다. 같은 것을 두 번 넣어도 한 번만 반영됩니다. 마지막 두 줄은 **모든 회원과 관리자를 로그아웃**합니다. 복원하면 이미 로그아웃한 기기의 로그인도 되살아나기 때문입니다.
+
+```bash
+sudo up-manage shell -v0 -c "
+withdrawn = []
+deletions = {}
+from datetime import datetime
+from django.contrib.sessions.models import Session
+from allauth.usersessions.models import UserSession
+from django.utils import timezone
+from accounts.models import ConsentRecord, DeletionRequest, User
+agreed = ConsentRecord.objects.filter(consent_version__kind='recording_ai', withdrawn_at=None)
+print('withdrawn', agreed.filter(user_id__in=withdrawn).update(withdrawn_at=timezone.now()))
+found = User.objects.in_bulk(deletions)
+print('not in this database', set(deletions) - set(found))
+for pk in found:
+    at = datetime.fromisoformat(deletions[pk])
+    if not DeletionRequest.objects.filter(user_id=pk).exclude(status='cancelled').exists():
+        DeletionRequest.objects.create(user_id=pk, requested_at=at, scheduled_at=at + DeletionRequest.WAIT)
+UserSession.objects.all().delete()
+Session.objects.all().delete()
+"
+```
+
+- `withdrawn`은 `[3, 8]`, `deletions`는 `{5: '2026-01-01 10:20:30+00:00'}`처럼 적습니다. 상태가 `received`인 탈퇴 요청만 넣습니다.
+- 복원한 시각 뒤에 새로 가입한 회원은 DB에 없어 `not in this database`에 나옵니다. 되살릴 것이 없습니다.
+
+#### 열기 전 확인
+
+이력을 되살릴 때 쓴 `withdrawn`과 `deletions`의 회원 번호를 넣습니다. 읽기만 합니다.
+
+```bash
+sudo up-manage shell -v0 -c "
+withdrawn = []
+deletions = []
+from django.contrib.sessions.models import Session
+from allauth.usersessions.models import UserSession
+from accounts.consents import is_recording_withdrawn
+from accounts.deletion import get_open_request
+from accounts.models import User
+from practice.models import Attempt
+users = User.objects.in_bulk
+print('sessions', Session.objects.count() + UserSession.objects.count())
+print('not withdrawn', [pk for pk, one in users(withdrawn).items() if not is_recording_withdrawn(one)])
+print('no deletion request', [pk for pk, one in users(deletions).items() if not get_open_request(one)])
+print('admins', list(User.objects.filter(is_staff=True, is_active=True).values_list('pk', flat=True)))
+print('members', User.objects.filter(is_staff=False).count(), 'practices', Attempt.objects.count())
+print('last practice', Attempt.objects.order_by('-created_at').values_list('created_at', flat=True).first())
+"
+```
+
+| 줄 | 통과 기준 |
+|---|---|
+| `sessions` | `0`. 아니면 누가 들어왔거나 로그아웃이 안 된 것이므로 외부 차단부터 다시 확인 |
+| `not withdrawn`, `no deletion request` | 둘 다 `[]`. 복원한 시각 뒤에 녹음 동의까지 새로 한 회원은 여기 나올 수 있음. 동의 기록이 없으므로 녹음도 없음 |
+| `admins` | 지금 권한이 있어야 할 관리자의 번호만 |
+| `members`, `practices` | 예상한 수. 복원 전보다 조금 적을 수 있음 |
+| `last practice` | 복원할 시각보다 앞. UTC로 나옴 |
+
+### 문제가 생겼을 때
+
+| 증상 | 까닭 | 할 일 |
+|---|---|---|
+| 서버가 켜지지 않고 로그에 `RECORDING_BUCKET is required` | 설정이 하나만 있음 | 녹음 스택이 `CREATE_COMPLETE`인지 확인 |
+| 녹음 제출과 재생이 503, 로그에 `StorageDenied` | 서버 권한, 버킷 정책, VPC endpoint가 맞지 않음 | `check_recording_storage`를 실행. 네트워크와 녹음 스택이 최신인지 확인 |
+| 503, 로그에 `the bucket belongs to another database` | DB를 복원했거나 다른 DB에 연결함 | 위의 [DB를 복원한 뒤](#db를-복원한-뒤) |
+| 503, 로그에 `StorageUnavailable` | S3에 연결되지 않거나 버킷이 없음 | 버킷이 있는지, S3 장애인지 확인 |
+| 재생이 404 | 만료, 삭제, 녹음 동의 철회, 다른 회원 | 정상일 수 있음. 동의 상태부터 확인 |
+| `united-pilates-cleanup`이 `failed` | `sudo journalctl -u united-pilates-cleanup -n 30`에 까닭이 있음 | DB가 다르다고 나오면 위의 [DB를 복원한 뒤](#db를-복원한-뒤). 나머지는 고치면 다음 번에 이어서 함 |
+
+### 녹음 비용
+
+저장은 1GB에 한 달 0.025달러, 저장·목록 요청은 1,000번에 0.0055달러입니다. 15분마다 목록을 보는 비용이 한 달에 약 0.02달러입니다. VPC endpoint는 무료입니다. 60초 녹음 하나는 약 1.9MB입니다. 저장·재생 때 파일의 크기와 버킷의 DB를 확인하는 요청이 더해지지만 1만 번에 0.0044달러라 차이가 거의 없습니다. 재생은 CloudFront의 무료 전송량(한 달 1TB) 안에 듭니다.
+
+### 실제 AWS에서 확인할 녹음 항목
+
+로컬 폴더와 가짜 S3에서만 확인했습니다. 가짜 S3는 권한, 암호화, 네트워크를 검사하지 않으므로 **아래는 모두 미검증입니다.**
+
+- [ ] `check_recording_storage`가 `All checks passed.`이고, 위의 버킷 설정 다섯 가지가 기준에 맞음
+- [ ] 테스트 회원으로 제출, 가짜 평가, 재생이 되고 소리의 앞뒤로 옮길 수 있음. Safari에서도 됨
+- [ ] 재생 주소를 받은 뒤 녹음 동의를 철회하면 같은 주소가 404. 다시 동의하면 재생됨
+- [ ] 로그아웃하면 같은 주소가 401, 탈퇴를 요청하면 403. 다른 회원이 열면 404
+- [ ] AWS 화면에서 녹음을 내려받거나 지우려 하면 거절되고, 목록은 보임. 그 상태에서 스택을 업데이트할 수 있음
+- [ ] 두 탭 중 하나에서 철회하거나 로그아웃하면 다른 탭의 소리가 멈춤. Safari와 휴대폰에서도 됨
+- [ ] `systemctl list-timers united-pilates-cleanup.timer`에 15분 간격으로 나오고, 만료된 녹음이 지워짐
+- [ ] `--disconnect-db` 뒤에도 7일이 지난 `temp/` 파일은 S3가 지우고, `saving/`과 `original/`은 그대로임
+- [ ] DB를 복원한 뒤 저장과 재생이 503, 정리가 실패로 멈추고 파일 수가 그대로이며, `--connect-db` 뒤에 다시 됨
+- [ ] RDS의 앱 계정으로 `clear_recordings`가 됨. DB의 고유 번호를 읽는 권한이 필요함
+- [ ] NAT Gateway의 전송량이 녹음 때문에 늘지 않음
 
 ## 네트워크
 
@@ -629,26 +917,17 @@ CSP에서 예외로 허용한 것과 까닭:
 
 SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 
-## 다음 단계에서 반드시 넣을 설정
-
-아직 만들지 않은 설정입니다. 아래 내용이 모두 있어야 그 단계를 마친 것으로 봅니다.
-
-| 단계 | 파일 | 설정 |
-|---|---|---|
-| 7 | `05-recordings.yaml` | `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`, 공개 차단, 저장·전송 암호화, 버전 관리 끔(삭제한 녹음이 남지 않도록) |
-
-- DB와 녹음 스택은 종료 방지도 켭니다. 남긴 DB와 버킷은 스택을 지운 뒤에도 비용이 나옵니다.
-
 ## 개발 환경에만 적용하는 기준
 
 | 항목 | 개발 환경 | 운영 환경 |
 |---|---|---|
 | CloudFront와 서버 사이 | AWS 내부망 HTTP. 합성 데이터만 사용 | HTTPS를 적용한 뒤에 배포 |
 | 서버·접근·DB 로그 보관 | 14일 | 따로 정함 |
+| 녹음 제출과 자동 정리 | 테스트 회원만 제출. 15분마다 정리 | 둘 다 막혀 있음. 운영용 버킷도 없음. 보관 기간이 승인된 뒤에 정함 |
 | 관리자 활동 기록(`accounts_adminlog`) | 기존 정책 그대로. 자동으로 지우지 않음 | 기존 정책 그대로 |
 
 실제 회원 정보는 개발 환경에 넣지 않습니다. 운영 기준은 [security.md](../../docs/policies/security.md) 8장을 따릅니다.
 
 ## 지우기
 
-만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.
+만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 녹음 버킷도 스택을 지운 뒤에 남습니다. 버킷 정책이 삭제를 막고 있으므로, S3 화면에서 정책의 `OnlyThroughTheEndpoint` 문장을 먼저 지운 뒤 파일을 비우고 버킷을 지웁니다. 지운 녹음은 되살릴 수 없습니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.

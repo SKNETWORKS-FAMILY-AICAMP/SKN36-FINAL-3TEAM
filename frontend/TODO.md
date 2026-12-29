@@ -55,7 +55,7 @@
 | `src/pages/record/LevelSelect.tsx` | 추천 난이도 표시 | 추천 기준이 확정되면 |
 | `src/pages/record/RecordingConsent.tsx` | 녹음·외부 AI 동의 요약 문구 | 동의 문구가 승인되면 |
 | `src/pages/settings/SettingsPage.tsx` | 이메일 표시 | 회원 상태 응답에 이메일을 넣기로 정해지면 |
-| `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내 | 처리 방법이 승인되면 |
+| `src/pages/settings/RecordingConsentCard.tsx` | 철회한 뒤 저장된 녹음·전사문·점수의 처리 안내. 지금은 철회한 동안 서버가 재생을 막지만(임시 기준) 화면에는 안내가 없음 | 처리 방법이 승인되면 |
 | `src/pages/settings/DeleteAccountPage.tsx` | 삭제 항목과 안내 문구 | 삭제·보관 기준이 승인되면 |
 | `vite.admin.config.ts` | 관리자 웹 폴더와 배포 주소 | 팀에서 위치와 주소를 정하면 |
 | `admin/router.tsx` | 운영 현황 화면 연결 | 운영 지표의 집계 원천이 확정되면 |

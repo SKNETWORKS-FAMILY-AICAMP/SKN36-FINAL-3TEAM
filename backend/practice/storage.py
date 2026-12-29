@@ -1,35 +1,33 @@
 """녹음 파일 저장소 (docs/policies/security.md 5장)
 
-저장소는 Django의 Storage 방식을 따른다. 쓰는 기능은 save, open, exists, delete, listdir,
-get_modified_time, url(이름, expire=초)뿐이다. S3도 이 일곱 가지가 되는 클래스를 get()에서
-돌려주면 나머지 코드는 바꾸지 않아도 된다.
+RECORDING_STORAGE가 local이면 내 컴퓨터(LocalStorage), s3이면 AWS(s3.py)에 저장한다.
+쓰는 기능은 save, open, size, read_part, exists, delete, find_old뿐이다. 저장소의 주소는 화면에 보내지 않는다.
+없는 파일을 열면 FileNotFoundError, S3에 연결할 수 없으면 s3.StorageUnavailable(503)이다.
 
-    temp/이름      분석을 기다리는 파일
-    original/이름  회원이 저장을 골라 보관한 파일
+    temp/이름      Feedback only를 고른 녹음. S3가 7일 뒤에 저절로 지운다. (정리가 멈췄을 때의 보조 수단)
+    saving/이름    Save를 고른 녹음. 평가가 끝나면 original로 옮긴다. S3가 저절로 지우지 않는다.
+    original/이름  평가가 완료돼 보관한 녹음
 """
 
 import hashlib
 import os
 import secrets
 import time
+from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode
 
 from django.conf import settings
-from django.core import signing
 from django.core.files.storage import FileSystemStorage
 from django.db import connection
 
 from config.api import ApiError
-
-SALT = "practice.recording"
-LOCAL_URL = "/api/v1/dev/recordings"
 
 
 def get_db_folder(db=connection):
     """이 DB만 쓰는 폴더 이름. 다른 DB의 녹음을 "연결되지 않은 파일"로 보고 지우지 않게 나눈다.
 
     이름과 주소가 같아도 다시 만든 DB나 다른 PostgreSQL이면 달라지도록 PostgreSQL의 고유 번호를 함께 쓴다.
+    S3에서는 폴더를 나누지 않고, 버킷이 이 DB의 것인지 확인하는 데 쓴다. (bucket_owner.py)
     """
     with db.cursor() as cursor:
         cursor.execute(
@@ -73,31 +71,39 @@ class LocalStorage(FileSystemStorage):
     def _open(self, name, mode="rb"):
         return wait_for_file(super()._open, name, mode)
 
+    def read_part(self, name, start, end):
+        """start부터 end까지(end 포함)의 내용"""
+        with self.open(name) as file:
+            file.seek(start)
+            return file.read(end - start + 1)
+
     def delete(self, name):
         wait_for_file(super().delete, name)
 
-    def url(self, name, expire):
-        """expire초 동안 열리는 주소. S3의 임시 주소처럼 주소를 아는 사람은 그동안 열 수 있다."""
-        token = signing.dumps({"name": name, "seconds": expire}, salt=SALT)
-        return f"{LOCAL_URL}?{urlencode({'token': token})}"
-
-
-def read_token(token):
-    """위 주소의 토큰에서 파일 이름을 꺼낸다. 고쳤거나 시간이 지났으면 None"""
-    try:
-        seconds = signing.loads(token, salt=SALT)["seconds"]
-        return signing.loads(token, salt=SALT, max_age=seconds)["name"]
-    except signing.BadSignature:  # 시간이 지난 것도 여기에 들어간다.
-        return None
+    def find_old(self, folder, before):
+        """folder에서 before 이전에 저장한 파일의 이름"""
+        old = []
+        for path in Path(self.path(folder)).glob("*"):
+            try:
+                saved_at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+            except FileNotFoundError:  # 목록을 읽는 사이에 지워졌다.
+                continue
+            if saved_at <= before:
+                old.append(f"{folder}/{path.name}")
+        return old
 
 
 def is_ready():
-    # TODO(PENDING): S3는 AWS 권한과 패키지가 승인되면 추가
-    return settings.RECORDING_STORAGE == "local" and settings.DEBUG
+    """local은 내 컴퓨터(DEBUG=True)에서만, s3는 서버(DEBUG=False)에서만 쓴다."""
+    return settings.RECORDING_STORAGE == ("local" if settings.DEBUG else "s3")
 
 
 def get():
-    """정해지지 않았거나 운영에서 local을 골랐으면 503. 다른 곳에 대신 저장하지 않는다."""
+    """정해지지 않았거나 환경에 맞지 않으면 503. 다른 곳에 대신 저장하지 않는다."""
     if not is_ready():
         raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Recording storage is not set up.")
-    return LocalStorage()
+    if settings.RECORDING_STORAGE == "local":
+        return LocalStorage()
+    from .s3 import get_bucket  # AWS 도구는 S3를 쓰는 서버에서만 불러온다.
+
+    return get_bucket(settings.RECORDING_BUCKET)

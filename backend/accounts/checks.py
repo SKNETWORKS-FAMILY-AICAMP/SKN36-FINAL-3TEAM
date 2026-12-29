@@ -178,7 +178,6 @@ def check_required_values(app_configs, **kwargs):
 
     manage.py check --deploy를 실행할 때만 확인한다. 서버를 켤 때는 확인하지 않는다.
     """
-    # TODO(INTEGRATION): S3를 연결하면 녹음 저장에 필요한 값도 추가
     values = {
         "DJANGO_DEBUG=False": not settings.DEBUG,
         "DJANGO_SECRET_KEY(무작위로 만든 50자 이상)": is_strong_key(),
@@ -196,6 +195,7 @@ def check_required_values(app_configs, **kwargs):
         "EMAIL_HOST_USER": settings.EMAIL_HOST_USER,
         "EMAIL_HOST_PASSWORD": settings.EMAIL_HOST_PASSWORD,
         "EMAIL_FROM": settings.DEFAULT_FROM_EMAIL,
+        "RECORDING_STORAGE=s3": settings.RECORDING_STORAGE == "s3",
     }
     errors = []
     if missing := [name for name, value in values.items() if not value]:

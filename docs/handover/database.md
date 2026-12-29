@@ -70,6 +70,7 @@ erDiagram
 
 - **나눈 이유**: 서버가 뚫려도 테이블을 지우거나, 트리거를 끄거나, 마이그레이션 기록을 속일 수 없습니다.
 - 계정은 `sudo up-setup-db`([setup_db.py](../../infra/aws/server/setup_db.py))가 만듭니다. 다시 실행하면 데이터는 그대로 두고 비밀번호와 권한만 맞춥니다.
+- 녹음 S3는 `practice_recording`의 위치로 찾습니다. DB를 복원하면 [버킷과 다시 연결](../../infra/aws/README.md#db를-복원한-뒤)해야 녹음의 저장, 재생, 정리가 다시 됩니다.
 - `pilates_app`에는 `accounts_adminlog`의 수정·삭제 권한도 있습니다. 실제 수정과 삭제는 트리거가 막습니다. 정책의 "추가와 조회 권한만"은 운영 DB를 만들 때 맞춰야 합니다.
 
 ### 로컬 DB
