@@ -27,9 +27,7 @@
   "topbar": {
     "search": "Search",
     "searchPlaceholder": "Search movements, videos, cues",
-    "account": "Account menu",
-    "settings": "Settings",
-    "help": "Help & Q&A"
+    "account": "Account menu"
   },
   "page": {
     "start": "United Pilates AI",

@@ -59,8 +59,6 @@
 .answer {
   padding: 0 var(--space-4) var(--space-4);
   color: var(--color-text-muted);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .more {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import BackTextButton from '../components/BackTextButton'
 import Button from '../components/Button'
 import Icon from '../components/Icon'
 import LoadError from '../components/LoadError'
@@ -76,10 +77,9 @@ export default function DeletionPendingPage() {
 
   return (
     <div className={styles.page}>
-      <button type="button" className={styles.back} disabled={busy !== null} onClick={() => void run('back', signOut)}>
-        <Icon name="back" />
+      <BackTextButton disabled={busy !== null} onClick={() => void run('back', signOut)}>
         {t('deletion.back')}
-      </button>
+      </BackTextButton>
       <div className={styles.content}>
         <span className={styles.icon}><Icon name="trash" size={30} /></span>
         <h1>{t('page.deletionPending')}</h1>

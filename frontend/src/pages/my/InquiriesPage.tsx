@@ -102,16 +102,16 @@ function InquiryList({ page, data, onMove }: { page: number; data: InquiryListDa
         {data.items.map(({ id, body, createdAt, answer }) => (
           <li key={id}>
             <div className={styles.meta}>
-              <time dateTime={createdAt}>{formatDateTime(createdAt, i18n.resolvedLanguage)}</time>
+              <time dateTime={createdAt}>{formatDateTime(createdAt, i18n.language)}</time>
               <span className={styles.status} data-answered={answer !== null}>
                 {t(answer === null ? 'inquiry.pending' : 'inquiry.answered')}
               </span>
             </div>
-            <p className={styles.body}>{body}</p>
+            <p className="user-text">{body}</p>
             {answer !== null && (
               <div className={styles.answer}>
                 <strong>{t('inquiry.answer')}</strong>
-                <p className={styles.body}>{answer}</p>
+                <p className="user-text">{answer}</p>
               </div>
             )}
           </li>

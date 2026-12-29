@@ -28,11 +28,6 @@
   font-size: var(--text-sm);
 }
 
-.message {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 .reply textarea {
   width: 100%;
   min-height: 7rem;
@@ -47,8 +42,6 @@
   margin-top: var(--space-3);
   padding: var(--space-3);
   overflow: auto;
-  overflow-wrap: anywhere;
   border-radius: var(--radius-md);
   background: var(--color-field);
-  white-space: pre-wrap;
 }

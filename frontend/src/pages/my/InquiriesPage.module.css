@@ -77,11 +77,6 @@
   color: var(--color-button-hover);
 }
 
-.body {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 .answer {
   display: grid;
   gap: var(--space-1);

@@ -248,6 +248,8 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 |---|---|---|
 | 로그인 상태에 따른 이동을 한곳에서 처리 | 화면마다 확인하지 않아 빠뜨리지 않음. 실제 권한은 서버가 확인 | `frontend/src/session` |
 | API 호출을 `request()` 하나로 처리 | CSRF 토큰과 오류 형식이 모든 화면에서 같음 | `frontend/src/services/api/client.ts` |
+| 마이페이지와 연습 기록은 동작 목록을 1분 동안 함께 사용 | 두 화면을 오갈 때 같은 API를 다시 부르지 않음. 실패한 응답은 남기지 않음 | `frontend/src/pages/my/useMotions.ts` |
+| 로그아웃 버튼의 처리 중 상태와 오류를 한곳에서 처리 | 상단 메뉴, 설정, 관리자 화면의 동작이 같음 | `frontend/src/components/useSignOut.ts` |
 | 가짜 서버(Mock)는 개발에서만 사용 | 백엔드 없이 화면을 만들 수 있음. 빌드한 결과는 항상 실제 서버를 부름 | `frontend/src/mocks`, `frontend/admin/mocks` |
 | 회원 화면은 영어·한국어·중국어 | 문구가 하나라도 빠지면 빌드가 실패 | `frontend/src/i18n` |
 

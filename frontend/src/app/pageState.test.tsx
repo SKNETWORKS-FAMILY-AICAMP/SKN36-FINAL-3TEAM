@@ -203,6 +203,27 @@ it('동작 목록이 늦게 오면 기록을 먼저 보여 주고 이름을 채�
   expect(screen.getAllByText('Late name').length).toBeGreaterThan(0)
 })
 
+it('마이페이지와 연습 기록을 오갈 때 동작 목록을 1분 동안 다시 받지 않는다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/settings')
+  const { router } = await import('./router')
+  const load = vi.spyOn(await import('../services/api/content'), 'getMotions')
+  const now = vi.spyOn(Date, 'now')
+  const start = performance.timeOrigin + performance.now()
+  now.mockReturnValue(start)
+  await act(() => router.navigate('/my'))
+  await screen.findByText('Best')
+  await act(() => router.navigate('/my/history'))
+  await screen.findByRole('heading', { name: 'All practices' })
+  expect(load).toHaveBeenCalledTimes(1)
+
+  now.mockReturnValue(start + 61 * 1000)
+  await act(() => router.navigate('/my'))
+  await screen.findByText('Best')
+  expect(load).toHaveBeenCalledTimes(2)
+  now.mockRestore()
+})
+
 it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 안내한다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/practice')

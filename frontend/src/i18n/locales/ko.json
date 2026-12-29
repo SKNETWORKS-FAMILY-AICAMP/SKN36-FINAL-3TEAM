@@ -27,9 +27,7 @@
   "topbar": {
     "search": "검색",
     "searchPlaceholder": "동작, 영상, 큐잉 검색",
-    "account": "계정 메뉴",
-    "settings": "설정",
-    "help": "도움말·Q&A"
+    "account": "계정 메뉴"
   },
   "page": {
     "start": "United Pilates AI",

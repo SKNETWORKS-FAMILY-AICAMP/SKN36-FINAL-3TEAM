@@ -6,8 +6,6 @@ export type AdminSession = {
   expiresAt: string
 }
 
-export type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
-
 export type MemberType = 'student' | 'general'
 
 export type DeletionStatus = 'received' | 'processing' | 'partial_failed' | 'completed' | 'cancelled'

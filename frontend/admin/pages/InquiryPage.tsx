@@ -71,14 +71,14 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
         <p className={styles.meta}>
           회원 번호 {inquiry.userId} · <time dateTime={inquiry.createdAt}>{formatDateTime(inquiry.createdAt)}</time>
         </p>
-        <p className={styles.message}>{inquiry.body}</p>
+        <p className="user-text">{inquiry.body}</p>
       </section>
       <section className={styles.card} aria-labelledby="reply-heading">
         <h2 id="reply-heading">{saved.answer ? '답변 완료' : '답변 등록'}</h2>
         {saved.answer ? (
           <>
             <p className={styles.meta}>{formatDateTime(saved.answeredAt)}</p>
-            <p className={styles.message}>{saved.answer}</p>
+            <p className="user-text">{saved.answer}</p>
           </>
         ) : (
           <form className={styles.reply} onSubmit={confirm}>
@@ -107,7 +107,7 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
         }
       >
         <p>등록하면 회원에게 바로 보이고, 고치거나 지울 수 없어요.</p>
-        <p className={styles.confirm}>{draft.trim()}</p>
+        <p className={`${styles.confirm} user-text`}>{draft.trim()}</p>
       </Modal>
       {leaveGuard.dialog}
     </div>

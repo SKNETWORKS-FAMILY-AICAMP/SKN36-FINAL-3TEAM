@@ -18,7 +18,6 @@ const paths = {
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" />,
   signOut: <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4" />,
-  close: <path d="m6 6 12 12M18 6 6 18" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5v.01" /></>,
   inbox: <path d="M4 13 6.5 5h11L20 13v6H4zm0 0h5l1 2.5h4l1-2.5h5" />,
