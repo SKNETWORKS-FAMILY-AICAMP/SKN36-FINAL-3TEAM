@@ -13,6 +13,7 @@ from django.db.models.functions import RowNumber, TruncDate
 from django.utils import timezone
 
 from accounts.consents import is_recording_withdrawn
+from config.api import make_page
 
 from .models import Attempt, Recording
 
@@ -109,17 +110,14 @@ def get_activity(user):
 
 
 def get_attempt_list(user, page, page_size):
-    attempts = recent_attempts(user)
-    start = (page - 1) * page_size
     now = timezone.now()
-    rows = attempts.select_related("result", "recording")[start : start + page_size]
     withdrawn = is_recording_withdrawn(user)
-    return {
-        "items": [summarize(attempt, now, withdrawn) for attempt in rows],
-        "page": page,
-        "pageSize": page_size,
-        "total": attempts.count(),
-    }
+    return make_page(
+        recent_attempts(user).select_related("result", "recording"),
+        lambda rows: [summarize(attempt, now, withdrawn) for attempt in rows],
+        page,
+        page_size,
+    )
 
 
 def summarize(attempt, now, withdrawn):
