@@ -8,13 +8,10 @@
     "history": "My inquiries",
     "empty": "No inquiries yet",
     "pending": "Awaiting a reply",
-    "previous": "Previous",
-    "next": "Next",
     "placeholder": "Describe your question…",
     "count": "{{length}} / {{max}} characters",
     "answered": "Answered",
-    "answer": "Reply from United Pilates",
-    "pages": "Pages"
+    "answer": "Reply from United Pilates"
   },
   "language": {
     "label": "Language",
@@ -275,5 +272,10 @@
     "description": "What you have written will be lost.",
     "stay": "Keep writing",
     "leave": "Leave"
+  },
+  "pager": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

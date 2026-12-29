@@ -9,6 +9,7 @@ export default function RouteErrorPage() {
   return (
     <MessageView
       kind="error"
+      heading="h1"
       title={t('page.error')}
       description={t('status.errorDescription')}
       action={<Button onClick={() => window.location.reload()}>{t('action.reload')}</Button>}

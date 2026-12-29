@@ -1,16 +1,19 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
+import Button from '../components/Button'
 import { MessageView } from '../components/StatusView'
 
 export default function NotFoundPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
 
   return (
     <MessageView
       kind="empty"
+      heading="h1"
       title={t('page.notFound')}
       description={t('status.notFoundDescription')}
-      action={<Link to="/">{t('action.goToStart')}</Link>}
+      action={<Button onClick={() => void navigate('/')}>{t('action.goToStart')}</Button>}
     />
   )
 }

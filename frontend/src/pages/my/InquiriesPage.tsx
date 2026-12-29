@@ -4,16 +4,16 @@ import Button from '../../components/Button'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
+import Pager from '../../components/Pager'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import { formatDateTime } from '../../components/format'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
-import { getErrorCode, request } from '../../services/api/client'
+import { getErrorCode } from '../../services/api/client'
+import { getInquiries, sendInquiry } from '../../services/api/support'
 import { useLoad } from '../../services/useLoad'
+import type { InquiryList as InquiryListData } from '../../types/support'
 import styles from './InquiriesPage.module.css'
-
-type Inquiry = { id: string; body: string; createdAt: string; answer: string | null }
-type InquiryPage = { items: Inquiry[]; total: number; pageSize: number }
 
 const MAX_LENGTH = 2000
 
@@ -26,7 +26,7 @@ export default function InquiriesPage() {
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const sendingRef = useRef(false)
-  const load = useCallback(() => request<InquiryPage>('GET', `/me/inquiries?page=${page}`), [page])
+  const load = useCallback(() => getInquiries(page), [page])
   const inquiries = useLoad(load)
   const leaveGuard = useLeaveGuard(body.trim() !== '')
 
@@ -39,7 +39,7 @@ export default function InquiriesPage() {
     setErrorCode(null)
     setSent(false)
     try {
-      await request<Inquiry>('POST', '/me/inquiries', { body: message })
+      await sendInquiry(message)
       setBody('')
       setSent(true)
       if (page === 1) inquiries.reload()
@@ -92,10 +92,8 @@ export default function InquiriesPage() {
   )
 }
 
-function InquiryList({ page, data, onMove }: { page: number; data: InquiryPage; onMove: (page: number) => void }) {
+function InquiryList({ page, data, onMove }: { page: number; data: InquiryListData; onMove: (page: number) => void }) {
   const { t, i18n } = useTranslation()
-  const last = Math.max(1, Math.ceil(data.total / data.pageSize))
-
   if (data.total === 0) return <MessageView kind="empty" title={t('inquiry.empty')} />
 
   return (
@@ -119,13 +117,7 @@ function InquiryList({ page, data, onMove }: { page: number; data: InquiryPage; 
           </li>
         ))}
       </ul>
-      {last > 1 && (
-        <nav className={styles.pager} aria-label={t('inquiry.pages')}>
-          <Button variant="secondary" disabled={page <= 1} onClick={() => onMove(page - 1)}>{t('inquiry.previous')}</Button>
-          <span>{page} / {last}</span>
-          <Button variant="secondary" disabled={page >= last} onClick={() => onMove(page + 1)}>{t('inquiry.next')}</Button>
-        </nav>
-      )}
+      <Pager {...data} page={page} onMove={onMove} />
     </>
   )
 }

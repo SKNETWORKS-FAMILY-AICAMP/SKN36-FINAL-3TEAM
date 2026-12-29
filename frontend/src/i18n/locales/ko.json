@@ -8,13 +8,10 @@
     "history": "내 문의",
     "empty": "아직 등록한 문의가 없어요",
     "pending": "답변 대기",
-    "previous": "이전",
-    "next": "다음",
     "placeholder": "궁금한 점을 적어 주세요",
     "count": "{{max}}자 중 {{length}}자",
     "answered": "답변 완료",
-    "answer": "United Pilates 답변",
-    "pages": "페이지"
+    "answer": "United Pilates 답변"
   },
   "language": {
     "label": "언어",
@@ -169,7 +166,7 @@
     "greetingDescription": "영어 큐잉을 연습해 볼까요?",
     "resume": "이어서 연습하기",
     "resumeAction": "계속하기",
-    "resumeUnavailable": "동작 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "resumeUnavailable": "동작 정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.",
     "first": "첫 연습을 시작해 보세요",
     "firstDescription": "동작을 고르고 영어 큐잉을 녹음해 보세요.",
     "firstAction": "동작 고르기",
@@ -248,7 +245,7 @@
   },
   "search": {
     "resultFor": "“{{query}}” 검색 결과",
-    "noResults": "검색 결과가 없습니다."
+    "noResults": "검색 결과가 없어요."
   },
   "status": {
     "loading": "불러오는 중…",
@@ -275,5 +272,10 @@
     "description": "작성 중인 내용이 사라져요.",
     "stay": "계속 작성",
     "leave": "나가기"
+  },
+  "pager": {
+    "label": "페이지",
+    "previous": "이전",
+    "next": "다음"
   }
 }

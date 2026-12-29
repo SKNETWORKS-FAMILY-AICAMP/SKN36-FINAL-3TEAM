@@ -5,19 +5,15 @@ import Icon from '../components/Icon'
 import LoadError from '../components/LoadError'
 import PageTitle from '../components/PageTitle'
 import { LoadingView, MessageView } from '../components/StatusView'
-import { request } from '../services/api/client'
+import type { Language } from '../i18n'
+import { getFaqs } from '../services/api/support'
 import { useLoad } from '../services/useLoad'
 import styles from './HelpPage.module.css'
 
-type FaqItem = { id: string; question: string; answer: string }
-
 export default function HelpPage() {
   const { t, i18n } = useTranslation()
-  const language = i18n.resolvedLanguage ?? 'en'
-  const load = useCallback(
-    () => request<{ items: FaqItem[] }>('GET', `/faqs?${new URLSearchParams({ language })}`),
-    [language],
-  )
+  const language = i18n.language as Language
+  const load = useCallback(() => getFaqs(language), [language])
   const faqs = useLoad(load)
 
   function renderFaqs() {

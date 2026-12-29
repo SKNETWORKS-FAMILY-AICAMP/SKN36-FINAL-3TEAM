@@ -8,13 +8,10 @@
     "history": "我的咨询",
     "empty": "还没有咨询",
     "pending": "等待回复",
-    "previous": "上一页",
-    "next": "下一页",
     "placeholder": "请描述您的问题…",
     "count": "{{length}} / {{max}} 字",
     "answered": "已回复",
-    "answer": "United Pilates 的回复",
-    "pages": "分页"
+    "answer": "United Pilates 的回复"
   },
   "language": {
     "label": "语言",
@@ -152,10 +149,10 @@
     "advancedHint": "无提示"
   },
   "criterion": {
-    "completeness": "提示完整度",
+    "completeness": "口令完整度",
     "accuracy": "准确性与专业知识",
     "structure": "结构与流畅度",
-    "teaching": "提示多样性与教学能力",
+    "teaching": "口令表达的多样性与教学能力",
     "naturalness": "自然度与清晰度"
   },
   "apparatus": {
@@ -275,5 +272,10 @@
     "description": "您输入的内容将会丢失。",
     "stay": "继续填写",
     "leave": "离开"
+  },
+  "pager": {
+    "label": "分页",
+    "previous": "上一页",
+    "next": "下一页"
   }
 }

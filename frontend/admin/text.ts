@@ -1,3 +1,4 @@
+import { formatDateTime as formatInSydney } from '../src/components/format'
 import type { DeletionItem, DeletionStatus, Member } from './types'
 
 export const memberTypeText = { student: '수강생', general: '일반' }
@@ -30,15 +31,9 @@ export function getMemberName({ email, upId, userId }: Pick<Member, 'email' | 'u
   return email ?? upId ?? `회원 번호 ${userId}`
 }
 
-const dateTime = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Australia/Sydney',
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
 /** 시드니 기준 날짜와 시각. 없으면 — */
 export function formatDateTime(value: string | null) {
-  return value ? dateTime.format(new Date(value)) : '—'
+  return value ? formatInSydney(value, 'ko') : '—'
 }
 
 const errorText: Record<string, string> = {

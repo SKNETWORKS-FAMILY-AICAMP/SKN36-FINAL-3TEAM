@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { generatePath, Link, useNavigate, useParams } from 'react-router'
+import { generatePath, Link, useParams } from 'react-router'
 import Brand from '../components/Brand'
 import Icon from '../components/Icon'
 import LanguageSelect from '../components/LanguageSelect'
 import SearchForm from '../components/SearchForm'
+import { useGoBack } from '../components/useGoBack'
 import { askBeforeLeaving } from '../components/useLeaveGuard'
 import { useSession } from '../session/context'
 import styles from './TopBar.module.css'
@@ -12,18 +13,13 @@ import { useRouteInfo } from './useRouteInfo'
 
 function BackButton({ parent }: { parent: string }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   const params = useParams()
 
   // TODO(LATER): 뒤로 가기를 항상 상위 화면으로 보낼지 디자인 최종 검수 때 정해서 통일
-  function goBack() {
-    // 주소를 직접 열어서 이전 화면이 없으면 상위 화면으로 갑니다.
-    const hasPrevious = (window.history.state?.idx ?? 0) > 0
-    void (hasPrevious ? navigate(-1) : navigate(generatePath(parent, params), { replace: true }))
-  }
 
   return (
-    <button type="button" className={styles.back} aria-label={t('action.back')} onClick={goBack}>
+    <button type="button" className={styles.back} aria-label={t('action.back')} onClick={() => goBack(generatePath(parent, params))}>
       <Icon name="back" />
     </button>
   )
