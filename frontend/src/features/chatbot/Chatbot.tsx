@@ -122,7 +122,7 @@ export default function Chatbot() {
 
         <div ref={conversationRef} className={styles.conversation} role="log" aria-label={t('chat.conversation')} tabIndex={0}>
           {messages.length === 0 && !isSending && <p className={styles.hint}>{t('chat.hint')}</p>}
-          {messages.map(({ question, answer, sources, motionLinks }, index) => (
+          {messages.map(({ question, answer, sources, motionLinks, noEvidence }, index) => (
             <article key={index} className={styles.message}>
               <p className={`${styles.question} user-text`}>
                 <strong className="visually-hidden">{t('chat.you')}</strong>
@@ -130,7 +130,7 @@ export default function Chatbot() {
               </p>
               <div className={styles.answer}>
                 <strong className={styles.speaker}><Icon name="bot" size={20} />RingRing AI</strong>
-                <p className="user-text">{answer}</p>
+                <p className="user-text">{noEvidence ? t('chat.noEvidence') : answer}</p>
                 {sources.length > 0 && (
                   <div className={styles.sources}>
                     <strong>{t('chat.source')}</strong>

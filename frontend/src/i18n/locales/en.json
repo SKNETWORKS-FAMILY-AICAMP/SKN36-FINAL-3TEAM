@@ -255,6 +255,7 @@
     "sending": "Finding an answer…",
     "you": "You",
     "source": "Source",
+    "noEvidence": "I couldn’t find an answer in the approved materials. Please check with your instructor.",
     "overLimit_one": "Remove {{count}} character to send.",
     "overLimit_other": "Remove {{count}} characters to send."
   },

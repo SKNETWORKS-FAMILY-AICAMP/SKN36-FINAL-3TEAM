@@ -225,3 +225,41 @@ it.each([
   fireEvent.click(await screen.findByRole('link', { name: 'Synthetic movement' }))
   expect(document.querySelector('[aria-controls]')?.getAttribute('aria-expanded')).toBe(expanded)
 })
+
+const noEvidence = {
+  en: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
+  ko: '승인된 교재에서 답을 찾지 못했어요. 강사에게 확인해 주세요.',
+  zh: '在已批准的教材中没有找到答案，请向教练确认。',
+}
+
+it('근거가 없으면 서버 문장 대신 회원 언어로 안내하고, 언어를 바꾸면 안내도 바뀐다', async () => {
+  const { replies, i18n } = await openWithServer('ko')
+  const input = screen.getByRole('textbox', { name: '질문' })
+  fireEvent.change(input, { target: { value: '날씨' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, { code: 'NO_EVIDENCE', answer: 'Server fallback', sources: [] }))
+  await screen.findByText(noEvidence.ko)
+
+  for (const language of ['zh', 'en', 'ko'] as const) {
+    await act(() => i18n.changeLanguage(language))
+    screen.getByText(noEvidence[language])
+    expect(screen.queryByText('Server fallback')).toBeNull()
+  }
+})
+
+it.each([
+  ['en', 'Check the starting position.'],
+  ['ko', '시작 자세를 확인하세요.'],
+  ['zh', '请确认起始姿势。'],
+] as const)('출처가 비어 있어도 코드가 없으면 %s 답변을 그대로 보여 준다', async (answerLanguage, answer) => {
+  // 회원 언어와 답변 언어가 다른 경우
+  const { replies } = await openWithServer(answerLanguage === 'ko' ? 'zh' : 'ko')
+  const input = document.querySelector<HTMLTextAreaElement>('#chatbot-question')!
+  fireEvent.change(input, { target: { value: 'Question' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, { answer, sources: [] }))
+  await screen.findByText(answer)
+  for (const text of Object.values(noEvidence)) expect(screen.queryByText(text)).toBeNull()
+})

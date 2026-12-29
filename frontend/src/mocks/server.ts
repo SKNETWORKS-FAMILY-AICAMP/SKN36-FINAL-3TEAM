@@ -205,6 +205,7 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
       })
     }
     return json(200, {
+      code: 'NO_EVIDENCE',
       answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
       sources: [],
     })
