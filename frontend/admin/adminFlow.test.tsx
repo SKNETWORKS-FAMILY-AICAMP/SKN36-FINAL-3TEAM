@@ -128,6 +128,17 @@ it('이용하던 중에도 요청마다 자동인지 직접 누른 것인지 구
   expect(isLastAutomatic('/admin/members/search')).toBe(false)
 })
 
+it('운영 현황에서 응답받은 집계와 AI 사용량 상태를 표시한다', async () => {
+  await signIn()
+  await openPage('/dashboard')
+  await screen.findByText('시드니 기준', { exact: false })
+  expect(screen.getByText('활성 회원 계정').nextElementSibling?.textContent).toBe('45명')
+  expect(screen.getByText('오늘 신규 가입').nextElementSibling?.textContent).toBe('0명')
+  expect(screen.getByText('오늘 연습 제출').nextElementSibling?.textContent).toBe('0건')
+  expect(screen.getByText('미답변 문의').nextElementSibling?.textContent).toBe('1건')
+  expect(screen.getByText('AI/API 사용량·비용은 집계 준비 중이에요.')).toBeTruthy()
+})
+
 it('다른 화면을 새로고침한 뒤 메뉴를 누르면 직접 이용한 것으로 친다', async () => {
   await signIn()
   await openPage('/dashboard')

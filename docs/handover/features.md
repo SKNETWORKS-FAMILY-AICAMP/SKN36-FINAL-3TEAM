@@ -247,4 +247,6 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 가짜 서버(Mock)는 개발에서만 사용 | 백엔드 없이 화면을 만들 수 있음. 빌드한 결과는 항상 실제 서버를 부름 | `frontend/src/mocks`, `frontend/admin/mocks` |
 | 회원 화면은 영어·한국어·중국어 | 문구가 하나라도 빠지면 빌드가 실패 | `frontend/src/i18n` |
 
-"준비 중"으로 나오는 화면은 회원 웹의 영상, 녹음 단계, 피드백과 관리자 웹의 운영 현황입니다. 화면 주소는 `frontend/src/app/router.tsx`, `frontend/admin/router.tsx`에 있습니다.
+관리자 운영 현황은 `GET /api/v1/admin/overview`의 PostgreSQL 집계를 표시합니다. 활성 회원과 미답변 문의는 현재 건수이며, 신규 가입과 연습 제출은 시드니 기준 오늘의 건수입니다. AI/API 사용량과 비용은 계측 준비 중입니다.
+
+"준비 중"으로 나오는 화면은 회원 웹의 영상, 녹음 단계와 피드백입니다. 화면 주소는 `frontend/src/app/router.tsx`, `frontend/admin/router.tsx`에 있습니다.
