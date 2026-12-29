@@ -12,7 +12,7 @@ import MembersPage from './pages/MembersPage'
 import NotFoundPage from './pages/NotFoundPage'
 import OtpPage from './pages/OtpPage'
 import FaqPage from './pages/FaqPage'
-import PreparingPage from './pages/PreparingPage'
+import OverviewPage from './pages/OverviewPage'
 import AdminGate from './session/AdminGate'
 import AdminProvider from './session/AdminProvider'
 
@@ -30,8 +30,7 @@ const routes: RouteObject[] = [
           { path: '/members/:userId', element: <MemberPage /> },
           { path: '/deletions', element: <DeletionsPage /> },
           { path: '/deletions/:requestId', element: <DeletionPage /> },
-          // TODO(PENDING): 운영 지표의 집계 원천이 확정되면 연결
-          { path: '/dashboard', element: <PreparingPage title="운영 현황" /> },
+          { path: '/dashboard', element: <OverviewPage /> },
           { path: '/contents', element: <ContentPage /> },
           { path: '/contents/faqs', element: <FaqPage /> },
           { path: '/inquiries', element: <InquiriesPage /> },
