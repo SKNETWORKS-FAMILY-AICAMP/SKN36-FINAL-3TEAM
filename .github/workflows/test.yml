@@ -63,7 +63,7 @@ jobs:
         run: uv run --locked python backend/manage.py test backend
       # backend/contents에 __init__.py가 없어 위 명령이 찾지 못하므로 따로 실행한다.
       - name: Test contents
-        run: uv run --locked python backend/manage.py test contents.tests contents.test_member_chat contents.test_admin_catalog
+        run: uv run --locked python backend/manage.py test contents.tests contents.test_member_chat contents.test_admin_catalog contents.test_textbook_pilot
 
   frontend:
     runs-on: ubuntu-24.04

@@ -332,6 +332,20 @@ uv run python backend/manage.py test backend
 
 임시 DB(`test_pilates_dev`)를 만들어 쓰고 지웁니다. 개발 DB의 데이터는 바뀌지 않습니다.
 
+## 승인 교재 시험 적재
+
+`ingest_textbook_pilot`은 `data/<course>/ab/pilot-b-chunks.json`의 동작 한 개를 시험 적재합니다. 아래 예시는
+합성 자료용입니다. 운영 교재의 본문과 결과 JSON은 로컬 `data/`에 보관합니다.
+
+```powershell
+uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --motion-id synthetic-pilot --title "Synthetic notes" --edition "Demo" --alias "sample movement" --topic "7=setup" --topic "8=check"
+```
+
+1. 실제로 적용하기 전에 교재명·판본과 동작 ID를 확인하고, 인쇄 쪽수마다 해당 쪽의 검색 주제를 `--topic "쪽수=검색어"`로 지정합니다. 동작명이나 별칭은 `--alias`로 추가합니다.
+2. 관리자 콘텐츠 화면에서 해당 동작 ID와 기구를 등록한 뒤, 검증했던 명령에 `--apply`를 붙입니다. 로컬 Bolt Neo4j와 로컬 Ollama의 `bge-m3:latest`가 필요합니다. 적재 시 1024차원 임베딩을 함께 저장합니다.
+3. 같은 명령을 다시 실행했을 때 `new_nodes=0, new_relationships=0`인지 확인합니다. 같은 교재·판본·동작에서 본문이 바뀐 입력은 저장을 거절합니다.
+4. 관리자 화면에서 회원 공개와 교재 출처를 설정한 뒤 회원 상세와 Ask AI 출처를 원본과 대조합니다. Ask AI의 기존 키워드 검색을 사용합니다.
+
 ## 콘텐츠 상세 교재 출처
 
 Neo4j를 쓰는 경우 관리자 웹 **콘텐츠**에서 교재명·판본·시작 쪽수·끝 쪽수를 입력하고 **공개 동작 상세에 교재 출처 표시**를 선택합니다. 출처 공개는 기본적으로 꺼져 있습니다. 회원 상세에서는 동작과 출처가 모두 공개된 경우에만 출처를 표시합니다. 쪽수는 1 이상의 정수이며 같은 쪽을 시작·끝에 넣으면 한 쪽으로 표시합니다.

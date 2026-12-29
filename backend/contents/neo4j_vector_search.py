@@ -4,7 +4,7 @@ import json
 import math
 from getpass import getpass
 from urllib.error import URLError
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from neo4j import GraphDatabase
 from neo4j.exceptions import DriverError, Neo4jError
@@ -57,13 +57,18 @@ ORDER BY score DESC, sectionId
 """
 
 
+class NoEmbeddingRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def embed(texts):
     request = Request(
         "http://127.0.0.1:11434/api/embed",
         data=json.dumps({"model": MODEL, "input": texts, "truncate": False}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with build_opener(ProxyHandler({})).open(request, timeout=120) as response:
+    with build_opener(ProxyHandler({}), NoEmbeddingRedirect()).open(request, timeout=120) as response:
         body = json.load(response)
     vectors = body.get("embeddings") if isinstance(body, dict) else None
     if not isinstance(vectors, list) or len(vectors) != len(texts):
