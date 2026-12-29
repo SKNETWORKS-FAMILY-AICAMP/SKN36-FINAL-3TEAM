@@ -9,6 +9,7 @@ ALLOWED_TEXTS = {
     "A kept recording file is missing.",
     "A recording file to compare is missing.",
     "Admin OTP refused: %s",
+    "Content catalog unavailable (%s)",
     "Deletion code was not sent: %s",
     "Google login failed: %s %s",
     "Google login failed: nonce mismatch",
