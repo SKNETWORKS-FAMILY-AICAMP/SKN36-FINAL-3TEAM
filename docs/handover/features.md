@@ -234,7 +234,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 코드 | 하는 일 |
 |---|---|
 | `backend/contents/member_chat.py`, `backend/contents/chat_retrieval.py` | 회원용 챗봇 API, 승인 자료 검색과 출처 |
-| `frontend/src/features/chatbot` | 챗봇 화면 |
+| `frontend/src/features/chatbot` | 챗봇 화면. 화면 문구는 영어·한국어·중국어이고, 답변과 출처는 서버가 보낸 그대로 표시 |
 | `frontend/src/services/api/chat.ts` | 질문 전송, 응답 확인. 형식이 맞지 않는 출처와 동작 링크는 화면에 보내지 않음 |
 | `backend/contents/reformer_search.py` | 개발용 `/api/chat/`. 로컬 교재 파일의 키워드 검색 |
 | `backend/contents/extract_reformer_pages.py`, `chunk_*.py` | 교재 PDF를 글로 바꾸고 나누는 명령 |

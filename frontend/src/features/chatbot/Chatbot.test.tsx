@@ -34,12 +34,13 @@ it('정식 회원 API로 요청하고 모델 오류 시 질문을 보존한다',
   vi.stubGlobal('fetch', fetch)
   document.cookie = 'csrftoken=chat-test-token'
   try {
+    await import('../../i18n')
     const { default: Chatbot } = await import('./Chatbot')
     render(<Chatbot />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
     const field = await ask('  Hundreds setup  ')
 
-    await screen.findByText('RingRing AI is temporarily unavailable. Please try again later.')
+    await screen.findByText('This service is not available right now. Please try again later.')
     expect(field.value).toBe('  Hundreds setup  ')
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/v1/chat', expect.objectContaining({
       method: 'POST',
@@ -53,6 +54,7 @@ it('정식 회원 API로 요청하고 모델 오류 시 질문을 보존한다',
 })
 
 it('공백을 제외한 질문이 100자를 넘으면 전송하지 않는다', async () => {
+  await import('../../i18n')
   const { default: Chatbot } = await import('./Chatbot')
   render(<Chatbot />)
   fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
@@ -76,6 +78,7 @@ it('정식 API의 출처와 유효한 동작 상세 링크를 표시한다', asy
       { motionId: '../invalid', name: 'Invalid movement' },
     ],
   }))))
+  await import('../../i18n')
   const { default: Chatbot } = await import('./Chatbot')
   const { MemoryRouter } = await import('react-router')
   render(<MemoryRouter><Chatbot /></MemoryRouter>)

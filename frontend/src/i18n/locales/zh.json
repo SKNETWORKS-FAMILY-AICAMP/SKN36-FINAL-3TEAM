@@ -245,6 +245,19 @@
     "resultFor": "“{{query}}”的搜索结果",
     "noResults": "未找到搜索结果。"
   },
+  "chat": {
+    "open": "向 AI 提问",
+    "conversation": "对话内容",
+    "hint": "请输入与教材内容有关的问题。",
+    "question": "问题",
+    "placeholder": "输入问题…",
+    "send": "发送",
+    "sending": "正在查找答案…",
+    "you": "我的问题",
+    "source": "出处",
+    "overLimit_one": "请删减 {{count}} 个字符后发送。",
+    "overLimit_other": "请删减 {{count}} 个字符后发送。"
+  },
   "status": {
     "loading": "加载中…",
     "preparingTitle": "此页面即将推出",
