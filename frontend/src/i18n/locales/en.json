@@ -245,6 +245,20 @@
     "resultFor": "Results for “{{query}}”",
     "noResults": "No results found."
   },
+  "chat": {
+    "open": "Ask AI",
+    "conversation": "Conversation",
+    "hint": "Ask a question about your course materials.",
+    "question": "Question",
+    "placeholder": "Ask a question…",
+    "send": "Send",
+    "sending": "Finding an answer…",
+    "you": "You",
+    "source": "Source",
+    "noEvidence": "I couldn’t find an answer in the approved materials. Please check with your instructor.",
+    "overLimit_one": "Remove {{count}} character to send.",
+    "overLimit_other": "Remove {{count}} characters to send."
+  },
   "status": {
     "loading": "Loading…",
     "preparingTitle": "This page is coming soon",

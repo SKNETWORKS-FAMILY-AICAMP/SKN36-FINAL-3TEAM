@@ -245,6 +245,20 @@
     "resultFor": "“{{query}}” 검색 결과",
     "noResults": "검색 결과가 없어요."
   },
+  "chat": {
+    "open": "AI에게 질문하기",
+    "conversation": "대화 내용",
+    "hint": "교재 내용을 질문해 보세요.",
+    "question": "질문",
+    "placeholder": "질문을 입력하세요",
+    "send": "보내기",
+    "sending": "답변을 찾고 있어요…",
+    "you": "내 질문",
+    "source": "출처",
+    "noEvidence": "승인된 교재에서 답을 찾지 못했어요. 강사에게 확인해 주세요.",
+    "overLimit_one": "{{count}}자를 줄이면 보낼 수 있어요.",
+    "overLimit_other": "{{count}}자를 줄이면 보낼 수 있어요."
+  },
   "status": {
     "loading": "불러오는 중…",
     "preparingTitle": "준비 중인 화면이에요",
