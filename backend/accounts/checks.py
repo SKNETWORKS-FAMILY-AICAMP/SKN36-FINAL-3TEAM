@@ -8,7 +8,7 @@ from django.core.checks.security.base import check_secret_key
 from django.core.exceptions import ValidationError
 from django.core.validators import DomainNameValidator
 
-from . import google, mailer
+from . import environment, google, google_access, mailer
 from .admin_otp import KeyUnavailable, get_cipher
 
 POSTGRES_VALUES = ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_PORT"]
@@ -68,8 +68,8 @@ def check_otp_keys_exist(app_configs, **kwargs):
 @register(Tags.security)
 def check_google(app_configs, **kwargs):
     """일부만 적었거나 돌아올 주소가 틀리면 알린다. 값은 보여 주지 않는다."""
-    names = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_CALLBACK_URL"]
-    if not any(getattr(settings, name) for name in names):
+    # 돌아올 주소는 AWS가 먼저 만든다(04-web.yaml). 주소만 있으면 아직 Google을 연결하지 않은 것이다.
+    if not settings.GOOGLE_CLIENT_ID and not settings.GOOGLE_CLIENT_SECRET:
         return []
     try:
         url = urlsplit(settings.GOOGLE_CALLBACK_URL)
@@ -95,8 +95,22 @@ def check_email(app_configs, **kwargs):
     return [
         Warning(
             "이메일을 보낼 수 없습니다. Google 회원이 탈퇴 본인 확인을 할 수 없습니다.",
-            hint="EMAIL_SENDER=smtp와 EMAIL_로 시작하는 나머지 값을 적으세요. console은 개발용입니다.",
+            hint="APP_ENV, EMAIL_SENDER=ses, EMAIL_FROM, EMAIL_ALLOWED_RECIPIENTS를 적으세요. *는 운영에서만 됩니다.",
             id="accounts.W004",
+        )
+    ]
+
+
+@register(Tags.security, deploy=True)
+def check_google_access(app_configs, **kwargs):
+    """manage.py check --deploy를 실행할 때만 확인한다."""
+    if not google.is_ready() or google_access.is_open():
+        return []
+    return [
+        Warning(
+            "Google 로그인이 막혀 있습니다. 허용할 계정의 목록이나 서버의 종류(APP_ENV)가 없거나 틀렸습니다.",
+            hint="개발 서버는 GOOGLE_ALLOWED_ACCOUNTS에 이메일 주소를 쉼표로 이어 적으세요. *는 쓸 수 없습니다.",
+            id="accounts.W006",
         )
     ]
 
@@ -190,11 +204,10 @@ def check_required_values(app_configs, **kwargs):
         "GOOGLE_CALLBACK_URL(ALLOWED_HOSTS의 https 주소)": is_real_callback(),
         # 형식이 틀리면 위의 검사가 경고한다. 경고만으로는 배포가 멈추지 않는다.
         "OTP_ENCRYPTION_KEYS": settings.OTP_ENCRYPTION_KEYS and not check_otp_keys(None),
-        "EMAIL_SENDER=smtp": settings.EMAIL_SENDER == "smtp",
-        "EMAIL_HOST": settings.EMAIL_HOST,
-        "EMAIL_HOST_USER": settings.EMAIL_HOST_USER,
-        "EMAIL_HOST_PASSWORD": settings.EMAIL_HOST_PASSWORD,
+        "APP_ENV(dev나 production. production이면 TEST_DATA_*가 없어야 함)": environment.get_environment(),
+        "EMAIL_SENDER=ses": settings.EMAIL_SENDER == "ses",
         "EMAIL_FROM": settings.DEFAULT_FROM_EMAIL,
+        "EMAIL_ALLOWED_RECIPIENTS": settings.EMAIL_ALLOWED_RECIPIENTS,
         "RECORDING_STORAGE=s3": settings.RECORDING_STORAGE == "s3",
     }
     errors = []

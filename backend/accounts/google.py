@@ -26,7 +26,7 @@ from rest_framework.exceptions import Throttled
 
 from config.api import ApiError
 
-from . import auth, consents, deletion_code, login_limits
+from . import auth, consents, deletion_code, google_access, login_limits
 from .models import User
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,9 @@ def start(request, next_path):
         return HttpResponseRedirect(DEFAULT_PATH)  # 다른 계정으로 바뀌지 않게 한다.
     if not is_ready():
         logger.error("Google login refused: GOOGLE_* settings are missing.")
+        return HttpResponseRedirect(FAILED_PATH)
+    if not google_access.is_open():
+        logger.error("Google login refused: APP_ENV or GOOGLE_ALLOWED_ACCOUNTS is missing or wrong.")
         return HttpResponseRedirect(FAILED_PATH)
     try:
         login_limits.count_google_start(request)
@@ -127,6 +130,10 @@ def finish(request, sociallogin):
         return HttpResponseRedirect(DEFAULT_PATH)
 
     address = next(iter(sociallogin.email_addresses), None)
+    # 개발 서버에서는 허용한 계정만. 아무것도 저장하기 전에, 이미 가입한 회원도 확인한다.
+    if not google_access.allows(address.email if address and is_owned(address, claims) else None):
+        logger.warning("Google login refused: the account is not in GOOGLE_ALLOWED_ACCOUNTS.")
+        return HttpResponseRedirect(FAILED_PATH)
     if sociallogin.is_existing:
         # 회원은 이메일이 아니라 Google 고유 번호(sub)로 찾은 것이다.
         user = sociallogin.user
@@ -206,9 +213,16 @@ def save_pending(request, uid, email, claims):
 
 
 def get_pending(session):
-    """가입 대기 정보. 없거나 쓸 수 없으면 None. 시간이 지났거나 이메일을 확인하지 않은 정보는 바로 지운다."""
+    """가입 대기 정보. 없거나 쓸 수 없으면 None. 시간이 지났거나 이메일을 확인하지 않은 정보는 바로 지운다.
+
+    개발 서버에서 가입하는 사이에 허용 목록에서 빠졌을 때도 지운다.
+    """
     pending = session.get(PENDING)
-    if pending and not (pending.get("owned") is True and time.time() - pending["at"] < PENDING_SECONDS):
+    if pending and not (
+        pending.get("owned") is True
+        and time.time() - pending["at"] < PENDING_SECONDS
+        and google_access.allows(pending["email"])
+    ):
         cancel(session)
         return None
     return pending

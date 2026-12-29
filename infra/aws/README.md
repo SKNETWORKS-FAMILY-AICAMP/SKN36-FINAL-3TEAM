@@ -14,6 +14,7 @@
 | 3 | `03-database.yaml` | `united-pilates-dev-database` | 개발용 PostgreSQL과 접속 주소 설정 | 유료. 한 달에 약 21달러 |
 | 4 | `04-web.yaml` | `united-pilates-dev-web` | 회원·관리자 사이트의 CloudFront, 서버로 가는 길, 화면용 S3 | 개발에서 쓰는 양은 무료 범위 |
 | 5 | `05-recordings.yaml` | `united-pilates-dev-recordings` | 녹음용 비공개 S3와 서버 권한 | 테스트 녹음 1,000개에 한 달 약 0.05달러 |
+| 6 | `06-email.yaml` | `united-pilates-dev-email` | 이메일 발신 주소와 서버 권한 | 1,000통에 0.10달러 |
 
 화면 파일은 스택을 만든 뒤 [화면 배포](#화면-배포)의 명령으로 올립니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
 
@@ -28,6 +29,7 @@
    - `03-database.yaml`: 바꿀 값 없음. 아래 [DB](#db)에서 비밀번호를 먼저 준비
    - `04-web.yaml`: 처음에는 바꿀 값 없음. 만든 뒤 한 번 더 업데이트해야 함. 아래 [CloudFront](#cloudfront) 참고
    - `05-recordings.yaml`: 바꿀 값 없음. 네트워크 스택이 먼저 최신이어야 함. 아래 [녹음](#녹음) 참고
+   - `06-email.yaml`: `FromAddress`와 `TestRecipients`. 아래 [이메일](#이메일) 참고
 4. 스택 옵션에서 **Termination protection**(종료 방지)을 켭니다.
 5. 만든 뒤 상태가 `CREATE_COMPLETE`인지 확인합니다.
 
@@ -74,18 +76,18 @@ NAT Gateway는 켜져 있는 시간만큼 비용이 나옵니다. 공인 IP를 �
 
 ### 기준 커밋
 
-**AWS는 Django에 `ADMIN_HOSTS`를 넣은 PR을 dev에 병합한 커밋부터 구축합니다.** 그 전의 코드는 `04-web.yaml`이 따로 넣는 관리자 주소를 몰라서 관리자 사이트가 400이 됩니다. STEP 3만 들어 있는 커밋에는 마이그레이션 계정과 DB를 확인하는 배포 명령도 없습니다.
+**AWS는 SES 이메일(`06-email.yaml`)을 넣은 PR을 dev에 병합한 커밋부터 구축합니다.** 그 전의 코드도 켜지기는 하지만 이메일을 보내지 못하고, **Google 로그인을 허용한 계정으로 제한하지 않습니다.** `ADMIN_HOSTS`가 들어오기 전의 커밋에는 관리자 주소와 마이그레이션 계정도 없어 쓸 수 없습니다.
 
 `CommitSha`에 넣는 커밋은 아래에 모두 맞아야 합니다.
 
-1. dev에 있고, `ADMIN_HOSTS` PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **`ADMIN_HOSTS` PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
+1. dev에 있고, SES 이메일 PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **SES 이메일 PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
 2. 그 PR의 자동 검사가 모두 통과했습니다. `Server deploy` 두 개도 포함합니다.
 3. 이미 DB가 있으면, 그 DB에 마지막으로 배포한 커밋과 같습니다. 다르면 마이그레이션이 맞지 않아 설치가 실패할 수 있습니다.
 
 로컬에서 확인하는 방법입니다. `git fetch`를 먼저 하고 `<SHA>`를 바꿔 실행합니다. 첫 줄에 파일 이름이, 둘째 줄에 `origin/dev`가 나와야 합니다.
 
 ```bash
-git ls-tree --name-only <SHA> backend/config/sites.py
+git ls-tree --name-only <SHA> infra/aws/06-email.yaml
 git branch -r --contains <SHA>
 ```
 
@@ -93,7 +95,20 @@ STEP 4보다 오래된 커밋이면 서버 스택 생성이 실패하고, `up-de
 
 | 날짜 | 기준 커밋 | 상태 |
 |---|---|---|
-| | `ADMIN_HOSTS` PR의 병합 커밋 | 아직 구축하지 않음 |
+| | SES 이메일 PR의 병합 커밋 | 아직 구축하지 않음 |
+
+### 이메일을 넣기 전 버전에서 바꾸거나 되돌리기
+
+아직 AWS에 만들지 않았으면 할 일이 없습니다. 이미 만든 서버는 **`02-server.yaml` 업데이트를 먼저, 배포를 나중에** 합니다. 순서를 바꾸면 새 버전이 설정을 읽지 못해 배포가 멈추고, 켜져 있던 버전은 그대로입니다.
+
+| 상황 | 결과 |
+|---|---|
+| 스택만 업데이트하고 예전 버전을 다시 켬 | 켜짐. 이메일은 전처럼 보내지 않음 |
+| 새 버전에서 예전 버전으로 `--rollback` | 켜짐. 이메일은 보내지 않음. **Google 로그인의 허용 목록도 없어짐** |
+
+- 서버 권한에는 예전 버전이 읽는 `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`를 남겨 두었습니다. 이름 하나라도 권한이 없으면 AWS가 요청 전체를 거절해 예전 버전이 다시 켜지지 못하기 때문입니다. 값은 만들지 않습니다. 예전 버전으로 되돌릴 일이 없어지면 세 줄을 지웁니다.
+- 587 포트는 예전 버전에서도 쓰이지 않았습니다. 발송을 켜는 `EMAIL_SENDER`를 읽지 않았기 때문입니다.
+- **예전 버전으로 되돌리기 전에** Parameter Store의 `GOOGLE_CLIENT_ID`와 `GOOGLE_CLIENT_SECRET`을 지웁니다. 지우지 않으면 주소를 아는 사람이 자기 Google 계정으로 가입할 수 있습니다.
 
 ### STEP 3에서 STEP 4로 바꾸기
 
@@ -419,7 +434,7 @@ CloudFront에서 서버로 들어오는 규칙 하나를 뺍니다. 회원 사�
    약관 문구를 넣지 않았거나 화면을 배포하지 않았으면 그 항목이 `NOT CHECKED`이고 결론은 `INCOMPLETE`입니다. 버킷을 적지 않아도 마찬가지입니다.
 6. [화면 배포](#화면-배포)를 하고 5번을 다시 실행합니다.
 
-`ALLOWED_HOSTS`, `ADMIN_HOSTS`, `SITES_READY`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
+`ALLOWED_HOSTS`, `ADMIN_HOSTS`, `GOOGLE_CALLBACK_URL`, `SITES_READY`는 스택이 만들므로 Parameter Store에 직접 만들지 않습니다. 이미 있으면 스택 생성이 실패합니다.
 
 ### 보안 그룹 확인
 
@@ -646,8 +661,7 @@ CSP에서 예외로 허용한 것과 까닭:
 - [ ] `--rollback` 뒤 이전 화면이 나오고 `--history`에 남음
 - [ ] 배포하는 동안 같은 사이트를 다른 창에서 배포하면 멈추고, 배포 창을 강제로 닫은 뒤 `--recover`로 정리됨. 배포하는 중에는 `--recover`가 거절됨
 - [ ] Chrome, Safari, Firefox의 개발자 도구에 CSP 오류가 없음
-- [ ] 실제 Google 계정으로 로그인하고 회원 화면으로 돌아옴 (STEP 8)
-- [ ] 콘텐츠 영상과 자막이 재생됨. 녹음은 [녹음](#실제-aws에서-확인할-녹음-항목)의 목록으로 확인
+- [ ] 콘텐츠 영상과 자막이 재생됨. 녹음은 [녹음](#실제-aws에서-확인할-녹음-항목), Google 로그인과 이메일은 [여기](#실제-aws와-google에서-확인할-항목)의 목록으로 확인
 
 ## 녹음
 
@@ -902,6 +916,145 @@ print('last practice', Attempt.objects.order_by('-created_at').values_list('crea
 - [ ] RDS의 앱 계정으로 `clear_recordings`가 됨. DB의 고유 번호를 읽는 권한이 필요함
 - [ ] NAT Gateway의 전송량이 녹음 때문에 늘지 않음
 
+## Google 로그인
+
+**개발과 운영은 Google Cloud 프로젝트부터 따로 만듭니다.** Google이 단계마다 프로젝트를 나누라고 정했습니다([Google 정책](https://developers.google.com/identity/protocols/oauth2/policies)). ID, 비밀 값, 돌아올 주소가 섞이지 않습니다.
+
+| 환경 | 돌아올 주소 | ID와 비밀 값 |
+|---|---|---|
+| 로컬 | `http://localhost:5173/api/v1/auth/google/callback` | `backend/.env` |
+| AWS 개발 서버 | 웹 스택의 **Outputs**에 나오는 `GoogleCallbackUrl` | Parameter Store |
+| 운영 | 실제 회원 도메인. 아직 없음 | 새 프로젝트에서 새로 만든 값. 저장 위치는 결정 필요 |
+
+### 연결하기
+
+1. 개발용 Google Cloud 프로젝트의 **OAuth 동의 화면**을 만듭니다. 범위는 `openid`, `email`, `profile`만 씁니다.
+2. **웹 애플리케이션** 유형의 OAuth 클라이언트를 만들고, **승인된 리디렉션 URI**에 `GoogleCallbackUrl`을 그대로 넣습니다. 관리자 주소는 넣지 않습니다.
+3. Parameter Store에 세 값을 **SecureString**, 기본 KMS 키로 넣습니다. `GOOGLE_CALLBACK_URL`은 스택이 만드므로 직접 만들지 않습니다.
+
+   | 이름 | 값 |
+   |---|---|
+   | `/united-pilates/dev/app/GOOGLE_CLIENT_ID` | 클라이언트 ID |
+   | `/united-pilates/dev/app/GOOGLE_CLIENT_SECRET` | 클라이언트 비밀 값 |
+   | `/united-pilates/dev/app/GOOGLE_ALLOWED_ACCOUNTS` | 로그인할 수 있는 시험용 Google 계정의 이메일. 쉼표로 이어 적음 |
+
+4. 서버에서 실행합니다. `accounts.W003`과 `accounts.W006`이 나오지 않아야 합니다.
+
+   ```bash
+   sudo systemctl restart united-pilates
+   sudo up-manage check --deploy
+   ```
+
+5. 회원 사이트의 로그인 화면에서 **Continue with Google**을 누릅니다. 약관 문구를 먼저 넣어야 가입을 마칠 수 있습니다.
+
+> **"테스트" 상태는 접속 제한이 아닙니다.** 이름, 이메일, 프로필만 요청하는 앱은 테스트 사용자로 등록하지 않은 사람도 로그인할 수 있습니다([Google 도움말](https://support.google.com/cloud/answer/15549945)). 그래서 개발 서버가 아래 목록으로 직접 막습니다.
+
+### 허용한 계정만 로그인
+
+개발 서버에서는 `GOOGLE_ALLOWED_ACCOUNTS`에 적은 계정만 가입하고 로그인합니다. 로컬과 운영에는 적용하지 않습니다.
+
+| 상황 | 결과 |
+|---|---|
+| 목록에 없는 계정 | 로그인 화면의 실패 안내로 돌아감. 회원 정보도 가입 대기도 저장하지 않음 |
+| 이미 가입한 회원 | 로그인할 때마다 목록을 다시 확인 |
+| 목록에서 뺀 회원 | 서버를 다시 켠 뒤 그 기기의 다음 요청에서 로그아웃. 회원 정보와 연습 기록은 그대로 |
+| 목록이 비었거나, 주소가 하나라도 틀렸거나, `*`가 있음 | **아무도** 로그인할 수 없음. Google 회원은 모두 로그아웃 |
+| `APP_ENV`가 없거나 틀림 | 위와 같음 |
+
+- 바꾸는 방법: Parameter Store에서 값을 고치고 `sudo systemctl restart united-pilates`를 실행합니다. **다시 켜기 전에는 예전 목록을 씁니다.**
+- Google 계정 화면에 나오는 주소를 그대로 적습니다. 대소문자는 구분하지 않습니다. Gmail이나 Google Workspace 주소만 됩니다.
+- 팀원의 주소도 개인정보입니다. GitHub, 채팅, 문서에 적지 않습니다. 로그에는 거절했다는 사실만 남고 주소는 남지 않습니다.
+- UP 회원과 관리자의 로그인에는 영향이 없습니다.
+
+### Google 로그인이 안 될 때
+
+| 증상 | 까닭 | 할 일 |
+|---|---|---|
+| Google 화면에 `redirect_uri_mismatch` | 등록한 주소가 다름 | `GoogleCallbackUrl`을 다시 복사. `/` 하나도 같아야 함 |
+| 바로 로그인 화면으로 돌아오고 로그에 `GOOGLE_* settings are missing` | 값이 없거나 서버를 다시 켜지 않음 | 3번과 4번 확인 |
+| 바로 로그인 화면으로 돌아오고 로그에 `APP_ENV or GOOGLE_ALLOWED_ACCOUNTS is missing or wrong` | 허용 목록이 비었거나 틀림 | 쉼표, 공백, `*`, 빠진 `@`를 확인하고 서버를 다시 켬 |
+| 로그에 `the account is not in GOOGLE_ALLOWED_ACCOUNTS` | 허용하지 않은 계정이거나, Google이 주인을 보증하지 않는 주소 | 시험용 계정이면 목록에 추가. 아니면 정상 |
+| Google에서 돌아온 뒤 로그인 화면의 오류 | 비밀 값이 틀림, 30분이 지남, 회원이 취소함, 같은 결과를 두 번 보냄 | 다시 시도. 계속되면 `sudo journalctl -u united-pilates -n 50`에서 오류 종류 확인. NAT Gateway가 꺼져 있어도 생김 |
+| Google 계정으로 가입할 수 없다는 안내 | Gmail이나 Google Workspace가 아닌 이메일 | 정상. 정책대로 막음. 개발 서버에서는 이 안내 대신 위의 실패 안내가 나옴 |
+| 관리자 주소에서 404 | 관리자 사이트에서는 회원 로그인이 막혀 있음 | 정상 |
+
+## 이메일
+
+Google 회원의 탈퇴 코드를 **AWS SES 시드니 리전**으로 보냅니다. 서버의 IAM 역할로 보내므로 SMTP 비밀번호가 없습니다. 코드의 유효 시간과 횟수 제한은 [security.md](../../docs/policies/security.md) 7장에 있습니다.
+
+**개발 서버는 팀의 시험용 주소로만 보냅니다.** 아래 세 가지가 따로 막습니다.
+
+| 막는 곳 | 방법 |
+|---|---|
+| Django | `EMAIL_ALLOWED_RECIPIENTS`에 있는 주소만. 비어 있으면 아무에게도 보내지 않음. 개발에서는 `*`(전체)를 적어도 보내지 않음. `APP_ENV`가 없거나 틀리면 목록이 있어도 보내지 않음 |
+| 서버의 IAM 권한 | 정한 발신 주소에서, 같은 목록의 주소로만. 보내기 말고는 아무것도 못 함 |
+| SES Sandbox | 인증한 주소로만. 하루 200통, 1초에 1통([AWS 문서](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)) |
+
+### 이메일 만들기
+
+서버와 CloudFront를 만든 뒤에 합니다. 이미 만든 서버 스택이면 최신 `02-server.yaml`로 먼저 업데이트하고 이 기능이 들어 있는 커밋을 배포합니다.
+
+1. 시험용 이메일 주소를 정합니다. 보내는 주소는 **받은 메일을 열 수 있는 주소**여야 합니다. 실제 회원의 주소는 쓰지 않습니다.
+2. `06-email.yaml`로 스택을 만들고 종료 방지를 켭니다. `FromAddress`에 보내는 주소, `TestRecipients`에 받는 주소를 쉼표로 이어 공백 없이 넣습니다. **주소는 AWS 화면에서만 넣고 이 저장소에 적지 않습니다.** Parameter Store에는 암호화하지 않은 일반 값으로 저장되고, AWS 계정에 들어올 수 있는 사람만 봅니다.
+3. 보내는 주소로 온 AWS 메일의 링크를 24시간 안에 누릅니다.
+4. 받는 주소도 하나씩 인증합니다. SES 화면(리전은 **Sydney**)의 **Identities**, **Create identity**, **Email address**에서 넣고, 온 메일의 링크를 누릅니다. 보내는 주소와 같으면 다시 하지 않습니다.
+5. 서버에서 실행합니다. `accounts.W004`가 나오지 않고, 오류 없이 끝나고, 메일이 도착하면 됩니다.
+
+   ```bash
+   sudo systemctl restart united-pilates
+   sudo up-manage check --deploy
+   sudo up-manage sendtestemail 받는_주소
+   ```
+
+6. Google로 가입한 시험용 회원으로 탈퇴 화면에서 코드를 받아 봅니다. 그 회원의 주소가 `GOOGLE_ALLOWED_ACCOUNTS`와 `TestRecipients`에 모두 있어야 합니다.
+
+받는 사람을 바꿀 때는 스택의 `TestRecipients`를 바꾸고, 새 주소를 4번처럼 인증하고, 서버를 다시 켭니다. `EMAIL_SENDER`, `EMAIL_FROM`, `EMAIL_ALLOWED_RECIPIENTS`는 스택이 만들므로 직접 만들지 않습니다.
+
+### 이메일이 안 갈 때
+
+회원에게는 잠시 뒤 다시 하라는 503만 보냅니다. 까닭은 로그에 종류로만 남고, 주소와 코드는 남지 않습니다. `sudo journalctl -u united-pilates -n 50`으로 봅니다.
+
+| 로그나 명령의 오류 | 까닭 | 할 일 |
+|---|---|---|
+| `EnvironmentUnclear` | `APP_ENV`가 없거나 틀렸거나, 운영이라면서 `TEST_DATA_HOST`나 `TEST_DATA_DB`가 있음 | [개발과 운영의 구분](#개발과-운영의-구분) 확인 |
+| `RecipientNotAllowed` | 목록에 없는 주소. 화면에서 요청했으면 로그에 `Deletion code refused` | 시험용 주소가 맞으면 `TestRecipients`에 추가. 아니면 정상 |
+| `EmailDenied` | 서버 권한이 없거나 발신 주소가 스택과 다름 | 이메일 스택이 `CREATE_COMPLETE`인지, 서버를 다시 켰는지 확인 |
+| `EmailRefused` | 주소를 인증하지 않음, Sandbox, 계정의 발송이 멈춤 | SES 화면에서 주소가 `Verified`인지, 계정에 경고가 있는지 확인 |
+| `EmailUnavailable` | SES 장애, 한도 초과, 연결 실패 | NAT Gateway와 AWS 상태 확인. 잠시 뒤 다시 |
+| 오류는 없는데 오지 않음 | 스팸함, 반송 | 스팸함 확인. 아래 설명 참고 |
+
+- **서버는 한 번만 보냅니다.** 답이 늦을 때 자동으로 다시 보내면 같은 메일이 두 번 갈 수 있기 때문입니다. 보내지 못한 코드는 바로 무효가 되고, 회원이 60초 뒤에 다시 요청합니다.
+- SES가 메일을 받아 준 것과 도착한 것은 다릅니다. 반송과 스팸 신고는 아직 서버가 알지 못합니다. SES 화면의 **Reputation metrics**에서 봅니다.
+- Gmail 주소를 발신 주소로 쓰면 스팸함으로 가거나 거절될 수 있습니다. 개발에서만 쓰고, 운영은 도메인으로 보냅니다.
+
+### 운영에서 보내기 전에
+
+1. 회원 사이트의 도메인을 SES에 인증하고 DKIM과 DMARC를 넣습니다. 주소 하나만 인증해서 쓰지 않습니다.
+2. SES 화면의 **Account dashboard**에서 **Request production access**를 신청합니다. 리전마다 따로 받고, 첫 답은 96시간 안에 옵니다. 반송과 스팸 신고를 어떻게 처리할지 함께 적습니다.
+3. 반송과 스팸 신고를 받는 방법을 만듭니다. 비율이 높으면 AWS가 발송을 멈춥니다.
+4. 운영용 스택을 따로 만듭니다. `06-email.yaml`은 `dev`만 받습니다. 운영에서는 `APP_ENV=production`과 `EMAIL_ALLOWED_RECIPIENTS=*`를 적습니다. 비워 두면 아무에게도 보내지 않고 `check --deploy`가 실패합니다.
+
+이메일은 1,000통에 0.10달러이고 기본요금은 없습니다([SES 요금](https://aws.amazon.com/ses/pricing/)). 스택을 만들어 두는 것은 무료입니다.
+
+### 실제 AWS와 Google에서 확인할 항목
+
+자동 테스트와 흉내 낸 Google·SES에서만 확인했습니다. 흉내 낸 SES는 IAM 권한과 Sandbox를 검사하지 않습니다. **아래는 모두 미검증입니다.**
+
+- [ ] 실제 Google 계정으로 가입, 로그아웃, 재로그인, 취소가 되고 회원 화면으로 돌아옴
+- [ ] 이미 가입한 회원이 다시 로그인하면 기록이 그대로임
+- [ ] 허용 목록에 없는 실제 Google 계정은 가입되지 않고, 개발 DB에 이름과 이메일이 남지 않음
+- [ ] 목록에서 빼고 서버를 다시 켜면 로그인해 둔 기기가 로그아웃됨
+- [ ] 목록을 지우고 다시 켜면 Google 로그인이 모두 막히고 UP 로그인은 됨
+- [ ] Google 화면에 앱 이름이 맞게 나오고, 요청하는 정보가 이름, 이메일, 프로필뿐임
+- [ ] 회원 주소와 관리자 주소의 `/api/v1/auth/google/callback`이 각각 로그인 화면으로 이동, 404
+- [ ] 시험용 주소로 `sendtestemail`이 도착함
+- [ ] Google 회원이 탈퇴 코드를 받아 본인 확인을 마침. 영어, 한국어, 중국어 메일이 깨지지 않음
+- [ ] 목록에 없는 주소로 `sendtestemail`을 하면 `RecipientNotAllowed`
+- [ ] 목록에는 있지만 인증하지 않은 주소로 보내면 `EmailRefused`
+- [ ] 서버의 권한이 정말 막는지: 서버에서 다른 발신 주소나 다른 받는 주소로 SES를 직접 부르면 `AccessDenied`
+- [ ] 이메일 스택을 지운 뒤에는 코드 요청이 503이고 다른 기능은 그대로임
+- [ ] 서버 로그와 CloudFront에 코드, 이메일 주소, Google의 `code`가 남지 않음
+
 ## 네트워크
 
 | Subnet | 주소 | 두는 것 | 인터넷으로 나가는 길 |
@@ -912,10 +1065,23 @@ print('last practice', Attempt.objects.order_by('-created_at').values_list('crea
 
 | 보안 그룹 | 들어오는 것 | 나가는 것 |
 |---|---|---|
-| app | CloudFront VPC origin에서 오는 8000만. `04-web.yaml`에서 열기 전에는 없음 | HTTPS(443), 이메일(587), DB(5432) |
+| app | CloudFront VPC origin에서 오는 8000만. `04-web.yaml`에서 열기 전에는 없음 | HTTPS(443), DB(5432). Google과 SES도 HTTPS |
 | db | app에서 오는 5432만 | 없음 |
 
 SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
+
+## 개발과 운영의 구분
+
+서버는 자신이 개발인지 운영인지 짐작하지 않고 `APP_ENV`만 봅니다. 개발 서버의 값 `dev`는 [settings.env](server/settings.env)에 있고 Parameter Store로는 바꿀 수 없습니다.
+
+| `APP_ENV` | 실제 이메일 | Google 로그인 |
+|---|---|---|
+| `dev` | 시험용 주소로만. `*`는 무시 | 허용한 계정만 |
+| `production` | 모든 회원(`*`를 적었을 때) | 모든 회원 |
+| `production`인데 테스트 데이터 설정이나 `DJANGO_DEBUG=True`가 있음 | 막힘 | 막힘 |
+| 없음, 다른 값, 대소문자나 공백이 다름 | 막힘 | 막힘. 로컬(`DJANGO_DEBUG=True`)에서 비워 둔 것만 예외 |
+
+잘못된 설정은 `check --deploy`가 `accounts.E002`, `W004`, `W006`으로 알립니다.
 
 ## 개발 환경에만 적용하는 기준
 
@@ -924,10 +1090,12 @@ SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 | CloudFront와 서버 사이 | AWS 내부망 HTTP. 합성 데이터만 사용 | HTTPS를 적용한 뒤에 배포 |
 | 서버·접근·DB 로그 보관 | 14일 | 따로 정함 |
 | 녹음 제출과 자동 정리 | 테스트 회원만 제출. 15분마다 정리 | 둘 다 막혀 있음. 운영용 버킷도 없음. 보관 기간이 승인된 뒤에 정함 |
+| Google 로그인 | 개발용 Google Cloud 프로젝트. 허용한 계정만 | 운영용 프로젝트를 따로 만듦 |
+| 이메일 | 시험용 주소로만 | 모든 회원. 도메인 인증과 AWS 승인 뒤 |
 | 관리자 활동 기록(`accounts_adminlog`) | 기존 정책 그대로. 자동으로 지우지 않음 | 기존 정책 그대로 |
 
 실제 회원 정보는 개발 환경에 넣지 않습니다. 운영 기준은 [security.md](../../docs/policies/security.md) 8장을 따릅니다.
 
 ## 지우기
 
-만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 녹음 버킷도 스택을 지운 뒤에 남습니다. 버킷 정책이 삭제를 막고 있으므로, S3 화면에서 정책의 `OnlyThroughTheEndpoint` 문장을 먼저 지운 뒤 파일을 비우고 버킷을 지웁니다. 지운 녹음은 되살릴 수 없습니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.
+만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 녹음 버킷도 스택을 지운 뒤에 남습니다. 버킷 정책이 삭제를 막고 있으므로, S3 화면에서 정책의 `OnlyThroughTheEndpoint` 문장을 먼저 지운 뒤 파일을 비우고 버킷을 지웁니다. 지운 녹음은 되살릴 수 없습니다. 이메일 스택은 지워도 남는 비용이 없고, 직접 인증한 받는 주소는 SES 화면에서 지웁니다. Google Cloud의 클라이언트는 따로 지웁니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.

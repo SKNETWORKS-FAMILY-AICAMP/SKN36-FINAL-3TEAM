@@ -6,6 +6,8 @@
 from django.conf import settings
 from django.core.mail import send_mail
 
+from . import ses
+
 SUBJECT = {
     "en": "Your verification code",
     "ko": "본인 확인 코드",
@@ -24,16 +26,12 @@ BODY = {
 def is_ready():
     if settings.EMAIL_SENDER == "console":
         return settings.DEBUG  # 터미널에 코드가 나오므로 개발 환경에서만 쓴다.
-    if settings.EMAIL_SENDER == "smtp":
-        return all(
-            [
-                settings.EMAIL_HOST,
-                settings.EMAIL_HOST_USER,
-                settings.EMAIL_HOST_PASSWORD,
-                settings.DEFAULT_FROM_EMAIL,
-            ]
-        )
-    return False
+    return settings.EMAIL_SENDER == "ses" and ses.is_ready()
+
+
+def can_send_to(email):
+    """개발 서버에서는 정한 주소로만 보낸다. 보낼 때 ses.py가 한 번 더 확인한다."""
+    return settings.EMAIL_SENDER == "console" or ses.can_send_to(email)
 
 
 def send_deletion_code(email, code, language):
