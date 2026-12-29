@@ -22,6 +22,7 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import include, path, resolve
+from neo4j.exceptions import AuthError
 from rest_framework import exceptions, serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -33,6 +34,7 @@ from accounts.checks import POSTGRES_VALUES
 from config.api import ApiError
 from config.logs import ALLOWED_TEXTS, ErrorFormatter
 from config.urls import handler500  # noqa: F401  아래 시험용 주소에서도 같은 500 처리를 쓴다.
+from contents.catalog import catalog_session
 
 User = get_user_model()
 JSON = "application/json"
@@ -316,6 +318,29 @@ class ServerLogTests(SimpleTestCase):
         record = logging.LogRecord("x", logging.ERROR, __file__, 10, allowed, (PRIVATE, PRIVATE), None)
         self.assertTrue(ErrorFormatter().format(record).endswith(" (hidden)"))
 
+    @override_settings(
+        NEO4J_URI="bolt://private-test.invalid:7687",
+        NEO4J_USER="private-test-user",
+        NEO4J_PASSWORD="private-test-password",
+    )
+    def test_catalog_logs_only_the_neo4j_error_type(self):
+        message = "Private Neo4j authentication error"
+        with (
+            patch("contents.catalog.GraphDatabase.driver", side_effect=AuthError(message)),
+            self.assertLogs("contents.catalog", level="WARNING") as logs,
+            self.assertRaises(ApiError) as caught,
+        ):
+            with catalog_session():
+                self.fail("The driver should fail before yielding a session.")
+
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertEqual(caught.exception.code, "TEMPORARILY_UNAVAILABLE")
+        self.assertEqual(len(logs.records), 1)
+        text = ErrorFormatter().format(logs.records[0])
+        self.assertTrue(text.endswith(" Content catalog unavailable (AuthError)"), text)
+        for value in (message, settings.NEO4J_URI, settings.NEO4J_USER, settings.NEO4J_PASSWORD):
+            self.assertNotIn(value, text)
+
     def test_request_address_is_logged_as_a_pattern(self):
         """주소에는 회원이 적은 값이 들어갈 수 있어 urls.py에 적은 모양만 남긴다."""
         request = RequestFactory().post(f"/api/v1/test/errors/{PRIVATE}?email={PRIVATE}")
@@ -334,7 +359,7 @@ class ServerLogTests(SimpleTestCase):
     def test_our_messages_are_allowed(self):
         """허용하지 않은 문구는 운영에서 숨겨진다. 실패하면 config/logs.py의 ALLOWED_TEXTS를 맞춘다."""
         used = set()
-        for folder in ["accounts", "practice"]:
+        for folder in ["accounts", "contents", "practice"]:
             for path in (settings.BASE_DIR / folder).glob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                     if isinstance(node, ast.Call) and ast.unparse(node.func).startswith("logger."):
