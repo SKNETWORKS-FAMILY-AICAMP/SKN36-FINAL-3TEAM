@@ -119,6 +119,9 @@ export type AdminContent = {
   apparatus: 'mat' | 'reformer'
   textbookTitle: string
   textbookEdition: string
+  sourcePageStart: number | null
+  sourcePageEnd: number | null
+  sourcePublished: boolean
   cueing: string
   videoUrl: string
   captionsUrl: string

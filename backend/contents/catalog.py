@@ -16,6 +16,8 @@ FIELDS = (
     ".cueing, .videoUrl, captionsUrl: coalesce(motion.captionsUrl, ''), "
     "englishScript: coalesce(motion.englishScript, ''), "
     "videoPublished: coalesce(motion.videoPublished, false), "
+    ".sourcePageStart, .sourcePageEnd, "
+    "sourcePublished: coalesce(motion.sourcePublished, false), "
     "published: coalesce(motion.published, false), motionId: motion.motion_id }"
 )
 

@@ -111,6 +111,7 @@ class ContentApiTests(TestCase):
         media_detail = {
             **motion, "videoUrl": "https://example.com/demo.mp4",
             "captionsUrl": "https://example.com/demo.vtt", "englishScript": "Sample transcript.",
+            "source": {"title": "Synthetic notes", "edition": "Demo", "pageStart": 7, "pageEnd": 7},
         }
         with patch("contents.member_catalog.get_published", return_value=media_detail) as read:
             result = self.client.get(f"{CONTENTS_URL}/mat-001")
