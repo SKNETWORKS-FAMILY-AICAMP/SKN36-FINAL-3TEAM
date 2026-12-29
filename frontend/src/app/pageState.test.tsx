@@ -187,6 +187,68 @@ it('콘텐츠 API가 없거나 오류가 나도 마이페이지와 연습 기록
   }
 })
 
+const pressedApparatus = () => screen.queryByRole('button', { pressed: true })?.textContent
+
+it('연습 화면은 등록된 동작이 있는 기구를 먼저 보여 주고, 회원이 고른 기구는 유지한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/settings')
+  const { router } = await import('./router')
+  const load = vi.spyOn(await import('../services/api/content'), 'getMotions')
+  let finish = () => {}
+  load.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve([{ motionId: 'reformer-001', name: 'Footwork', apparatus: 'reformer' }])
+    }),
+  )
+  load.mockResolvedValue([{ motionId: 'reformer-001', name: 'Footwork', apparatus: 'reformer' }])
+
+  // 받는 동안에는 기구를 정하지 않습니다.
+  await act(() => router.navigate('/practice'))
+  await screen.findByRole('status')
+  expect(pressedApparatus()).toBeUndefined()
+  await act(async () => finish())
+  await screen.findByText('Footwork')
+  expect(pressedApparatus()).toBe('Reformer')
+
+  // 동작이 없는 기구를 골라도 다른 기구로 바꾸지 않습니다.
+  fireEvent.click(screen.getByRole('button', { name: 'Mat' }))
+  await screen.findByText('No movements to show')
+  expect(pressedApparatus()).toBe('Mat')
+  await act(() => router.navigate('/practice/record/reformer-001'))
+  await screen.findByRole('heading', { name: 'Footwork' })
+  await act(() => router.navigate(-1))
+  await screen.findByText('No movements to show')
+  expect(pressedApparatus()).toBe('Mat')
+})
+
+it('두 기구에 모두 동작이 있거나 주소의 기구가 잘못되면 첫 기구를 보여 준다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/practice?apparatus=wrong')
+  await screen.findByText('Roll Up')
+  expect(pressedApparatus()).toBe('Mat')
+})
+
+it('연습 화면은 조회 실패와 등록된 동작이 없는 경우를 다르게 안내한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/settings')
+  const { ApiError } = await import('../services/api/client')
+  const { router } = await import('./router')
+  const load = vi.spyOn(await import('../services/api/content'), 'getMotions')
+  for (const code of ['NOT_FOUND', 'SERVER_ERROR', 'NETWORK_ERROR']) {
+    load.mockRejectedValueOnce(new ApiError(code, 0))
+    await act(() => router.navigate('/practice'))
+    await screen.findByRole('alert')
+    expect(pressedApparatus()).toBeUndefined()
+    expect(screen.queryByText('No movements to show')).toBeNull()
+
+    load.mockResolvedValueOnce([])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('No movements to show')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(() => router.navigate('/settings'))
+  }
+})
+
 it('동작 목록이 늦게 오면 기록을 먼저 보여 주고 이름을 채운다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/practice')
