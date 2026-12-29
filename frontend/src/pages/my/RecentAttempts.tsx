@@ -5,6 +5,7 @@ import type { Motion } from '../../types/content'
 import type { AttemptSummary } from '../../types/practice'
 import styles from './RecentAttempts.module.css'
 import { useAttemptText } from './attemptText'
+import { feedbackReady, getFeedbackPath } from './feedback'
 
 export default function RecentAttempts({ attempts, motions }: { attempts: AttemptSummary[]; motions: Motion[] | null }) {
   const { t } = useTranslation()
@@ -16,17 +17,24 @@ export default function RecentAttempts({ attempts, motions }: { attempts: Attemp
     <ul className={styles.list}>
       {attempts.map((attempt) => {
         const { name, detail, result } = toText(attempt)
+        const content = (
+          <>
+            <span className={styles.icon}>
+              <Icon name={feedbackReady && attempt.canPlay ? 'play' : 'document'} size={18} />
+            </span>
+            <span className={styles.text}>
+              <strong>{name}</strong>
+              <small>{detail}</small>
+            </span>
+            <span className={styles.result} data-done={attempt.status === 'completed'}>{result}</span>
+            {feedbackReady && <Icon name="chevron" size={18} />}
+          </>
+        )
         return (
           <li key={attempt.attemptId}>
-            <Link to={`/practice/feedback/${encodeURIComponent(attempt.attemptId)}`}>
-              <span className={styles.icon}><Icon name={attempt.canPlay ? 'play' : 'document'} size={18} /></span>
-              <span className={styles.text}>
-                <strong>{name}</strong>
-                <small>{detail}</small>
-              </span>
-              <span className={styles.result} data-done={attempt.status === 'completed'}>{result}</span>
-              <Icon name="chevron" size={18} />
-            </Link>
+            {feedbackReady
+              ? <Link to={getFeedbackPath(attempt.attemptId)}>{content}</Link>
+              : <div>{content}</div>}
           </li>
         )
       })}

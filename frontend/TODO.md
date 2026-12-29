@@ -35,6 +35,7 @@
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | AWS에 이메일 스택을 만들면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
+| `src/pages/my/feedback.ts` | 연습 기록에서 피드백 화면으로 연결. 값을 `true`로 바꾸면 링크와 안내 문구가 돌아옴 | 피드백 화면을 만들면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결 | 녹음·검토 기능이 만들어지면 |
 | `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 회원용 콘텐츠 API가 큐잉 문장을 보내면. 지금은 보내지 않음 |
 
