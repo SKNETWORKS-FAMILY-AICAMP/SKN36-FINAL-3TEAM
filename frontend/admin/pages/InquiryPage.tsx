@@ -37,7 +37,7 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
-  const leaveGuard = useLeaveGuard(!saved.answer && draft.trim() !== '')
+  const leaveGuard = useLeaveGuard(!saved.answer && draft.trim() !== '', saving)
 
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,7 +54,9 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
       setSaved(await replyToInquiry(inquiry.id, answer))
     } catch (cause) {
       const code = getErrorCode(cause)
-      setError(code === 'INVALID_STATE' ? '이미 답변이 등록된 문의예요.' : getErrorText(code))
+      setError(code === 'INVALID_STATE' ? '이미 답변이 등록된 문의예요.'
+        : code === 'NETWORK_ERROR' ? '등록됐는지 확인하지 못했어요. 다시 등록해도 답변은 한 번만 저장돼요.'
+          : getErrorText(code))
     } finally {
       inFlight.current = false
       setAsking(false)
@@ -89,7 +91,7 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
         {error && (
           <div className={styles.reply}>
             <Notice kind="alert">{error}</Notice>
-            <div><Button variant="secondary" onClick={reload}>문의 다시 불러오기</Button></div>
+            <div><Button variant="secondary" onClick={() => leaveGuard.ask(reload)}>문의 다시 불러오기</Button></div>
           </div>
         )}
       </section>

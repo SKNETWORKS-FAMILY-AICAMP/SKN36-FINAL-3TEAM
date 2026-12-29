@@ -225,7 +225,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 - 고른 언어의 질문이나 답변이 비어 있으면 영어로 보여 줍니다.
 - 문의 하나에 답변은 한 번만 등록할 수 있습니다. 이미 답변했으면 409입니다.
 - FAQ를 지우는 API는 없습니다.
-- 관리자의 콘텐츠와 FAQ 화면은 `frontend/admin/pages/useEditor.ts`를 같이 씁니다. 고친 내용이 있으면 다른 항목을 고르거나 나가기 전에 묻습니다.
+- 관리자의 콘텐츠와 FAQ 화면은 `frontend/admin/pages/useEditor.ts`를 같이 씁니다. 고친 내용이 있거나 저장하는 중이면 나가기 전에 묻고, 저장이 끝나면 확인 창을 닫아 결과를 보여 줍니다.
 
 ## 챗봇과 교재 검색
 
@@ -251,6 +251,6 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 가짜 서버(Mock)는 개발에서만 사용 | 백엔드 없이 화면을 만들 수 있음. 빌드한 결과는 항상 실제 서버를 부름 | `frontend/src/mocks`, `frontend/admin/mocks` |
 | 회원 화면은 영어·한국어·중국어 | 문구가 하나라도 빠지면 빌드가 실패 | `frontend/src/i18n` |
 
-관리자 운영 현황은 `GET /api/v1/admin/overview`의 PostgreSQL 집계를 표시합니다. 활성 회원과 미답변 문의는 현재 건수이며, 신규 가입과 연습 제출은 시드니 기준 오늘의 건수입니다. AI/API 사용량과 비용은 계측 준비 중입니다.
+관리자 운영 현황은 `GET /api/v1/admin/overview`의 PostgreSQL 집계를 표시합니다. 활성 회원과 미답변 문의는 현재 건수이며, 신규 가입과 연습 제출은 시드니 기준 오늘의 건수입니다. AI/API 사용량과 비용은 계측 준비 중입니다. 회원과 문의 목록 API에는 활성 회원이나 미답변만 고르는 조건이 없어 카드에서 전체 목록으로 연결합니다.
 
 "준비 중"으로 나오는 화면은 회원 웹의 영상, 녹음 단계와 피드백입니다. 화면 주소는 `frontend/src/app/router.tsx`, `frontend/admin/router.tsx`에 있습니다.
