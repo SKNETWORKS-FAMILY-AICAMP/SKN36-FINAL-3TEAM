@@ -1,15 +1,13 @@
 """마이페이지와 연습 기록 API (docs/policies/api.md 4장, 5장)
 
 권한을 적지 않았으므로 로그인하고 약관에 동의한 회원만 쓸 수 있다.
-5장(제출, 결과, 다시 분석)은 형식이 확정되기 전이라 로컬 테스트 DB의 테스트 회원만 쓸 수 있다.
+5장(제출, 결과, 다시 분석)은 형식이 확정되기 전이라 내 컴퓨터의 테스트 DB나 공용 개발 DB의 테스트 회원만 쓸 수 있다.
 """
 
 from django.core.management import CommandError
-from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -46,7 +44,7 @@ class TestMember(auth.Member):
 
 
 class TestOnlyMixin:
-    """개발 모드이고 .env에 적은 로컬 테스트 DB가 아니면 로그인도 확인하지 않고 404"""
+    """내 컴퓨터의 테스트 DB나 공용 개발 DB가 아니면 로그인도 확인하지 않고 404"""
 
     test_only = None  # 막을 요청. None이면 전부
 
@@ -110,7 +108,7 @@ class AttemptsView(TestOnlyMixin, APIView):
         if attempt is None:
             # 동의하지 않았거나 테스트 조건이 아닌 녹음은 임시로도 저장하지 않는다.
             check_test_only(request.user, attempts.get_recording_consent(request.user))
-            with recordings.hold(data["audio"]) as upload, auth.lock_request(self):
+            with recordings.hold(data["audio"], save_original=values["save_original"]) as upload, auth.lock_request(self):
                 attempt = attempts.submit(
                     request.user, upload, request_key=key, rubric_version=rubric.CURRENT, **values
                 )
@@ -183,17 +181,13 @@ class RecordingUrlView(APIView):
         return Response(recordings.get_play_url(request.user, attempt_id))
 
 
-class LocalRecordingView(APIView):
-    """GET /dev/recordings: 위에서 준 개발용 주소. 운영과 S3에서는 항상 404"""
+class RecordingView(APIView):
+    """GET /practice/attempts/{attemptId}/recording: 위에서 준 주소. 요청마다 로그인과 동의를 다시 확인한다."""
 
-    permission_classes = [AllowAny]
-
-    def get(self, request):
-        name = storage.read_token(request.query_params.get("token", ""))
-        if name is None or not storage.is_ready():
-            raise ApiError(404, "NOT_FOUND")
-        try:
-            file = storage.get().open(name)
-        except FileNotFoundError:
-            raise ApiError(404, "NOT_FOUND") from None
-        return FileResponse(file, content_type=audio.CONTENT_TYPES[name.rpartition(".")[2]])
+    def get(self, request, attempt_id):
+        token, wanted = request.query_params.get("token", ""), request.headers.get("Range", "")
+        found = recordings.read_kept(request.user, attempt_id, token, wanted)
+        # 파일을 읽는 동안 로그아웃, 탈퇴 요청, 동의 철회를 했으면 보내지 않는다.
+        with auth.lock_request(self):
+            recordings.get_kept(request.user, attempt_id)
+        return audio.respond(*found)

@@ -1,0 +1,123 @@
+# 회원의 녹음을 두는 S3. 서버만 읽고 쓴다. 확인하는 방법은 README.md의 "녹음"에 있다.
+# 스택을 지워도 버킷은 남는다. 버전도 백업도 없어 지운 녹음은 되살릴 수 없다.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - S3 bucket for recordings
+
+Parameters:
+  # dev만 받는다. 운영용 버킷은 보관 기간과 버전 관리가 정해진 뒤에 따로 만든다.
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+
+Resources:
+  # 버킷 이름은 AWS가 정한다. 계정 번호나 서비스 이름을 짐작해 찾지 못하게 한다.
+  Recordings:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      # VersioningConfiguration을 넣지 않는다. 켜면 지운 녹음의 예전 버전이 남는다.
+      LifecycleConfiguration:
+        Rules:
+          # 24시간 정리는 서버가 한다. 이것은 서버의 정리가 오래 멈췄을 때를 위한 보조 수단이다.
+          # saving/, original/(Save를 고른 녹음)에는 자동 삭제를 넣지 않는다. 옮기지 못한 채 7일이 지나도 남아야 한다.
+          - Id: old-temporary-recordings
+            Status: Enabled
+            Prefix: temp/
+            ExpirationInDays: 7
+      Tags:
+        - { Key: Name, Value: !Sub "united-pilates-${EnvironmentName}-recordings" }
+
+  RecordingsPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref Recordings
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Recordings.Arn, !Sub "${Recordings.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+          # 녹음은 서버가 있는 네트워크에서만 듣고, 저장하고, 지운다. AWS 화면이나 새어 나간 자격 증명으로는 할 수 없다.
+          # 버전도 백업도 없어, 화면에서 "비우기"를 잘못 눌러도 지워지지 않게 한다. 7일 규칙은 이 정책에 막히지 않는다.
+          # 무료 통로를 쓰지 않으면 바로 실패하므로, NAT 요금이 몰래 나오지도 않는다.
+          - Sid: OnlyThroughTheEndpoint
+            Effect: Deny
+            Principal: "*"
+            Action: [s3:GetObject*, s3:PutObject*, s3:DeleteObject*]
+            Resource: !Sub "${Recordings.Arn}/*"
+            Condition:
+              StringNotEquals:
+                "aws:SourceVpce": !ImportValue
+                  Fn::Sub: united-pilates-${EnvironmentName}-s3-endpoint
+
+  # 서버의 역할에 이 버킷만 더한다. 버킷의 설정은 읽거나 바꿀 수 없다.
+  ServerAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: recordings
+      Roles:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-server-role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource:
+              - !Sub "${Recordings.Arn}/temp/*"
+              - !Sub "${Recordings.Arn}/saving/*"
+              - !Sub "${Recordings.Arn}/original/*"
+          # 이 버킷을 쓰는 DB를 적어 두는 파일 (backend/practice/bucket_owner.py)
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "${Recordings.Arn}/database.json"
+          # 정리할 파일을 찾는다. 이 권한이 없으면 S3가 없는 파일에도 404가 아니라 403으로 답해 둘을 구분할 수 없다.
+          # 버킷 정책으로 막으면 AWS 화면과 CloudFormation의 확인까지 막힐 수 있어, 서버의 역할만 네트워크를 제한한다.
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt Recordings.Arn
+            Condition:
+              StringEquals:
+                "aws:SourceVpce": !ImportValue
+                  Fn::Sub: united-pilates-${EnvironmentName}-s3-endpoint
+
+  # ---------- 서버가 읽는 설정 ----------
+  RecordingBucket:
+    Type: AWS::SSM::Parameter
+    DependsOn: [RecordingsPolicy, ServerAccess]
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/RECORDING_BUCKET"
+      Type: String
+      Value: !Ref Recordings
+
+  # 버킷 이름보다 늦게 만들고 먼저 지운다. 이름 없이 s3만 남으면 서버가 켜지지 않는다.
+  RecordingStorage:
+    Type: AWS::SSM::Parameter
+    DependsOn: RecordingBucket
+    Properties:
+      Name: !Sub "/united-pilates/${EnvironmentName}/app/RECORDING_STORAGE"
+      Type: String
+      Value: s3
+
+Outputs:
+  BucketName:
+    Description: Bucket for recordings
+    Value: !Ref Recordings
+    Export: { Name: !Sub "united-pilates-${EnvironmentName}-recordings" }

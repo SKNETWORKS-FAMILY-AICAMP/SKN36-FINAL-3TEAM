@@ -236,11 +236,15 @@ DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_FROM', '')
 
 
 # 녹음 파일 (practice/storage.py)
-# local은 개발용으로 내 컴퓨터에 저장한다. 비우면 녹음을 저장하지 않는다.
+# local은 개발용으로 내 컴퓨터에, s3는 AWS에 저장한다. 비우면 녹음을 저장하지 않는다.
 RECORDING_STORAGE = os.environ.get('RECORDING_STORAGE', '')
-if RECORDING_STORAGE not in ('', 'local'):
-    raise ImproperlyConfigured('RECORDING_STORAGE must be empty or local.')
+if RECORDING_STORAGE not in ('', 'local', 's3'):
+    raise ImproperlyConfigured('RECORDING_STORAGE must be empty, local, or s3.')
 RECORDING_DIR = BASE_DIR / 'recordings'  # 이 안에서 DB마다 폴더를 나눈다.
+RECORDING_BUCKET = os.environ.get('RECORDING_BUCKET', '')  # infra/aws/05-recordings.yaml이 만든 버킷
+RECORDING_REGION = 'ap-southeast-2'  # 시드니
+if RECORDING_STORAGE == 's3' and not RECORDING_BUCKET:
+    raise ImproperlyConfigured('RECORDING_BUCKET is required when RECORDING_STORAGE is s3.')
 
 
 # 로그 (docs/policies/security.md 8장)

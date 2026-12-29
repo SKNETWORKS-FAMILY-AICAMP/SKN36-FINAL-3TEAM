@@ -2,7 +2,7 @@
 
 명령, 넣을 값, 확인 목록은 모두 [infra/aws/README.md](../../infra/aws/README.md)에 있습니다. 이 문서는 전체 그림과 순서를 알려 줍니다.
 
-> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사와 시험 서버(Ubuntu, PostgreSQL 16)로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
+> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사, 시험 서버(Ubuntu, PostgreSQL 16), 흉내 낸 CloudFront와 S3로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
 
 ## 구성
 
@@ -12,11 +12,11 @@
 | 1 | `01-network.yaml` | VPC, Subnet, NAT Gateway(켜고 끌 수 있음), 보안 그룹 | 파일 있음, 미검증 |
 | 2 | `02-server.yaml` | Django 서버 EC2 1대와 권한 | 파일 있음, 미검증 |
 | 3 | `03-database.yaml` | RDS PostgreSQL 16 | 파일 있음, 미검증 |
-| 4 | `04-web.yaml` | CloudFront, 화면용 S3, HTTPS | 없음 |
-| 5 | `05-recordings.yaml` | 녹음용 비공개 S3 | 없음 |
+| 4 | `04-web.yaml` | 회원·관리자 CloudFront, 서버로 가는 길, 화면용 S3 | 파일 있음, 미검증 |
+| 5 | `05-recordings.yaml` | 녹음용 비공개 S3와 서버 권한 | 파일 있음, 미검증 |
 | 6 | 정해지지 않음 | CloudWatch 로그와 알림 | 없음 |
 
-**`04-web.yaml`을 만들기 전에는 인터넷에서 서버에 접속할 수 없습니다.** 서버 관리는 Session Manager로 합니다.
+**인터넷에서는 CloudFront로만 서버에 접속할 수 있습니다.** `04-web.yaml`을 만들고 보안 그룹까지 연결하기 전에는 접속할 길이 없습니다. 서버 관리는 Session Manager로 합니다.
 
 ## 이렇게 만든 이유
 
@@ -28,7 +28,10 @@
 | NAT Gateway를 켜고 끌 수 있음 | 필요하지 않을 때 비용을 멈춤 |
 | SSH 대신 Session Manager | 열린 포트와 접속 키가 없음 |
 | 비밀 값을 Parameter Store에 저장 | 서버 디스크와 GitHub에 남지 않음. 서버는 정해진 이름만 읽을 수 있음 |
-| 스택을 지워도 RDS는 남음 | 실수로 데이터를 잃지 않음. 대신 비용이 계속 나옴 |
+| 스택을 지워도 RDS와 녹음 버킷은 남음 | 실수로 데이터를 잃지 않음. 대신 비용이 계속 나옴 |
+| 서버를 뗐다 붙이는 값(`ConnectServer`) | AWS는 CloudFront가 쓰는 서버를 바꾸지 못하게 함. 떼면 사이트 주소를 그대로 두고 서버를 다시 만들 수 있음 |
+| 화면은 `index.html` 하나만 바꿔서 배포 | 서로 다른 버전의 파일이 섞이지 않고, 되돌리기도 한 번에 끝남 |
+| 녹음은 S3 버킷 하나를 DB 하나만 씀 | 다른 DB가 멀쩡한 녹음을 모르는 파일로 보고 지우지 않게 함 |
 | 버전마다 폴더를 따로 만들고 링크만 바꿈 | 새 버전이 실패하면 바로 이전 버전으로 돌아감 |
 
 ## 처음 만들기
@@ -38,9 +41,12 @@
 3. Parameter Store에 비밀 값을 넣고 NAT Gateway를 켭니다.
 4. 기준 커밋으로 서버 스택을 만듭니다.
 5. DB 스택을 만들고 `up-setup-db`, `up-deploy dev --migrate`를 실행합니다.
-6. `infra/aws/README.md`의 "실제 AWS에서 확인할 것"을 모두 확인합니다.
+6. CloudFront 스택을 만들고, AWS가 만든 보안 그룹의 번호를 넣어 한 번 더 업데이트합니다. 서버를 다시 켭니다.
+7. `deploy_web.py`로 회원 화면과 관리자 화면을 배포하고 `check_web.py`로 확인합니다.
+8. 녹음 스택을 만들고 `check_recording_storage`로 확인합니다.
+9. `infra/aws/README.md`의 확인 목록을 모두 확인합니다.
 
-단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db)를 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
+단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db), [CloudFront](../../infra/aws/README.md#cloudfront), [화면 배포](../../infra/aws/README.md#화면-배포), [녹음](../../infra/aws/README.md#녹음)을 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
 
 ## 새 버전 배포
 
@@ -60,13 +66,19 @@
 ```
 
 - 되돌려도 DB는 되돌리지 않습니다. 이전 코드가 바뀐 DB를 쓸 수 없으면 자동으로 되돌리지 않고 멈춥니다. 이때는 [operations.md](operations.md)를 봅니다.
-- 화면(React)은 배포되지 않습니다. 화면 배포는 `04-web.yaml`과 함께 만듭니다.
+- 화면(React)은 서버와 따로 배포합니다. 서버를 먼저, 화면을 나중에 합니다.
+
+| 화면 | 명령 (AWS CloudShell) |
+|---|---|
+| 회원 화면 배포 | `python3 infra/aws/deploy_web.py member <커밋 SHA>` |
+| 관리자 화면 배포 | `python3 infra/aws/deploy_web.py admin <커밋 SHA>` |
+| 이력, 되돌리기 | 사이트 이름 뒤에 `--history`, `--rollback <버전>` |
 
 ## 자동 검사
 
 | 파일 | 확인하는 것 |
 |---|---|
-| `.github/workflows/test.yml` | 백엔드 테스트, 빠진 마이그레이션, 화면의 lint·테스트·빌드 |
+| `.github/workflows/test.yml` | 백엔드 테스트(녹음은 로컬 폴더와 가짜 S3 둘 다), 빠진 마이그레이션, 화면의 lint·테스트·빌드, AWS 파일의 테스트 |
 | `.github/workflows/production.yml` | 운영과 같은 설치와 설정 검사, 서버 명령의 단위 테스트 |
 | `.github/workflows/server.yml` | 설치, 배포, 되돌리기, 강제 종료, DB 계정, 마이그레이션. 서버 파일, 마이그레이션, `uv.lock`이 바뀐 PR에서만 |
 
@@ -88,7 +100,8 @@ NAT Gateway, EC2, RDS는 켜져 있는 시간만큼 비용이 나옵니다. 항�
 | DB 스택 삭제 | 없음 | **RDS 전체.** 데이터를 지키려고 남기게 설정함 | RDS 화면에서 삭제 방지를 끄고 DB를 삭제 |
 | RDS 삭제 | DB와 저장 공간 | 마지막 스냅샷, 직접 만든 스냅샷, 남기기로 고른 자동 백업 | 필요 없는 스냅샷과 남은 백업을 직접 삭제 |
 | DB 복원 | 없음 | 새 DB와 예전 DB(`-old`) 두 개의 비용 | 확인한 뒤 예전 DB 삭제 |
-| 녹음 S3 스택 삭제 (만들 예정) | 없음 | 버킷과 파일의 저장 비용. 남기게 설정할 예정 | 파일을 지우고 버킷 삭제 |
+| CloudFront 스택 삭제 | CloudFront, 화면용 S3 | 없음. S3에 파일이 남아 있으면 삭제가 실패하고 저장 비용이 계속 나옴 | S3 파일을 먼저 지우고 스택 삭제 |
+| 녹음 S3 스택 삭제 | 없음 | 버킷과 파일의 저장 비용. 남기게 설정함 | 파일을 지우고 버킷 삭제. 되살릴 수 없음 |
 | CloudWatch 연결 해제 (만들 예정) | 새 로그 수집 | 이미 쌓인 로그의 저장 비용 | 로그 그룹 삭제 |
 
 - 지운 달에도 그때까지 쓴 비용과 세금은 청구됩니다. 비용 알림은 리소스를 멈추지 않고, 하루 정도 늦을 수 있습니다.

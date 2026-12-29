@@ -42,6 +42,8 @@ jobs:
       EMAIL_HOST_USER: ci-only
       EMAIL_HOST_PASSWORD: ci-only
       EMAIL_FROM: no-reply@example.com
+      RECORDING_STORAGE: s3
+      RECORDING_BUCKET: ci-only
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,11 +55,11 @@ jobs:
           enable-cache: true
       - name: Install without dev packages
         run: uv sync --locked
-      - name: PDF packages are not installed
+      - name: Development packages are not installed
         run: |
           uv run --locked python -c "
           from importlib.util import find_spec
-          found = [name for name in ['pdfplumber', 'pdfminer', 'pypdfium2', 'PIL'] if find_spec(name)]
+          found = [name for name in ['pdfplumber', 'pdfminer', 'pypdfium2', 'PIL', 'moto'] if find_spec(name)]
           assert not found, found
           "
       - name: Server starts

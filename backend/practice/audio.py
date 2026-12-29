@@ -3,7 +3,11 @@
 파일 이름과 브라우저가 알려 준 종류, 길이는 믿지 않고 내용을 직접 읽는다.
 """
 
+import re
 import wave
+from typing import NamedTuple
+
+from django.http import HttpResponse
 
 from config.api import ApiError
 
@@ -48,3 +52,40 @@ def measure_wav(file):
     except (wave.Error, EOFError, ValueError):
         return None
     return -(-count * 1000 // RATE)
+
+
+class Part(NamedTuple):
+    """보낼 부분. start부터 end까지(end 포함)"""
+
+    status: int
+    start: int
+    end: int
+    size: int
+
+
+def find_part(wanted, size):
+    """Range 헤더가 가리키는 부분. 읽을 수 없는 헤더면 전체(200), 파일보다 뒤를 달라고 하면 416
+
+    Safari는 부분 요청(206)에 답하지 않으면 재생하지 않는다.
+    """
+    whole = Part(200, 0, size - 1, size)
+    found = re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})", wanted, re.ASCII)
+    if not found or not any(found.groups()):  # 여러 부분을 한꺼번에 요청하면 전체를 보낸다.
+        return whole
+    first, last = found.groups()
+    start = int(first) if first else max(size - int(last), 0)  # bytes=-5는 마지막 5바이트
+    end = min(int(last), size - 1) if first and last else size - 1
+    if first and last and int(last) < start:  # 틀린 범위는 무시하고 전체를 보낸다.
+        return whole
+    return Part(416 if start >= size else 206, start, end, size)
+
+
+def respond(name, part, content):
+    """녹음을 보내는 응답"""
+    headers = {"Accept-Ranges": "bytes"}
+    if part.status == 416:
+        return HttpResponse(status=416, headers={"Content-Range": f"bytes */{part.size}"})
+    if part.status == 206:
+        headers["Content-Range"] = f"bytes {part.start}-{part.end}/{part.size}"
+    kind = CONTENT_TYPES[name.rpartition(".")[2]]
+    return HttpResponse(content, content_type=kind, status=part.status, headers=headers)

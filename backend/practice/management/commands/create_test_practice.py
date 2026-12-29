@@ -1,6 +1,5 @@
 from datetime import datetime, time, timedelta
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -8,7 +7,7 @@ from django.utils import timezone
 from accounts import consents, deletion
 from accounts.local_only import TEST_MEMBERS, get_test_member, is_test_text, require_test_db
 from accounts.models import ConsentRecord
-from practice import rubric
+from practice import rubric, storage
 from practice.models import Attempt, EvaluationResult
 from practice.records import SYDNEY
 
@@ -35,13 +34,13 @@ ATTEMPTS = [
 
 # TODO(TEMP): views.py의 테스트용 API와 run_test_evaluation이 함께 쓴다. 둘 다 지우면 삭제
 def require_test_practice(user, consent):
-    """로컬 테스트 DB, 로컬 저장소, 테스트 회원, 테스트용 녹음 동의가 모두 맞지 않으면 멈춘다.
+    """테스트 DB, 그 환경의 녹음 저장소, 테스트 회원, 테스트용 녹음 동의가 모두 맞지 않으면 멈춘다.
 
     요청을 받은 뒤에 바뀔 수 있으므로, 회원을 잠근 채로 저장하기 직전에도 부른다.
     """
     require_test_db()
-    if settings.RECORDING_STORAGE != "local":
-        raise CommandError("backend/.env의 RECORDING_STORAGE가 local일 때만 실행할 수 있습니다.")
+    if not storage.is_ready():
+        raise CommandError("RECORDING_STORAGE가 내 컴퓨터에서는 local, 공용 개발 서버에서는 s3여야 합니다.")
     if user.username not in TEST_MEMBERS:
         raise CommandError("테스트 회원이 아닙니다.")
     get_test_member(user.username)

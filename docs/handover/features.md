@@ -10,7 +10,7 @@
 | [동의](#동의) | 구현됨. 실제 약관은 없음 | 회원·기록 | `backend/accounts/consents.py`, `frontend/src/pages/terms` |
 | [마이페이지와 연습 기록](#마이페이지와-연습-기록) | 구현됨 | 회원·기록 | `backend/practice/records.py`, `frontend/src/pages/my` |
 | [녹음 제출과 평가](#녹음-제출과-평가): 상태와 결과 저장 | 개발용 | 회원·기록 | `backend/practice/attempts.py`, `rubric.py` |
-| [녹음 제출과 평가](#녹음-제출과-평가): 녹음 파일, STT, 평가 | 파일 처리는 개발용. STT와 평가는 없음 | 녹음·AI 평가. S3 공통 설정은 회원·기록 | `backend/practice/recordings.py`, `audio.py`, `storage.py` |
+| [녹음 제출과 평가](#녹음-제출과-평가): 녹음 파일, STT, 평가 | 파일 처리는 개발용(S3는 미검증). STT와 평가는 없음 | 녹음·AI 평가. S3 공통 설정은 회원·기록 | `backend/practice/recordings.py`, `audio.py`, `storage.py`, `s3.py` |
 | [탈퇴](#탈퇴) | 요청과 취소만 구현됨. 실제 삭제는 없음 | 회원·기록. 녹음과 문의를 지우는 기능은 각 담당 | `backend/accounts/deletion.py`, `deletion_code.py` |
 | [관리자 로그인과 회원 조회](#관리자-로그인과-회원-조회) | 구현됨 | 회원·기록 | `backend/accounts/admin_*.py`, `frontend/admin` |
 | [콘텐츠](#콘텐츠) | 구현됨. Neo4j가 있어야 함 | 공통·콘텐츠 | `backend/contents/catalog.py`, `admin_catalog.py`, `member_catalog.py` |
@@ -81,12 +81,15 @@
 | 점수와 활동을 저장하지 않고 조회할 때 계산 | 기록과 값이 어긋나지 않음 |
 | 날짜는 UTC로 저장하고 `Australia/Sydney`로 집계 | 서머타임이 있어도 하루의 경계가 맞음 |
 | 남의 기록과 없는 기록에 똑같이 404 | 기록이 있는지도 알 수 없음 |
+| 재생할 때마다 서버가 로그인, 탈퇴, 동의 철회를 확인하고 소리를 보냄 | 이미 받은 재생 주소도 철회나 로그아웃 뒤에 바로 막힘. 철회 중 재생 차단은 기관 승인 전의 임시 기준 |
+| 철회, 로그아웃, 탈퇴 요청을 하면 화면이 소리를 멈추고 비움. 다른 탭도 같음 | 서버는 브라우저가 이미 받은 소리를 멈출 수 없음 |
 
 | 코드 | 하는 일 |
 |---|---|
 | `backend/practice/records.py` | 점수, 활동, 목록 계산 |
-| `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView` |
-| `frontend/src/pages/my` | 마이페이지와 기록 화면 |
+| `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView`(재생 주소), `RecordingView`(소리) |
+| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts` |
+| `frontend/src/session/stopSound.ts` | 소리 멈추기, 다른 탭에 알리기. **녹음을 재생하는 화면을 새로 만들면 `onStopSound`를 연결** |
 
 기준: [database.md](../policies/database.md) 6장
 
@@ -102,13 +105,20 @@
 | 외부로 보내기 직전과 저장 직전에 동의를 다시 확인 | 분석 중에 철회하거나 탈퇴하면 멈춤 |
 | 종합 점수는 서버가 계산 | 평가 모델이 바뀌어도 계산 방법이 같음 |
 | 상태와 점수는 `attempts.py`에서만 변경 | 확인을 빠뜨리는 길이 생기지 않음 |
+| 보관할 녹음은 복사를 확인하고 DB를 바꾼 뒤 임시 파일을 지움 | 어디에서 멈춰도 녹음이 남음 |
+| S3에서는 같은 이름을 덮어쓰지 않음 | 동시에 저장해도 기존 녹음이 사라지지 않음 |
+| Save를 고른 녹음은 처음부터 `saving/`에 저장 | 옮기지 못한 채 시간이 지나도 S3의 7일 규칙에 지워지지 않음 |
+| 버킷이 지금 DB의 것이 아니면 저장, 재생, 정리를 모두 멈춤 | DB를 복원하거나 잘못 연결해도 녹음을 잃거나, 막은 녹음이 다시 열리지 않음 |
 
 | 코드 | 하는 일 |
 |---|---|
 | `backend/practice/attempts.py` | `submit`, `start`, `send`, `save_result`, `retry`, `fail_late`, `stop_all` |
 | `backend/practice/rubric.py` | 평가 항목, 비중, 횟수·시간 제한. 모두 확정 전의 제안 값 |
 | `backend/practice/audio.py` | 형식, 크기, 길이 확인 |
-| `backend/practice/recordings.py`, `storage.py` | 저장, 이동, 삭제, 임시 재생 주소 |
+| `backend/practice/recordings.py` | 저장, 이동, 삭제, 정리할 녹음 찾기, 재생 |
+| `backend/practice/storage.py`, `s3.py` | 저장소 고르기, 로컬 폴더, S3. 오류를 파일 없음, 권한, 장애로 구분 |
+| `backend/practice/bucket_owner.py` | 버킷과 DB가 맞는지 확인 |
+| `clear_recordings`, `check_recording_storage` 명령 | 정리, 실제 S3 확인 |
 | `frontend/src/services/api/practice.ts`, `pages/dev/AttemptPanel.tsx` | API 호출, 개발용 확인 화면 |
 
 ```text
@@ -117,9 +127,21 @@
      → 녹음 보관 또는 삭제
 ```
 
+**정식 제출 API를 만들 때**: 회원의 저장 선택을 `recordings.hold()`와 `attempts.submit()`에 **같은 `save_original` 값**으로 넘깁니다.
+
+```python
+save_original = ...  # 회원의 선택. Save면 True, Feedback only면 False
+with recordings.hold(file, save_original=save_original) as upload, auth.lock_request(self):
+    attempt = attempts.submit(request.user, upload, save_original=save_original, ...)
+```
+
+- `hold()`는 이 값으로 폴더를 고르고, `submit()`은 DB에 저장합니다. 다르면 Save를 고른 녹음이 7일 뒤 지워지는 폴더에 들어갈 수 있습니다.
+- 값이 다르면 `submit()`이 `ValueError`로 멈추고 파일과 연습을 남기지 않습니다. 회원에게는 500이 나가므로 화면을 연결하기 전에 두 선택을 모두 시험합니다.
+- 예는 `backend/practice/views.py`의 `AttemptsView`에 있습니다.
+
 **실제 STT와 AI 평가를 붙일 때**: 분석 작업이 `start()`, `send()`, `save_result()`를 차례로 부릅니다. 점수나 상태를 DB에 직접 쓰지 않습니다. 함수의 역할과 상태는 [backend.md](../policies/backend.md) 6장에 있습니다.
 
-없는 것: 실제 STT·평가, 분석을 실행할 도구, 전사문 테이블, S3, `fail_late()`를 부르는 정기 작업
+없는 것: 실제 STT·평가, 분석을 실행할 도구, 전사문 테이블, `fail_late()`를 부르는 정기 작업. S3는 코드가 있고 실제 AWS에서는 미검증입니다. 만들고 확인하는 방법은 [infra/aws/README.md](../../infra/aws/README.md#녹음)에 있습니다.
 
 ## 탈퇴
 
@@ -167,7 +189,7 @@
 
 ## 콘텐츠
 
-**되는 것**: 관리자의 동작 등록·수정(교재명, 큐잉 문구, 영상 주소, 공개 여부), 회원의 공개 동작 목록·검색·상세
+**되는 것**: 관리자의 동작 등록·수정(교재명, 큐잉 문구, 영상과 자막 주소, 영어 스크립트, 공개 여부), 회원의 공개 동작 목록·검색·상세와 영상 재생
 
 | 코드 | 하는 일 |
 |---|---|
@@ -182,7 +204,7 @@
           → 공개로 저장 → 회원 목록·검색·상세에 표시
 ```
 
-- 회원 API가 보내는 것은 동작 ID, 이름, 기구입니다. 교재명, 큐잉 문구, 영상 주소는 아직 보내지 않습니다.
+- 회원 API가 보내는 것은 동작 ID, 이름, 기구입니다. 상세에서는 영상을 공개로 설정한 동작만 영상 주소, 자막 주소, 영어 스크립트도 보냅니다. 교재명과 큐잉 문구는 보내지 않습니다.
 - `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`가 모두 비어 있으면 로컬에서는 시험용 동작 1개가 나오고, 배포 서버에서는 503입니다. 일부만 있으면 어디서나 503입니다. `.env.example`에는 앞의 두 값이 적혀 있어, 그대로 복사하면 로컬도 503입니다.
 - 콘텐츠를 지우는 API는 없습니다.
 
