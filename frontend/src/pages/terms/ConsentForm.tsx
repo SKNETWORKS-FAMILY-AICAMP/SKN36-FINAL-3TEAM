@@ -6,9 +6,9 @@ import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import { LoadingView } from '../../components/StatusView'
+import { useConsentSubmit } from '../../components/useConsentSubmit'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { getCurrentConsents } from '../../services/api/auth'
-import { getErrorCode } from '../../services/api/client'
 import { useLoad } from '../../services/useLoad'
 import type { ConsentAgreement, ConsentDocument, MemberConsentKind } from '../../types/session'
 import styles from './ConsentForm.module.css'
@@ -64,8 +64,10 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
   const [read, setRead] = useState<MemberConsentKind[]>([])
   const [checked, setChecked] = useState<MemberConsentKind[]>([])
   const [openKind, setOpenKind] = useState<MemberConsentKind | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-  const [errorCode, setErrorCode] = useState<string | null>(null)
+  const { submitting, errorCode, submit } = useConsentSubmit(
+    () => onAgree(required.map(({ kind, version }) => ({ kind, version, agreed: true }))),
+    onVersionChanged,
+  )
 
   const openDocument = required.find(({ kind }) => kind === openKind)
 
@@ -80,19 +82,6 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
     setRead((now) => [...now, openKind])
     if (agree) setChecked((now) => [...now.filter((item) => item !== openKind), openKind])
     setOpenKind(null)
-  }
-
-  async function handleSubmit() {
-    setSubmitting(true)
-    setErrorCode(null)
-    try {
-      await onAgree(required.map(({ kind, version }) => ({ kind, version, agreed: true })))
-    } catch (error) {
-      const code = getErrorCode(error)
-      if (code === 'CONSENT_VERSION_CHANGED') onVersionChanged()
-      else setErrorCode(code)
-    }
-    setSubmitting(false)
   }
 
   return (
@@ -138,7 +127,7 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
         <Button
           disabled={checked.length !== required.length}
           loading={submitting}
-          onClick={() => void handleSubmit()}
+          onClick={() => void submit()}
         >
           {t('terms.submit')}
         </Button>
