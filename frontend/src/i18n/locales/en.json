@@ -4,12 +4,17 @@
     "body": "Message",
     "send": "Send inquiry",
     "invalid": "Enter up to 2,000 characters.",
-    "sent": "Inquiry sent.",
+    "sent": "Inquiry sent. You can read the reply here.",
     "history": "My inquiries",
-    "empty": "No inquiries yet.",
+    "empty": "No inquiries yet",
     "pending": "Awaiting a reply",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "placeholder": "Describe your question…",
+    "count": "{{length}} / {{max}} characters",
+    "answered": "Answered",
+    "answer": "Reply from United Pilates",
+    "pages": "Pages"
   },
   "language": {
     "label": "Language",
@@ -226,9 +231,24 @@
     "version": "Consent version: {{version}}",
     "agreeAction": "Agree & start"
   },
-  "help": {"empty": "No FAQs are available yet."},
-  "content": {"source": "Textbook source", "pages": "Page(s) {{pages}}", "englishCaptions": "English captions", "englishScript": "English transcript", "videoUnavailable": "There is no video for this movement yet.", "videoError": "This video could not be played.", "captionsError": "English captions could not be loaded."},
-  "search": { "resultFor": "Results for “{{query}}”", "noResults": "No results found." },
+  "help": {
+    "empty": "No FAQs are available yet",
+    "faq": "Frequently asked",
+    "more": "Still need help?"
+  },
+  "content": {
+    "source": "Textbook source",
+    "pages": "Page(s) {{pages}}",
+    "englishCaptions": "English captions",
+    "englishScript": "English transcript",
+    "videoUnavailable": "There is no video for this movement yet.",
+    "videoError": "This video could not be played.",
+    "captionsError": "English captions could not be loaded."
+  },
+  "search": {
+    "resultFor": "Results for “{{query}}”",
+    "noResults": "No results found."
+  },
   "status": {
     "loading": "Loading…",
     "preparingTitle": "This page is coming soon",
@@ -248,5 +268,11 @@
     "cancel": "Cancel",
     "close": "Close",
     "signOut": "Sign out"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "description": "What you have written will be lost.",
+    "stay": "Keep writing",
+    "leave": "Leave"
   }
 }

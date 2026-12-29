@@ -62,7 +62,7 @@ export default function SettingsPage() {
         </li>
         <li>
           <Link to="/help">
-            <Icon name="mail" size={22} />
+            <Icon name="help" size={22} />
             <span>{t('page.help')}</span>
             <Icon name="chevron" size={20} />
           </Link>

@@ -5,6 +5,7 @@ import Brand from '../components/Brand'
 import Icon from '../components/Icon'
 import LanguageSelect from '../components/LanguageSelect'
 import SearchForm from '../components/SearchForm'
+import { askBeforeLeaving } from '../components/useLeaveGuard'
 import { useSession } from '../session/context'
 import styles from './TopBar.module.css'
 import { useRouteInfo } from './useRouteInfo'
@@ -82,7 +83,7 @@ function AccountMenu() {
         <Link to="/settings" onClick={() => setOpen(false)}>{t('topbar.settings')}</Link>
         <Link to="/help" onClick={() => setOpen(false)}>{t('topbar.help')}</Link>
         <LanguageSelect />
-        <button type="button" onClick={() => void handleSignOut()}>{t('action.signOut')}</button>
+        <button type="button" onClick={() => askBeforeLeaving(() => void handleSignOut())}>{t('action.signOut')}</button>
         {failed && <p role="alert">{t('error.SERVER_ERROR')}</p>}
       </div>
     </div>

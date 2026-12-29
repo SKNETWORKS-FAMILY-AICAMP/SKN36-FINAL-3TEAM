@@ -1,0 +1,120 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { readMockState, updateMockState } from '../mocks/state'
+import { openPage, setupPageTest, waitForPath } from '../test/page'
+
+// 도움말, 1:1 문의와 작성 중인 내용을 지키는 확인 창
+
+setupPageTest()
+
+const member = { account: 'up', username: 'student', agreed: { terms: 'v1', privacy: 'v1' } } as const
+
+function inquiry(number: number, answer: string | null = null) {
+  return { id: String(number), body: `Question ${number}`, createdAt: '2026-12-28T02:00:00Z', answer }
+}
+
+async function writeDraft() {
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
+  fireEvent.change(field, { target: { value: 'Draft question' } })
+  return field
+}
+
+function isAsking() {
+  return document.querySelector('dialog[open]')?.textContent?.includes('Leave without saving?') ?? false
+}
+
+/** 새로고침하거나 탭을 닫을 때 브라우저가 물어보는지 */
+function asksOnReload() {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+it('도움말에서 질문을 보고 1:1 문의로 갈 수 있다', async () => {
+  updateMockState(member)
+  await openPage('/help')
+  await screen.findByText('Where can I find my practice history?')
+  fireEvent.click(screen.getByRole('link', { name: '1:1 inquiries' }))
+  await waitForPath('/my/inquiries')
+})
+
+it('답변 대기와 완료를 구분하고, 20개가 넘으면 페이지를 넘긴다', async () => {
+  updateMockState({
+    ...member,
+    inquiries: { student: [inquiry(21, 'Our reply'), ...Array.from({ length: 20 }, (_, index) => inquiry(20 - index))] },
+  })
+  await openPage('/my/inquiries')
+  const answered = (await screen.findByText('Question 21')).closest('li')!
+  expect(within(answered).getByText('Answered')).toBeTruthy()
+  expect(within(answered).getByText('Our reply')).toBeTruthy()
+  expect(within(screen.getByText('Question 20').closest('li')!).getByText('Awaiting a reply')).toBeTruthy()
+  expect(screen.queryByText('Question 1')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await screen.findByText('Question 1')
+  expect(screen.getByText('2 / 2')).toBeTruthy()
+})
+
+it('연결이 끊기면 이유를 알리고 쓴 글을 남긴다', async () => {
+  updateMockState(member)
+  await openPage('/my/inquiries')
+  const field = await writeDraft()
+  expect(screen.getByText('14 / 2000 characters')).toBeTruthy()
+  await screen.findByText('No inquiries yet')
+  updateMockState({ failure: 'network' })
+  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  await screen.findByText('Could not connect. Check your internet connection and try again.')
+  expect(field.value).toBe('Draft question')
+})
+
+it('쓰던 글이 있으면 메뉴, 뒤로 가기, 새로고침 전에 묻고, 등록한 뒤에는 묻지 않는다', async () => {
+  updateMockState(member)
+  await openPage('/help')
+  fireEvent.click(await screen.findByRole('link', { name: '1:1 inquiries' }))
+  const field = await writeDraft()
+  expect(asksOnReload()).toBe(true)
+
+  act(() => window.history.back())
+  await waitFor(() => expect(isAsking()).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep writing' }))
+  await waitFor(() => expect(isAsking()).toBe(false))
+  expect(window.location.pathname).toBe('/my/inquiries')
+  expect(field.value).toBe('Draft question')
+
+  fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
+  await waitFor(() => expect(isAsking()).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+  await waitForPath('/practice')
+
+  await openPage('/my/inquiries')
+  await writeDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  await screen.findByText('Inquiry sent. You can read the reply here.')
+  expect(asksOnReload()).toBe(false)
+  fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
+  await waitForPath('/practice')
+})
+
+it('쓰던 글이 있으면 로그아웃하기 전에 묻는다', async () => {
+  updateMockState(member)
+  await openPage('/my/inquiries')
+  await writeDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(isAsking()).toBe(true)
+  expect(readMockState().account).toBe('up')
+  fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+  await waitForPath('/')
+})
+
+it('이용 중에 로그인이 끝나면 묻지 않고 첫 화면으로 보낸다', async () => {
+  updateMockState(member)
+  await openPage('/my/inquiries')
+  await writeDraft()
+  updateMockState({ account: null })
+  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  await waitForPath('/')
+  await screen.findByText(/You have been signed out/)
+  expect(isAsking()).toBe(false)
+})
