@@ -517,14 +517,16 @@ function holdSave() {
   return () => act(async () => release())
 }
 
+const faq = { id: '1', question_en: 'How?', answer_en: 'So', question_ko: '', answer_ko: '', question_zh: '', answer_zh: '', sort_order: 0 }
+
 const asksOnReload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 const dialogTitle = () => document.querySelector('dialog[open] h2')?.textContent
 
 it('저장하는 중에 나가려고 하면 묻고, 저장이 끝나면 화면에 남아 결과를 보여 준다', async () => {
   await signIn()
-  updateMockState({ contents: [content] })
-  await openPage('/contents')
-  press(await screen.findByRole('button', { name: /First/ }))
+  updateMockState({ faqs: [faq] })
+  await openPage('/contents/faqs')
+  press(await screen.findByRole('button', { name: /How/ }))
   // 고치지 않고 저장해도 결과가 나올 때까지는 묻습니다.
   const release = holdSave()
   await pressButton('저장')
@@ -537,9 +539,9 @@ it('저장하는 중에 나가려고 하면 묻고, 저장이 끝나면 화면�
   expect(dialogTitle()).toBe('아직 저장하고 있어요')
 
   await release()
-  await screen.findByText('콘텐츠를 저장했어요.')
+  await screen.findByText('FAQ를 저장했어요.')
   await waitFor(() => expect(dialogTitle()).toBeUndefined())
-  expect(window.location.pathname).toBe('/contents')
+  expect(window.location.pathname).toBe('/contents/faqs')
   expect(asksOnReload()).toBe(false)
   press(screen.getByRole('link', { name: '문의' }))
   await screen.findByRole('heading', { name: '문의 관리' })
@@ -587,6 +589,7 @@ it('저장하는 중에 로그인이 끝나면 묻지 않고 로그인 화면으
   updateMockState({ contents: [content] })
   await openPage('/contents')
   press(await screen.findByRole('button', { name: /First/ }))
+  type('name', 'Changed')
   const release = holdSave()
   await pressButton('저장')
   await wait(17 * MINUTE)
@@ -640,11 +643,15 @@ it.each(editors)('$screenName: 저장에 실패하면 쓴 내용을 두고, 다�
   fill()
   updateMockState({ failure: 'server' })
   await pressButton('저장')
-  await screen.findByText('문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
   expect(document.querySelector<HTMLInputElement>(`input[name="${nameField}"]`)!.value).toBe('Sample')
   expect(asksOnReload()).toBe(true)
 
   updateMockState({ failure: 'none' })
+  // 콘텐츠 화면은 목록도 불러오지 못했으면 목록을 다시 불러온 뒤에 저장합니다.
+  const retry = screen.queryByRole('button', { name: '다시 시도' })
+  if (retry) press(retry)
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(false))
   await pressButton('저장')
   await screen.findByText(saved)
   await screen.findByRole('button', { name: item })
@@ -707,4 +714,174 @@ it('콘텐츠와 FAQ는 서로 다른 입력 조건과 오류 문구를 쓴다',
   await pressButton('저장')
   await screen.findByText(/번역을 추가할 때도 질문과 답변을 함께/)
   expect(countSaves()).toBe(before + 1)
+})
+
+const sentChanges = () => server.mock.calls.filter(([method]) => method === 'PATCH').map(([, , body]) => body)
+
+it('콘텐츠를 수정하면 바뀐 항목만 보내, 다른 화면에서 고친 항목을 덮어쓰지 않는다', async () => {
+  await signIn()
+  // 화면이 바꾸는 줄바꿈과 앞뒤 공백은 고친 것이 아닙니다.
+  updateMockState({ contents: [{ ...content, englishScript: ' Inhale.\r\nExhale. ', sourcePageStart: 3, sourcePageEnd: 4 }] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  type('textbookTitle', 'Mine')
+  type('sourcePageEnd', '')
+  press(screen.getByRole('checkbox', { name: '회원 목록과 검색에 공개' }))
+  updateMockState({ contents: [{ ...readMockState().contents![0], cueing: 'From another tab' }] })
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(sentChanges()).toEqual([{ textbookTitle: 'Mine', sourcePageEnd: null, published: false }])
+  expect(readMockState().contents![0]).toMatchObject({ cueing: 'From another tab', textbookTitle: 'Mine' })
+  expect(screen.getByLabelText<HTMLTextAreaElement>('큐잉 문구').value).toBe('From another tab')
+})
+
+it('바뀐 내용이 없으면 콘텐츠를 보내지 않는다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  type('name', 'Changed')
+  type('name', 'First')
+  await pressButton('저장')
+  await screen.findByText('바뀐 내용이 없어요.')
+  expect(sentChanges()).toEqual([])
+})
+
+it('저장됐는지 모르는 항목은 원래 값으로 되돌려도 다시 보낸다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  server.mockImplementation(async (method, ...rest) => {
+    const response = await mockFetch(method, ...rest)
+    if (method !== 'GET') throw new TypeError('connection lost')
+    return response
+  })
+  type('name', 'Changed')
+  await pressButton('저장')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+  server.mockImplementation(mockFetch)
+  type('name', 'First')
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(readMockState().contents![0].name).toBe('First')
+})
+
+/** 다음 저장 한 번을 응답 없이 끝냅니다. reached가 true이면 서버에는 저장됩니다. */
+function loseSave(reached: boolean) {
+  server.mockImplementation(async (method, ...rest) => {
+    if (method === 'GET') return mockFetch(method, ...rest)
+    server.mockImplementation(mockFetch)
+    if (reached) await mockFetch(method, ...rest)
+    throw new TypeError('connection lost')
+  })
+}
+
+const elsewhere = (changes: object) =>
+  updateMockState({ contents: [{ ...readMockState().contents![0], ...changes }] })
+
+async function saveWithoutAnswer(reached: boolean) {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  loseSave(reached)
+  type('name', 'Mine')
+  await pressButton('저장')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+}
+
+it.each([true, false])('응답이 끊긴 뒤 다른 곳에서 같은 항목이 바뀌면 다시 저장해도 덮어쓰지 않는다 (저장됨: %s)', async (reached) => {
+  await saveWithoutAnswer(reached)
+  elsewhere({ name: 'Theirs' })
+  const sent = sentChanges().length
+  await pressButton('저장')
+  await screen.findByText(/그 사이에 다른 곳에서 바뀐 항목이 있어요/)
+  expect(sentChanges().length).toBe(sent)
+  expect(readMockState().contents![0].name).toBe('Theirs')
+})
+
+it('저장되지 않은 것을 확인하면 다시 보내고, 다른 항목의 변경은 그대로 둔다', async () => {
+  await saveWithoutAnswer(false)
+  elsewhere({ cueing: 'Theirs' })
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(sentChanges().at(-1)).toEqual({ name: 'Mine' })
+  expect(readMockState().contents![0]).toMatchObject({ name: 'Mine', cueing: 'Theirs' })
+})
+
+it('저장이 이미 반영됐으면 다시 보내지 않는다', async () => {
+  await saveWithoutAnswer(true)
+  await screen.findByRole('button', { name: /Mine/ })
+  const sent = sentChanges().length
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(sentChanges().length).toBe(sent)
+})
+
+it('서버가 저장하지 못했다고 알리면 저장 실패로, 확인하지 못했다고 알리면 미확인으로 보여 준다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  const answer = (details: unknown) => server.mockImplementation(async (method, ...rest) =>
+    method === 'GET' ? mockFetch(method, ...rest)
+      : new Response(JSON.stringify({ code: 'TEMPORARILY_UNAVAILABLE', details }), { status: 503 }))
+  type('name', 'Mine')
+  answer(null)
+  await pressButton('저장')
+  await screen.findByText('지금은 이용할 수 없어요. 잠시 뒤 다시 시도해 주세요.')
+  answer({ save: 'unconfirmed' })
+  await pressButton('저장')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+})
+
+it.each(['끊김', '500', '목록에 없음'])('저장 미확인 뒤 최신 내용을 읽지 못하면 수정 요청을 보내지 않는다 (%s)', async (kind) => {
+  await saveWithoutAnswer(false)
+  await screen.findByRole('button', { name: /First/ })
+  if (kind === '목록에 없음') updateMockState({ contents: [] })
+  else server.mockImplementation(async (method, ...rest) => {
+    if (method !== 'GET') return mockFetch(method, ...rest)
+    if (kind === '끊김') throw new TypeError('connection lost')
+    return new Response('{}', { status: 500 })
+  })
+  const sent = sentChanges().length
+  await pressButton('저장')
+  await screen.findByText(/최신 내용을 불러오지 못해 저장하지 않았어요/)
+  expect(sentChanges().length).toBe(sent)
+})
+
+it('다시 저장할 때 새로 고친 항목도 그 사이에 바뀌었으면 보내지 않는다', async () => {
+  await saveWithoutAnswer(false)
+  elsewhere({ cueing: 'Theirs' })
+  fireEvent.change(document.querySelector('textarea[name="cueing"]')!, { target: { value: 'Mine too' } })
+  const sent = sentChanges().length
+  await pressButton('저장')
+  await screen.findByText(/그 사이에 다른 곳에서 바뀐 항목이 있어요/)
+  expect(sentChanges().length).toBe(sent)
+  expect(readMockState().contents![0].cueing).toBe('Theirs')
+})
+
+it('두 번 보낸 값 중 먼저 보낸 값이 반영돼 있어도 내 값으로 본다', async () => {
+  await saveWithoutAnswer(false)
+  loseSave(false)
+  type('name', 'Mine 2')
+  await pressButton('저장')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+  elsewhere({ name: 'Mine' }) // 첫 요청이 늦게 반영된 경우
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(readMockState().contents![0].name).toBe('Mine 2')
+})
+
+it('값이 없는(null) 글자 항목은 고치지 않았으면 보내지 않는다', async () => {
+  await signIn()
+  const empty = { textbookTitle: null, textbookEdition: null, cueing: null, videoUrl: null, captionsUrl: null, englishScript: null }
+  updateMockState({ contents: [{ ...content, ...empty } as unknown as typeof content] })
+  await openPage('/contents')
+  await pressButton(/First/)
+  type('name', 'Mine')
+  await pressButton('저장')
+  await screen.findByText('콘텐츠를 저장했어요.')
+  expect(sentChanges().at(-1)).toEqual({ name: 'Mine' })
 })

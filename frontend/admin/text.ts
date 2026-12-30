@@ -1,3 +1,4 @@
+import { ApiError, getErrorCode } from '../src/services/api/client'
 import { formatDateTime as formatInSydney } from '../src/components/format'
 import type { DeletionItem, DeletionStatus, Member } from './types'
 
@@ -61,9 +62,14 @@ export function getInvalidStateText(details: unknown) {
   return invalidStateText[reason] ?? '요청 상태가 바뀌어 처리하지 못했어요.'
 }
 
-/** 연결이 끊기면 서버에 저장됐는지 알 수 없습니다. */
-export function getSaveErrorText(code: string) {
-  return code === 'NETWORK_ERROR'
-    ? '저장됐는지 확인하지 못했어요. 목록에서 확인한 뒤 다시 저장해 주세요.'
-    : getErrorText(code)
+/**
+ * 저장에 실패한 것이 아니라 저장됐는지 알 수 없는 경우입니다.
+ * 연결이 끊겼거나, 서버가 도중에 오류를 냈거나, 서버가 확인하지 못했다고 알린 경우입니다.
+ */
+export function isUnconfirmed(error: unknown) {
+  const code = getErrorCode(error)
+  if (code === 'NETWORK_ERROR' || code === 'SERVER_ERROR') return true
+  return error instanceof ApiError && (error.details as { save?: string } | null)?.save === 'unconfirmed'
 }
+
+export const unconfirmedText = '저장됐는지 확인하지 못했어요. 목록에서 확인한 뒤 다시 저장해 주세요.'

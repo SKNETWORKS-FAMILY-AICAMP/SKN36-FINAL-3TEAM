@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import serializers
 from rest_framework.response import Response
 
@@ -5,6 +7,8 @@ from accounts import admin_auth, admin_log
 from config.api import ApiError, PageSerializer
 
 from . import catalog
+
+logger = logging.getLogger(__name__)
 
 
 class ContentSerializer(serializers.Serializer):
@@ -56,7 +60,12 @@ def save_content(view, tx, statement, motion_id, fields, action):
         action, admin=view.request.user, request=view.request,
         target_ref=("motion", motion_id),
     )
-    tx.commit()
+    try:
+        tx.commit()
+    except Exception as error:
+        # 저장됐는데 답만 못 받았을 수 있어, 저장하지 못한 것과 구분해 알려 준다.
+        logger.warning("Content catalog unavailable (%s)", type(error))
+        raise ApiError(503, "TEMPORARILY_UNAVAILABLE", details={"save": "unconfirmed"}) from error
     return item
 
 
