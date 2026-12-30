@@ -184,7 +184,8 @@ NEO4J_USER = os.environ.get('NEO4J_USER', '')
 NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', '')
 NEO4J_DATABASE = os.environ.get('NEO4J_DATABASE', 'neo4j')
 MEMBER_CHAT_RETRIEVAL = os.environ.get('MEMBER_CHAT_RETRIEVAL', '').lower() == 'true'
-MEMBER_CHAT_MODEL = os.environ.get('MEMBER_CHAT_MODEL', 'qwen3:8b')
+OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '').strip()
+OPENAI_CHAT_MODEL = os.environ.get('OPENAI_CHAT_MODEL') or 'gpt-6-luna'
 
 
 # 관리자 (docs/policies/security.md 2장)
@@ -278,6 +279,8 @@ LOGGING = {
     },
     'loggers': {
         'django.server': {'handlers': ['server'], 'level': 'INFO', 'propagate': False},
+        # 모델 이름, 토큰 수, 걸린 시간만 남긴다. 질문과 답변은 남기지 않는다.
+        'contents.chat_usage': {'handlers': ['server'], 'level': 'INFO', 'propagate': False},
     },
 }
 if not DEBUG:

@@ -243,7 +243,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 
 ## 챗봇과 교재 검색
 
-로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 설정을 켜면 승인된 Neo4j 청크를 검색하고 같은 서버의 Ollama로 답변을 생성합니다. 서버가 교재 출처와 공개 동작 상세 링크를 제공합니다. 배포 서버에서 사용하려면 Neo4j와 Ollama 환경을 준비하고 실제 교재의 사용 범위를 확인해야 합니다.
+로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 설정을 켜면 승인된 Neo4j 청크를 검색하고 OpenAI API로 답변을 생성합니다. 서버가 교재 출처와 공개 동작 상세 링크를 제공합니다. 배포 서버에서 사용하려면 Neo4j와 OpenAI 키를 준비하고 실제 교재의 사용 범위를 확인해야 합니다.
 
 | 코드 | 하는 일 |
 |---|---|

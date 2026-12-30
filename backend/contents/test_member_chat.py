@@ -1,7 +1,7 @@
 import io
 import json
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -13,7 +13,18 @@ from accounts.test_consents import add_version
 URL = "/api/v1/chat"
 
 
-@override_settings(DEBUG=True, MEMBER_CHAT_RETRIEVAL=False)
+def model_reply(content, kind="output_text"):
+    key = "text" if kind == "output_text" else "refusal"
+    return io.BytesIO(json.dumps({
+        "output": [
+            {"type": "reasoning", "summary": []},
+            {"type": "message", "content": [{"type": kind, key: content}]},
+        ],
+        "usage": {"input_tokens": 120, "output_tokens": 30},
+    }).encode("utf-8"))
+
+
+@override_settings(DEBUG=True, MEMBER_CHAT_RETRIEVAL=False, OPENAI_API_KEY="test-key", OPENAI_CHAT_MODEL="test-model")
 class MemberChatTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -39,7 +50,7 @@ class MemberChatTests(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.json()["code"], "VALIDATION_ERROR")
 
-    @patch("contents.member_chat.generate_local_answer", return_value="합성 자료에 준비 확인 항목이 있습니다.")
+    @patch("contents.member_chat.generate_answer", return_value="합성 자료에 준비 확인 항목이 있습니다.")
     def test_supported_question_returns_server_source(self, generate):
         self.client.force_login(self.member)
         response = self.ask("헌드레드 준비")
@@ -50,7 +61,7 @@ class MemberChatTests(TestCase):
         })
         generate.assert_called_once()
 
-    @patch("contents.member_chat.generate_local_answer")
+    @patch("contents.member_chat.generate_answer")
     def test_no_evidence_skips_model(self, generate):
         self.client.force_login(self.member)
         response = self.ask("오늘 날씨는 어떻게 되나요?")
@@ -70,10 +81,7 @@ class MemberChatTests(TestCase):
     @patch("contents.member_chat.build_opener")
     def test_malformed_model_json_returns_service_unavailable(self, opener):
         self.client.force_login(self.member)
-        model_reply = {"message": {"content": '{"status":"answered","answer":'}}
-        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
-            json.dumps(model_reply).encode("utf-8")
-        )
+        opener.return_value.open.return_value.__enter__.return_value = model_reply('{"status":"answered","answer":')
         response = self.ask("헌드레드 준비")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
@@ -81,16 +89,50 @@ class MemberChatTests(TestCase):
     @patch("contents.member_chat.build_opener")
     def test_model_answer_missing_returns_service_unavailable(self, opener):
         self.client.force_login(self.member)
-        model_reply = {"message": {"content": json.dumps({"status": "answered"})}}
-        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
-            json.dumps(model_reply).encode("utf-8")
-        )
+        opener.return_value.open.return_value.__enter__.return_value = model_reply('{"status":"answered"}')
         response = self.ask("헌드레드 준비")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
 
+    @patch("contents.member_chat.build_opener")
+    def test_refused_request_hides_key_and_reason(self, opener):
+        self.client.force_login(self.member)
+        for status in (401, 429, 500):
+            body = io.BytesIO(b'{"error": {"message": "Incorrect API key provided: test-key"}}')
+            opener.return_value.open.side_effect = HTTPError("https://example.com", status, "error", {}, body)
+            with self.subTest(status=status), self.assertLogs("contents.member_chat", "WARNING") as logs:
+                response = self.ask("헌드레드 준비")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("test-key", response.content.decode("utf-8") + "".join(logs.output))
+
+    @override_settings(OPENAI_API_KEY="")
+    @patch("contents.member_chat.build_opener")
+    def test_missing_key_skips_request(self, opener):
+        self.client.force_login(self.member)
+        with self.assertLogs("contents.member_chat", "WARNING"):
+            self.assertEqual(self.ask("헌드레드 준비").status_code, 503)
+        opener.assert_not_called()
+
+    @patch("contents.member_chat.build_opener")
+    def test_model_refusal_returns_no_evidence(self, opener):
+        opener.return_value.open.return_value.__enter__.return_value = model_reply("No.", kind="refusal")
+        self.client.force_login(self.member)
+        self.assertEqual(self.ask("헌드레드 준비").json()["code"], "NO_EVIDENCE")
+
+    @patch("contents.member_chat.build_opener")
+    def test_usage_log_has_no_question_or_answer(self, opener):
+        opener.return_value.open.return_value.__enter__.return_value = model_reply(
+            '{"status":"answered","answer":"합성 답변"}'
+        )
+        self.client.force_login(self.member)
+        with self.assertLogs("contents.chat_usage", "INFO") as logs:
+            self.assertEqual(self.ask("헌드레드 준비").json()["answer"], "합성 답변")
+        self.assertIn("model=test-model input_tokens=120 output_tokens=30", logs.output[0])
+        self.assertNotIn("헌드레드", logs.output[0])
+        self.assertNotIn("합성 답변", logs.output[0])
+
     @override_settings(DEBUG=False)
-    @patch("contents.member_chat.generate_local_answer")
+    @patch("contents.member_chat.generate_answer")
     def test_production_does_not_use_demo(self, generate):
         self.client.force_login(self.member)
         response = self.client.post(
@@ -109,17 +151,9 @@ class MemberChatTests(TestCase):
             {"textbook": "Synthetic notes", "page": 2, "excerpt": "Approved excerpt.", "link": link},
             {"textbook": "Synthetic notes", "page": 2, "excerpt": "Another excerpt.", "link": link},
         ]
-        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
-            json.dumps({
-                "message": {
-                    "content": json.dumps({
-                        "status": "answered",
-                        "answer": "The synthetic notes describe a check.",
-                    }),
-                },
-                "sources": ["fake"],
-            }).encode("utf-8")
-        )
+        opener.return_value.open.return_value.__enter__.return_value = model_reply(json.dumps({
+            "status": "answered", "answer": "The synthetic notes describe a check.", "sources": ["fake"],
+        }))
         self.client.force_login(self.member)
         response = self.client.post(
             URL, {"question": "Synthetic check"}, content_type="application/json", secure=True
@@ -131,7 +165,12 @@ class MemberChatTests(TestCase):
             "motionLinks": [link],
         })
         request = opener.return_value.open.call_args.args[0]
-        prompt = json.loads(json.loads(request.data)["messages"][1]["content"])
+        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+        body = json.loads(request.data)
+        self.assertEqual((body["model"], body["store"]), ("test-model", False))
+        self.assertNotIn("UP-CHAT-001", request.data.decode("utf-8"))
+        prompt = json.loads(body["input"][1]["content"])
         self.assertEqual(prompt, {
             "question": "Synthetic check",
             "excerpts": ["Approved excerpt.", "Another excerpt."],
@@ -168,13 +207,8 @@ class MemberChatTests(TestCase):
             ["Synthetic notes · p. 2"],
             [{"motionId": "test-motion", "name": "Sample movement"}],
         )
-        model_reply = {
-            "message": {
-                "content": json.dumps({"status": "insufficient_evidence"}),
-            },
-        }
-        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
-            json.dumps(model_reply).encode("utf-8")
+        opener.return_value.open.return_value.__enter__.return_value = model_reply(
+            '{"status":"insufficient_evidence"}'
         )
 
         self.client.force_login(self.member)

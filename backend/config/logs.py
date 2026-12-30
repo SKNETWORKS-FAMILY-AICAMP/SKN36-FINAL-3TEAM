@@ -10,6 +10,8 @@ ALLOWED_TEXTS = {
     "A kept recording file is missing.",
     "A recording file to compare is missing.",
     "Admin OTP refused: %s",
+    "Chat model refused the request. Check OPENAI_API_KEY, OPENAI_CHAT_MODEL and usage limits.",
+    "Chat model unavailable (%s)",
     "Content catalog unavailable (%s)",
     "Deletion code refused: EMAIL_ALLOWED_RECIPIENTS does not have the address.",
     "Deletion code was not sent: %s",
@@ -24,6 +26,7 @@ ALLOWED_TEXTS = {
     "Recording was not compared: %s",
     "Recording was not settled: %s",
     "Unused recording was not deleted: %s",
+    "OPENAI_API_KEY is missing.",
     # %s에 들어가는 값: admin_otp.py의 KeyUnavailable, allauth의 AuthError
     "OTP_ENCRYPTION_KEYS is missing or invalid.",
     "The stored OTP secret cannot be decrypted.",
