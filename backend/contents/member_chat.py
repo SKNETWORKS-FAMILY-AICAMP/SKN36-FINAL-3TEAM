@@ -78,7 +78,11 @@ class MemberChatView(APIView):
             raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Chat retrieval is not configured.")
 
         if not sources:
-            return Response({"answer": NO_EVIDENCE, "sources": []})
+            return Response({
+                "answer": NO_EVIDENCE,
+                "sources": [],
+                "code": "NO_EVIDENCE",
+            })
 
         answer = generate_local_answer(question, evidence)
         result = {"answer": answer, "sources": sources}
