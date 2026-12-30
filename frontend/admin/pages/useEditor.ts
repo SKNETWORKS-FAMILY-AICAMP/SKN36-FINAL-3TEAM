@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLeaveGuard } from '../../src/components/useLeaveGuard'
 import { getErrorCode } from '../../src/services/api/client'
-import { getSaveErrorText } from '../text'
+import { getErrorText, isUnconfirmed, unconfirmedText } from '../text'
 
 /**
  * 목록에서 하나를 골라 고치는 화면(콘텐츠, FAQ)이 같이 씁니다.
@@ -42,9 +42,10 @@ export function useEditor<T>(reload: () => void, errorText: Record<string, strin
       reload()
     } catch (cause) {
       const code = getErrorCode(cause)
+      const unconfirmed = isUnconfirmed(cause)
       // 서버에는 저장됐을 수 있어 목록을 다시 불러옵니다.
-      if (code === 'NETWORK_ERROR') reload()
-      setError(errorText[code] ?? getSaveErrorText(code))
+      if (unconfirmed) reload()
+      setError(unconfirmed ? unconfirmedText : (errorText[code] ?? getErrorText(code)))
     } finally {
       pending.current = false
       setSaving(false)

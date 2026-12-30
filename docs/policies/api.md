@@ -874,6 +874,17 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 | 409 `INVALID_STATE` | 7일이 지나지 않음, 이미 시작함, 취소됨, 다시 처리할 항목이 없음. `details.reason`에 `not_due` / `already_started` / `cancelled` / `nothing_to_retry` |
 | 404 `NOT_FOUND` | 없는 요청 |
 
+### 콘텐츠 저장의 오류
+
+`GET`, `POST /admin/contents`, `PATCH /admin/contents/{motionId}`. `PATCH`는 보낸 항목만 바꿉니다.
+
+| 오류 | 뜻 | 화면 |
+|---|---|---|
+| 503 `TEMPORARILY_UNAVAILABLE`, `details` 없음 | 저장하지 않았음 | 다시 시도 안내 |
+| 503 `TEMPORARILY_UNAVAILABLE`, `details`는 `{ "save": "unconfirmed" }` | 저장을 요청했지만 반영됐는지 확인하지 못함 | 저장 여부를 확인하지 못했다고 안내. 다시 저장하기 전에 목록에서 지금 값을 읽음 |
+
+500이나 연결 끊김도 저장됐을 수 있어 화면은 미확정으로 다룹니다. 수정 버전은 없어, 값을 읽은 뒤 저장하기 전에 다른 관리자가 바꾸면 덮어쓸 수 있습니다.
+
 ## 8. 다른 기능 담당이 정할 API
 
 ⬜ 주소와 JSON은 각 담당자가 정합니다. 1장과 2장의 공통 규칙만 같이 씁니다. "생각할 점"은 참고용입니다.

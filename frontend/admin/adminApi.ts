@@ -135,10 +135,13 @@ export function getContents(page: number, automatic: boolean) {
   return get<Page<AdminContent>>(`/admin/contents?page=${page}&pageSize=${PAGE_SIZE}`, automatic)
 }
 
-export function saveContent(content: AdminContent, editing: boolean) {
-  if (!editing) return post<AdminContent>('/admin/contents', content)
-  const { motionId, ...fields } = content
-  return send<AdminContent>('PATCH', `/admin/contents/${encodeURIComponent(motionId)}`, fields, false)
+export function createContent(content: AdminContent) {
+  return post<AdminContent>('/admin/contents', content)
+}
+
+/** 바뀐 항목만 보냅니다. 보내지 않은 항목은 서버의 값이 그대로 남습니다. */
+export function updateContent(motionId: string, changes: Partial<AdminContent>) {
+  return send<AdminContent>('PATCH', `/admin/contents/${encodeURIComponent(motionId)}`, changes, false)
 }
 
 

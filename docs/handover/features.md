@@ -186,6 +186,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 관리자 쿠키를 따로 쓰고 `/api/v1/admin`에만 보냄 | 회원 로그인과 섞이지 않음 |
 | 응답 직전에 세션과 권한을 DB에서 다시 확인 | 처리 중에 권한이 해제되면 회원 정보를 보내지 않음 |
 | 활동 기록을 저장하지 못하면 조회 결과도 보내지 않음 | 기록 없는 조회가 생기지 않음 |
+| 콘텐츠를 바꾸기 전에 시작 기록을 먼저 확정하고 같은 `operation_id`로 결과를 남김. 시작과 결과는 한 줄씩이며, PostgreSQL 커밋의 답만 잃으면 DB를 확인해 없는 결과만 씀 | Neo4j와 PostgreSQL을 함께 확정할 수 없어, 바뀐 콘텐츠에 기록이 없는 경우를 막음 |
 
 | 코드 | 하는 일 |
 |---|---|
@@ -207,7 +208,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/catalog.py`, `admin_catalog.py` | Neo4j 연결, 관리자 등록·수정 |
 | `backend/contents/member_catalog.py`, `views.py` | 공개한 동작만 회원에게 제공 |
 | `backend/contents/management/commands/prepare_content_catalog.py` | 동작 ID 중복을 막는 Neo4j 제약 |
-| `frontend/admin/pages/ContentPage.tsx` | 관리자 콘텐츠 화면 |
+| `frontend/admin/pages/ContentPage.tsx` | 관리자 콘텐츠 화면. 수정할 때는 바뀐 항목만 보냄. 저장됐는지 모르면 실패와 구분해 알리고, 다시 저장할 때 서버의 값을 먼저 확인(읽지 못하면 보내지 않음) |
 | `frontend/src/pages/content`, `pages/SearchPage.tsx`, `pages/practice` | 회원 목록, 상세, 검색, 동작 선택 |
 
 ```text
@@ -218,6 +219,9 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 - 회원 API가 보내는 것은 동작 ID, 이름, 기구입니다. 상세에서는 영상을 공개로 설정한 동작만 영상 주소, 자막 주소, 영어 스크립트도 보냅니다. 동작과 교재 출처를 모두 공개한 경우 회원 상세에 교재명·판본·쪽수를 제공합니다. 출처 공개 설정이 없으면 기본 비공개입니다.
 - 연습 화면은 등록된 동작이 있는 기구를 먼저 보여 줍니다. 회원이 고른 기구는 주소의 `apparatus`에 남아 우선합니다.
 - `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`가 모두 비어 있으면 로컬에서는 시험용 동작 1개가 나오고, 배포 서버에서는 503입니다. 일부만 있으면 어디서나 503입니다. `.env.example`에는 앞의 두 값이 적혀 있어, 그대로 복사하면 로컬도 503입니다.
+- Neo4j 작업의 제한은 연결 5초, 쿼리 5초, 한 요청의 Neo4j 작업 전체 10초입니다. 넘으면 503을 보냅니다. 값은 `catalog.py`에 있습니다. 서버는 스스로 다시 시도하지 않습니다.
+- 10초는 HTTP 응답 시간의 상한이 아닙니다. 실패한 뒤의 정리(롤백, 연결 닫기, 각각 최대 1초), 로그인 확인과 활동 기록 같은 PostgreSQL 작업, 처리할 스레드를 기다리는 시간이 더해집니다. 저장 중에 멈추게 한 검증에서는 응답까지 약 13초가 걸렸습니다(그중 3초는 PostgreSQL을 일부러 늦춘 시간).
+- 교재 적재와 제약 준비 명령은 연결 5초, 전체 60초입니다.
 - 콘텐츠를 지우는 API는 없습니다.
 
 ## FAQ와 문의
