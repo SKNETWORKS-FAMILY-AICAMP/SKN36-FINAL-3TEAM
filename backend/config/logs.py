@@ -6,6 +6,7 @@ import traceback
 # 운영 로그에 그대로 적어도 되는 문구. 새 로그를 만들면 여기에도 적는다. 없으면 숨기고 위치만 남긴다.
 # 정한 문구만 적는다. 바뀌는 값은 %s로 두고, 오류는 type(error)로 넘긴다.
 ALLOWED_TEXTS = {
+    "Admin log result was not saved (%s)",
     "A kept recording file is missing.",
     "A recording file to compare is missing.",
     "Admin OTP refused: %s",

@@ -186,6 +186,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 관리자 쿠키를 따로 쓰고 `/api/v1/admin`에만 보냄 | 회원 로그인과 섞이지 않음 |
 | 응답 직전에 세션과 권한을 DB에서 다시 확인 | 처리 중에 권한이 해제되면 회원 정보를 보내지 않음 |
 | 활동 기록을 저장하지 못하면 조회 결과도 보내지 않음 | 기록 없는 조회가 생기지 않음 |
+| 콘텐츠를 바꾸기 전에 시작 기록을 먼저 확정하고 같은 `operation_id`로 결과를 남김. 시작과 결과는 한 줄씩이며, PostgreSQL 커밋의 답만 잃으면 DB를 확인해 없는 결과만 씀 | Neo4j와 PostgreSQL을 함께 확정할 수 없어, 바뀐 콘텐츠에 기록이 없는 경우를 막음 |
 
 | 코드 | 하는 일 |
 |---|---|

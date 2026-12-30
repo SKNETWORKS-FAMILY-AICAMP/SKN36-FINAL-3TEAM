@@ -141,9 +141,12 @@ django-allauth 설정:
 | `admin` | 관리자의 내부 번호. 서버 명령으로 한 일은 비움 |
 | `action` | `login`, `login_failed`, `otp_failed`, `otp_locked`, `otp_register`, `otp_reset`, `member_view`, `member_search`, `permission_change`, `content_update`, `content_delete`, `deletion_list`, `deletion_view`, `deletion_start`, `deletion_retry` 등 |
 | `target_type`, `target_id` | 대상 종류와 번호. 이름, 이메일, 바뀐 내용 전체는 적지 않음 |
-| `result` | `success` / `failed` |
+| `result` | `success` / `failed` / `started` / `unknown` |
+| `operation_id` | 한 작업의 여러 줄을 묶는 UUID. 콘텐츠 등록·수정만 채우고, 나머지는 비움. 조회용 색인 있음. 한 `operation_id`에 `started` 한 줄, 결과(`success`·`failed`·`unknown`) 한 줄까지만 저장되도록 부분 고유 제약 2개를 둠 |
 | `ip` | 접속 IP |
 | `created_at` | 시각 |
+
+콘텐츠 등록·수정은 시작 줄과 결과 줄을 따로 남깁니다. 저장한 줄을 고칠 수 없어서, 한 줄의 결과를 바꾸는 대신 줄을 더합니다. 이유와 결과 값의 뜻은 [security.md](security.md) 8장에 있습니다.
 
 없는 이메일로 로그인해 관리자를 알 수 없을 때도 `admin`을 비웁니다. 저장한 줄은 DB가 수정과 삭제를 막습니다. (🟡) 보관 기간은 ⬜ 기관 승인이 필요하며, 승인 전에는 지우지 않습니다 ([security.md](security.md) 8장, 9장).
 

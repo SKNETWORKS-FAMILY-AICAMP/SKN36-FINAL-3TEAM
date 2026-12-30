@@ -349,8 +349,10 @@ class AdminLog(models.Model):
     """
 
     class Result(models.TextChoices):
+        STARTED = "started", "Started"  # 바꾸기 전에 남긴다. 결과가 없으면 미확정으로 본다.
         SUCCESS = "success", "Success"
-        FAILED = "failed", "Failed"
+        FAILED = "failed", "Failed"  # 바뀌지 않은 것이 확실하다.
+        UNKNOWN = "unknown", "Unknown"  # 바뀌었는지 알 수 없다.
 
     # 서버 명령으로 했거나 누구인지 알 수 없으면 비운다.
     admin = models.ForeignKey(
@@ -366,13 +368,30 @@ class AdminLog(models.Model):
     result = models.CharField(max_length=10, choices=Result.choices)
     ip = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+    # 여러 줄로 남기는 한 번의 작업을 묶는다. 한 줄로 끝나는 기록은 비운다.
+    operation_id = models.UUIDField(null=True, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=["created_at"], name="admin_log_created_at")]
+        indexes = [
+            models.Index(fields=["created_at"], name="admin_log_created_at"),
+            models.Index(fields=["operation_id"], name="admin_log_operation_id"),
+        ]
         constraints = [
             models.CheckConstraint(
-                condition=Q(result__in=["success", "failed"]), name="admin_log_result_valid"
-            )
+                condition=Q(result__in=["started", "success", "failed", "unknown"]),
+                name="admin_log_result_valid",
+            ),
+            # 한 작업의 시작 줄과 결과 줄은 각각 하나다. operation_id가 빈 기록은 대상이 아니다.
+            models.UniqueConstraint(
+                fields=["operation_id"],
+                condition=Q(operation_id__isnull=False, result="started"),
+                name="admin_log_one_start",
+            ),
+            models.UniqueConstraint(
+                fields=["operation_id"],
+                condition=Q(operation_id__isnull=False, result__in=["success", "failed", "unknown"]),
+                name="admin_log_one_result",
+            ),
         ]
 
     def save(self, *args, **kwargs):
