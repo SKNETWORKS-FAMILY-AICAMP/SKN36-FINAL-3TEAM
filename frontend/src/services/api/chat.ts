@@ -24,7 +24,6 @@ function isMotionLink(link: Partial<MotionLink> | null): link is MotionLink {
   )
 }
 
-// TODO(INTEGRATION): 서버가 NO_EVIDENCE를 보내면 실제 응답으로 확인. 그 전에는 서버의 영어 안내가 그대로 나옴
 /** 답변이 없거나 비어 있으면 오류로 처리하고, 형식이 맞지 않는 출처와 링크는 뺍니다. */
 export async function askQuestion(question: string): Promise<ChatAnswer> {
   const { code, answer, sources, motionLinks } = await request<{

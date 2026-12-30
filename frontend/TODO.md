@@ -34,7 +34,6 @@
 | `src/services/api/client.ts` | 개발 기본 설정을 Mock에서 실제 서버로 바꾸기 | 실제 Google 로그인을 확인하면. 콘텐츠 API는 있음 |
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | AWS에 이메일 스택을 만들면 |
-| `src/services/api/chat.ts` | 근거 없음(`NO_EVIDENCE`) 안내를 실제 응답으로 확인. 그 전에는 서버의 영어 안내가 나옴 | 서버가 `NO_EVIDENCE`를 보내면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
 | `src/pages/my/feedback.ts` | 연습 기록에서 피드백 화면으로 연결. 값을 `true`로 바꾸면 링크와 안내 문구가 돌아옴 | 피드백 화면을 만들면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결. 최대 길이는 `src/types/practice.ts`의 `MAX_RECORDING_SECONDS` 사용 | 녹음·검토 기능이 만들어지면 |
