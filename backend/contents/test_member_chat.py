@@ -88,7 +88,15 @@ class MemberChatTests(TestCase):
             {"textbook": "Synthetic notes", "page": 2, "excerpt": "Another excerpt.", "link": link},
         ]
         opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
-            b'{"message":{"content":"The synthetic notes describe a check."},"sources":["fake"]}'
+            json.dumps({
+                "message": {
+                    "content": json.dumps({
+                        "status": "answered",
+                        "answer": "The synthetic notes describe a check.",
+                    }),
+                },
+                "sources": ["fake"],
+            }).encode("utf-8")
         )
         self.client.force_login(self.member)
         response = self.client.post(
@@ -128,3 +136,29 @@ class MemberChatTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
         opener.assert_not_called()
+
+    @override_settings(MEMBER_CHAT_RETRIEVAL=True)
+    @patch("contents.member_chat.retrieve_member_evidence")
+    @patch("contents.member_chat.build_opener")
+    def test_retrieved_excerpt_cannot_answer_question(self, opener, retrieve):
+        retrieve.return_value = (
+            ["This movement is called Sample movement."],
+            ["Synthetic notes · p. 2"],
+            [{"motionId": "test-motion", "name": "Sample movement"}],
+        )
+        model_reply = {
+            "message": {
+                "content": json.dumps({"status": "insufficient_evidence"}),
+            },
+        }
+        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
+            json.dumps(model_reply).encode("utf-8")
+        )
+
+        self.client.force_login(self.member)
+        response = self.ask("How many times should I repeat Sample movement?")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("code"), "NO_EVIDENCE")
+        self.assertEqual(response.json()["sources"], [])
+        self.assertNotIn("motionLinks", response.json())
