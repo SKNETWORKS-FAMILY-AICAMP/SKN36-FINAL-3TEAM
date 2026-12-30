@@ -595,3 +595,116 @@ it('저장하는 중에 로그인이 끝나면 묻지 않고 로그인 화면으
   expect(window.location.pathname).toBe('/login')
   expect(asksOnReload()).toBe(false)
 })
+
+/** 콘텐츠와 FAQ가 같은 저장 과정(useEditor)을 쓰므로 두 화면을 똑같이 확인합니다. */
+const editors = [
+  {
+    screenName: '콘텐츠', path: '/contents', empty: '등록된 콘텐츠가 없어요', saved: '콘텐츠를 저장했어요.', item: /^Sample/,
+    nameField: 'name',
+    fill: () => {
+      type('motionId', 'mat-001')
+      type('name', 'Sample')
+    },
+  },
+  {
+    screenName: 'FAQ', path: '/contents/faqs', empty: '등록된 FAQ가 없어요', saved: 'FAQ를 저장했어요.', item: /^Sample/,
+    nameField: 'question_en',
+    fill: () => {
+      type('question_en', 'Sample')
+      fireEvent.change(screen.getByRole('textbox', { name: '영어 답변' }), { target: { value: 'Answer' } })
+    },
+  },
+]
+const countSaves = () => server.mock.calls.filter(([method]) => method === 'POST').length
+
+it.each(editors)('$screenName: 버튼이 막히기 전에 두 번 저장해도 한 번만 요청하고, 목록에 바로 보인다', async ({ path, empty, saved, item, fill }) => {
+  await signIn()
+  await openPage(path)
+  await screen.findByText(empty)
+  fill()
+  const before = countSaves()
+  const form = screen.getByRole('button', { name: '저장' }).closest('form')!
+  act(() => {
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+  })
+  await screen.findByText(saved)
+  await screen.findByRole('button', { name: item })
+  expect(countSaves()).toBe(before + 1)
+})
+
+it.each(editors)('$screenName: 저장에 실패하면 쓴 내용을 두고, 다시 저장할 수 있다', async ({ path, empty, saved, item, nameField, fill }) => {
+  await signIn()
+  await openPage(path)
+  await screen.findByText(empty)
+  fill()
+  updateMockState({ failure: 'server' })
+  await pressButton('저장')
+  await screen.findByText('문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.')
+  expect(document.querySelector<HTMLInputElement>(`input[name="${nameField}"]`)!.value).toBe('Sample')
+  expect(asksOnReload()).toBe(true)
+
+  updateMockState({ failure: 'none' })
+  await pressButton('저장')
+  await screen.findByText(saved)
+  await screen.findByRole('button', { name: item })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(asksOnReload()).toBe(false)
+})
+
+it.each(editors)('$screenName: 저장된 뒤 응답이 끊기면 목록을 다시 불러와 저장된 항목을 보여 준다', async ({ path, empty, item, nameField, fill }) => {
+  await signIn()
+  await openPage(path)
+  await screen.findByText(empty)
+  fill()
+  server.mockImplementation(async (method, ...rest) => {
+    const response = await mockFetch(method, ...rest)
+    if (method !== 'GET') throw new TypeError('connection lost')
+    return response
+  })
+  await pressButton('저장')
+  await screen.findByText(/저장됐는지 확인하지 못했어요/)
+  await screen.findByRole('button', { name: item })
+  expect(document.querySelector<HTMLInputElement>(`input[name="${nameField}"]`)!.value).toBe('Sample')
+})
+
+it('목록을 불러오지 못하면 콘텐츠는 저장을 막고, FAQ는 저장할 수 있다', async () => {
+  await signIn()
+  server.mockImplementation((method, path, ...rest) =>
+    method === 'GET' && /contents|faqs/.test(path) ? Promise.reject(new TypeError()) : mockFetch(method, path, ...rest))
+  await openPage('/contents')
+  await screen.findByRole('button', { name: '다시 시도' })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(true)
+  await openPage('/contents/faqs')
+  await screen.findByRole('button', { name: '다시 시도' })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(false)
+})
+
+it('콘텐츠와 FAQ는 서로 다른 입력 조건과 오류 문구를 쓴다', async () => {
+  await signIn()
+  updateMockState({ contents: [content] })
+  await openPage('/contents')
+  await screen.findByRole('button', { name: /First/ })
+  type('motionId', content.motionId)
+  type('name', 'Same id')
+  const before = countSaves()
+  press(screen.getByRole('checkbox', { name: /영상·자막·스크립트 표시/ }))
+  await pressButton('저장')
+  await screen.findByText('영상을 공개하려면 영상 URL을 입력해 주세요.')
+  press(screen.getByRole('checkbox', { name: '공개 동작 상세에 교재 출처 표시' }))
+  await pressButton('저장')
+  await screen.findByText(/출처를 공개하려면/)
+  expect(countSaves()).toBe(before)
+  press(screen.getByRole('checkbox', { name: /영상·자막·스크립트 표시/ }))
+  press(screen.getByRole('checkbox', { name: '공개 동작 상세에 교재 출처 표시' }))
+  await pressButton('저장')
+  await screen.findByText(/이미 등록된 동작 ID예요/)
+
+  await openPage('/contents/faqs')
+  await screen.findByText('등록된 FAQ가 없어요')
+  editors[1].fill()
+  type('question_ko', '질문만')
+  await pressButton('저장')
+  await screen.findByText(/번역을 추가할 때도 질문과 답변을 함께/)
+  expect(countSaves()).toBe(before + 1)
+})

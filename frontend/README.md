@@ -34,7 +34,7 @@
 - 실제 백엔드에 연결하려면 `frontend/.env.development.local` 파일에 `VITE_USE_MOCK=false`를 적고 다시 실행합니다. 로그인, 동의, 언어 변경, 마이페이지, 연습 기록, 탈퇴 요청과 취소, 콘텐츠, FAQ, 문의, 챗봇이 연결되어 있습니다. Google 로그인은 `backend/README.md`대로 설정해야 켜집니다.
 - 실제 백엔드에 연결하면 가짜 Google 화면(`/dev/google`)은 열리지 않습니다.
 - 빌드 결과에는 Mock이 들어가지 않습니다.
-- 새 API는 `services/api`에 함수를 만들고, 같은 응답을 `mocks/server.ts`에 추가합니다.
+- 새 API는 `services/api`에 함수를 만들고, 같은 응답을 `mocks/server.ts`에 추가합니다. 목록은 `mocks/response.ts`의 `toPage()`로 답합니다.
 - 로그인, 약관 동의, 탈퇴 상태에 따른 이동은 `src/session`이 맡으므로 화면마다 확인하지 않습니다.
 
 ### 실제 API와 Mock 상태

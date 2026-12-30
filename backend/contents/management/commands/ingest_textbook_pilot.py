@@ -6,7 +6,6 @@ import unicodedata
 from collections import Counter
 from hashlib import sha256
 from http.client import HTTPException
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings

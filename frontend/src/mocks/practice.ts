@@ -4,7 +4,6 @@ import {
   levels,
   MAX_RECORDING_SECONDS,
   type AttemptDetail,
-  type AttemptList,
   type AttemptSummary,
   type Dashboard,
 } from '../types/practice'
@@ -215,15 +214,8 @@ export function canPlayMockAttempt(hasPractice: boolean, attemptId: string, owne
   return getAttempts(hasPractice, Date.now(), owner).some((attempt) => attempt.attemptId === attemptId && attempt.canPlay)
 }
 
-export function getMockAttempts(
-  hasPractice: boolean,
-  page: number,
-  pageSize: number,
-  owner: string | null = null,
-): AttemptList {
-  const attempts = getAttempts(hasPractice, Date.now(), owner)
-  const start = (page - 1) * pageSize
-  return { items: attempts.slice(start, start + pageSize), page, pageSize, total: attempts.length }
+export function getMockAttempts(hasPractice: boolean, owner: string | null = null) {
+  return getAttempts(hasPractice, Date.now(), owner)
 }
 
 export function getMockDashboard(hasPractice: boolean, now = Date.now(), owner: string | null = null): Dashboard {

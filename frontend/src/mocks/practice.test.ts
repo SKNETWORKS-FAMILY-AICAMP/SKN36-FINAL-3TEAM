@@ -18,7 +18,8 @@ it('시험 소리는 16kHz, 모노, 16비트 WAV다', async () => {
 
 it('점수는 완료된 기록만 쓰고, 잔디는 모든 제출을 센다', () => {
   const dashboard = getMockDashboard(true)
-  const { items, total } = getMockAttempts(true, 1, 100)
+  const items = getMockAttempts(true)
+  const total = items.length
   const scores = items.flatMap(({ overallScore }) => overallScore ?? [])
   expect(dashboard.latestScore).toBe(scores[0])
   expect(dashboard.highestScore).toBe(Math.max(...scores))

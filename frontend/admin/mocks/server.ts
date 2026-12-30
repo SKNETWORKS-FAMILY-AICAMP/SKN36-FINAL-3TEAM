@@ -1,4 +1,4 @@
-import { fail, json } from '../../src/mocks/response'
+import { fail, json, toPage } from '../../src/mocks/response'
 import type { AdminContent, AdminFaq, AdminInquiry, FaqInput, MemberFilter } from '../adminApi'
 import type { AdminSession, Deletion, DeletionItem, DeletionStatus, Member } from '../types'
 import { mockMembers, readMockState, updateMockState, type MockDeletion, type MockState } from './state'
@@ -95,10 +95,6 @@ function getMembers({ deletions }: MockState): Member[] {
   })
 }
 
-function toPage<T>(items: T[], page = 1, pageSize = 20) {
-  return json(200, { items: items.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: items.length })
-}
-
 function toSession({ loggedInAt }: MockState): AdminSession {
   return { admin: { id: '1', displayName: 'Admin' }, expiresAt: new Date(loggedInAt + MAX_LOGIN).toISOString() }
 }
@@ -165,7 +161,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
   const contents = state.contents ?? []
   if (route === 'GET /admin/contents') {
     const items = contents.toSorted((a, b) => a.motionId.localeCompare(b.motionId))
-    return toPage(items, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
+    return toPage(items, url.searchParams)
   }
   const motionId = method === 'PATCH' ? url.pathname.match(/^\/admin\/contents\/([a-z0-9-]+)$/)?.[1] : undefined
   if (route === 'POST /admin/contents' || motionId) {
@@ -232,7 +228,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
   if (inquiryPath) {
     const [, id, reply] = inquiryPath
     if (!id && method === 'GET') {
-      return toPage(inquiries, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
+      return toPage(inquiries, url.searchParams)
     }
     const inquiry = inquiries.find((item) => item.id === id)
     if (!inquiry) return fail(404, 'NOT_FOUND')
@@ -259,7 +255,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
         (!memberType || member.memberType === memberType) &&
         (!keyword || [member.email, member.upId].some((value) => value?.toLowerCase().includes(keyword))),
     )
-    return toPage(members, search.page, search.pageSize)
+    return toPage(members, search)
   }
   if (route === 'GET /admin/deletions') {
     const status = url.searchParams.get('status')
@@ -267,7 +263,7 @@ function handle(method: string, path: string, body: unknown, background: boolean
       .map(toDeletion)
       .filter((deletion) => !status || deletion.status === status)
       .map(({ items: _items, ...summary }) => summary)
-    return toPage(deletions, Number(url.searchParams.get('page') ?? 1), Number(url.searchParams.get('pageSize') ?? 20))
+    return toPage(deletions, url.searchParams)
   }
 
   const [, , section, id, action] = url.pathname.split('/')

@@ -419,7 +419,7 @@ class LoginAtTheSameTimeTests(TransactionTestCase):
 
     def test_success_does_not_erase_failures_still_being_checked(self):
         """정상 로그인이 끝나는 동안 확인 중이던 실패 4번은 그대로 남는다."""
-        started, succeeded = Event(), Event()
+        succeeded = Event()
         waiting = Barrier(5)
 
         def check(request, username, password):
