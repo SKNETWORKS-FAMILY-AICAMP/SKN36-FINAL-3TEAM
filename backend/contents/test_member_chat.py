@@ -56,6 +56,7 @@ class MemberChatTests(TestCase):
         response = self.ask("오늘 날씨는 어떻게 되나요?")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["sources"], [])
+        self.assertEqual(response.json()["code"], "NO_EVIDENCE")
         generate.assert_not_called()
 
     @patch("contents.member_chat.build_opener")
@@ -116,6 +117,7 @@ class MemberChatTests(TestCase):
         response = self.ask("Hundreds setup")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["sources"], [])
+        self.assertEqual(response.json()["code"], "NO_EVIDENCE")
         opener.assert_not_called()
 
     @override_settings(MEMBER_CHAT_RETRIEVAL=True, NEO4J_URI="")
