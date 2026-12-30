@@ -90,4 +90,6 @@ erDiagram
 
 나누는 방법과 위험한 변경의 기준은 [infra/aws/README.md](../../infra/aws/README.md)의 "코드 교체와 마이그레이션", 규칙은 [backend.md](../policies/backend.md) 4장에 있습니다.
 
+`accounts.0010`(활동 기록에 `operation_id`와 결과 값 `started`, `unknown`, `operation_id`별 시작·결과 부분 고유 제약 추가)도 제약을 바꾸므로 `--reviewed`가 필요합니다. 기존 줄은 바뀌지 않고 이전 코드도 새 구조에 기록할 수 있어, 문제가 있으면 코드만 되돌립니다. `started`나 `unknown` 줄이 생긴 뒤에는 마이그레이션을 0009로 되돌릴 수 없습니다(제약에 걸려 전체가 취소됨). 감사 기록은 지우지 않으므로 DB는 그대로 둡니다. 새 코드를 마이그레이션 없이 실행하면 콘텐츠 저장이 500으로 끝나고 콘텐츠는 바뀌지 않습니다.
+
 바꾸지 않는 설정이 두 가지 있습니다. `AUTH_USER_MODEL`과 `ACCOUNT_UNIQUE_EMAIL`은 첫 마이그레이션의 결과를 정하므로, 바꾸면 기존 DB와 맞지 않습니다.

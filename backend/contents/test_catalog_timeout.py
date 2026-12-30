@@ -77,15 +77,18 @@ class AdminLockTests(AdminTestCase):
         with (
             silent_server(),
             patch.object(catalog, "CONNECT_SECONDS", 0.3),
-            patch.object(admin_auth, "lock_request") as lock,
+            patch.object(admin_auth, "lock_request", wraps=admin_auth.lock_request) as lock,
             self.assertLogs("contents.catalog", level="WARNING"),
         ):
             for method, path in (("post", "/admin/contents"), ("patch", "/admin/contents/mat-001")):
                 with self.subTest(method=method):
                     body = SAMPLE if method == "post" else {"name": "New name"}
                     self.assertError(self.browser.send(method, path, body), 503, "TEMPORARILY_UNAVAILABLE")
-        lock.assert_not_called()
-        self.assertFalse(AdminLog.objects.filter(target_type="motion").exists())
+        self.assertEqual(lock.call_count, 2)  # 시작 기록을 남길 때만 잠그고 연결하기 전에 푼다.
+        self.assertEqual(
+            list(AdminLog.objects.filter(target_type="motion").order_by("pk").values_list("result", flat=True)),
+            ["started", "failed"] * 2,
+        )
 
     def test_revoked_admin_cannot_save(self):
         """연결한 뒤에 관리자를 잠그고 권한을 다시 확인한다."""
