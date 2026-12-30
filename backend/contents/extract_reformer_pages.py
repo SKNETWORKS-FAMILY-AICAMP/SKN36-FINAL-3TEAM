@@ -1,4 +1,4 @@
-"""Extract local Reformer manual text and preserve page references."""
+"""Extract local Reformer or Mat manual text and preserve page references."""
 
 import argparse
 import hashlib
@@ -11,8 +11,10 @@ import pdfplumber
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REFORMER_DIR = REPO_ROOT / "data" / "reformer"
-OUTPUT_NAME = "reformer_pages.json"
+OUTPUTS = {
+    "reformer": ("reformer_pages.json", "United Pilates Reformer Instructor Manual"),
+    "mat": ("mat_full_pages.json", "United Pilates Mat Instructor Manual"),
+}
 FOOTER_PAGE = re.compile(r"(?m)^[ \t]*([1-9][0-9]{0,2})[ \t]*$")
 
 
@@ -56,28 +58,31 @@ def write_json(output_path: Path, payload: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--course", choices=OUTPUTS, default="reformer")
     parser.add_argument(
         "--pdf", metavar="FILENAME",
-        help="PDF filename in data/reformer/ if the folder contains several PDFs.",
+        help="PDF filename in data/<course>/ if the folder contains several PDFs.",
     )
     args = parser.parse_args()
+    course_dir = REPO_ROOT / "data" / args.course
+    output_name, manual_title = OUTPUTS[args.course]
 
     if args.pdf:
         if Path(args.pdf).name != args.pdf:
-            parser.error("Pass only the PDF filename in data/reformer/.")
-        candidates = [REFORMER_DIR / args.pdf]
+            parser.error(f"Pass only the PDF filename in data/{args.course}/.")
+        candidates = [course_dir / args.pdf]
     else:
-        candidates = sorted(REFORMER_DIR.glob("*.pdf"))
+        candidates = sorted(course_dir.glob("*.pdf"))
 
     if len(candidates) != 1:
-        parser.error("Put one PDF in data/reformer/ or select it with --pdf.")
+        parser.error(f"Put one PDF in data/{args.course}/ or select it with --pdf.")
     pdf_path = candidates[0].resolve()
     if (
-        pdf_path.parent != REFORMER_DIR.resolve()
+        pdf_path.parent != course_dir.resolve()
         or pdf_path.suffix.lower() != ".pdf"
         or not pdf_path.is_file()
     ):
-        parser.error("The selected PDF must be a file inside data/reformer/.")
+        parser.error(f"The selected PDF must be a file inside data/{args.course}/.")
 
     pages = extract_pages(pdf_path)
     if not any(page["text"] for page in pages):
@@ -85,10 +90,10 @@ def main() -> None:
 
     with pdf_path.open("rb") as source:
         source_digest = hashlib.file_digest(source, "sha256").hexdigest()
-    output_path = REFORMER_DIR / OUTPUT_NAME
+    output_path = course_dir / output_name
     write_json(output_path, {
-        "course": "reformer",
-        "manual_title": "United Pilates Reformer Instructor Manual",
+        "course": args.course,
+        "manual_title": manual_title,
         "source_filename": pdf_path.name,
         "source_sha256": source_digest,
         "pages": pages,
@@ -99,7 +104,7 @@ def main() -> None:
     print(f"PDF pages: {len(pages)}")
     print(f"Pages with text: {pages_with_text}")
     print(f"Pages with verified printed numbers: {pages_with_footer}")
-    print("Saved data/reformer/reformer_pages.json")
+    print(f"Saved data/{args.course}/{output_name}")
 
 
 if __name__ == "__main__":
