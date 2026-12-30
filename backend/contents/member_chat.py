@@ -30,7 +30,7 @@ def generate_local_answer(question, evidence):
         "stream": False,
         "format": "json",
         "think": False,
-        "options": {"temperature": 0, "num_predict": 160},
+        "options": {"temperature": 0, "num_predict": 512},
         "messages": [
             {
                 "role": "system",

@@ -422,7 +422,7 @@ CREATE (:Textbook {textbook_id: 'chat-fixture', title: 'Synthetic notes'})
   })
 ```
 
-회원 웹에서 Mock을 끄고 로그인한 뒤 Ask AI에 `테스트 동작 확인`을 입력합니다. 답변과 `Synthetic notes · p. 2` 출처, `Sample movement` 상세 링크가 표시됩니다. `오늘 날씨는?`을 입력하면 근거 없음 안내가 표시됩니다.
+회원 웹에서 Mock을 끄고 로그인한 뒤 챗봇에 `For Sample movement, what check does the note record?`를 입력합니다. 합성 자료에 기록된 내용과 `Synthetic notes · p. 2` 출처, `Sample movement` 상세 링크가 표시됩니다. `테스트 동작 확인이 무엇인가요?`를 입력하면 문단은 검색되지만 확인의 정의가 없어 근거 없음 안내가 표시되며, 출처와 동작 링크는 표시되지 않습니다. `오늘 날씨는?`을 입력하면 검색 결과가 없어 근거 없음 안내가 표시됩니다.
 
 ## 로컬 Neo4j 합성 데이터 적재 검증
 

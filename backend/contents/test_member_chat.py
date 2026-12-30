@@ -67,6 +67,28 @@ class MemberChatTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
 
+    @patch("contents.member_chat.build_opener")
+    def test_malformed_model_json_returns_service_unavailable(self, opener):
+        self.client.force_login(self.member)
+        model_reply = {"message": {"content": '{"status":"answered","answer":'}}
+        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
+            json.dumps(model_reply).encode("utf-8")
+        )
+        response = self.ask("헌드레드 준비")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
+
+    @patch("contents.member_chat.build_opener")
+    def test_model_answer_missing_returns_service_unavailable(self, opener):
+        self.client.force_login(self.member)
+        model_reply = {"message": {"content": json.dumps({"status": "answered"})}}
+        opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(
+            json.dumps(model_reply).encode("utf-8")
+        )
+        response = self.ask("헌드레드 준비")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
+
     @override_settings(DEBUG=False)
     @patch("contents.member_chat.generate_local_answer")
     def test_production_does_not_use_demo(self, generate):
