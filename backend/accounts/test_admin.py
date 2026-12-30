@@ -21,7 +21,7 @@ from django.urls import get_resolver
 from django.utils import timezone
 from django_otp.oath import TOTP
 
-from accounts import admin_auth, admin_log, admin_otp, admin_setup, admin_views, auth, login_limits
+from accounts import admin_auth, admin_otp, admin_setup, admin_views, auth, login_limits
 from accounts.checks import check_otp_keys, check_otp_keys_exist
 from accounts.models import AdminLog, AdminOtp, LoginAttempt, User
 from accounts.test_login import (

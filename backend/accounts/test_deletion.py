@@ -25,7 +25,6 @@ from accounts.test_login import (
     Browser,
     add_member,
 )
-from config.api import ApiError
 
 DAY = timedelta(days=1)
 PENDING = {

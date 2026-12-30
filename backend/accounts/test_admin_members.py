@@ -10,7 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import get_resolver
 from django.utils import timezone
 
-from accounts import admin_auth, admin_log, admin_otp, admin_views
+from accounts import admin_auth, admin_log, admin_otp
 from accounts.models import (
     AdminLog,
     AdminOtp,
