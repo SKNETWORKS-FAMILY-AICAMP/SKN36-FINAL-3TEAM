@@ -1,13 +1,11 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Notice from '../../src/components/Notice'
 import Pager from '../../src/components/Pager'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
-import { getErrorCode } from '../../src/services/api/client'
 import { getContents, saveContent, type AdminContent } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
-import { getSaveErrorText } from '../text'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 import { useEditor } from './useEditor'
@@ -21,25 +19,28 @@ const contentErrors: Record<string, string> = {
   NOT_FOUND: '이 동작을 찾을 수 없어요. 목록을 다시 불러와 주세요.',
 }
 
+/** 보내기 전에 확인할 수 있는 입력 오류 */
+function findProblem(content: AdminContent) {
+  const { sourcePageStart: start, sourcePageEnd: end } = content
+  if (!content.motionId || !content.name) return contentErrors.VALIDATION_ERROR
+  if (start !== null && end !== null && end < start) return '끝 쪽수는 시작 쪽수보다 작을 수 없어요.'
+  if (content.sourcePublished && !(content.textbookTitle && content.textbookEdition && start && end)) {
+    return '출처를 공개하려면 교재명, 판본, 시작 쪽수와 끝 쪽수를 입력해 주세요.'
+  }
+  if (content.videoPublished && !content.videoUrl) return '영상을 공개하려면 영상 URL을 입력해 주세요.'
+  return null
+}
+
 export default function ContentPage() {
   useTitle('콘텐츠 관리')
   const [page, setPage] = useState(1)
   const load = useCallback((automatic: boolean) => getContents(page, automatic), [page])
   const list = useAdminLoad(load)
-  const [saving, setSaving] = useState(false)
-  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminContent>(saving)
-  const pending = useRef(false)
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
+  const { editing, version, headingRef, saving, error, status, select, save, markDirty, dialog } =
+    useEditor<AdminContent>(list.reload, contentErrors)
 
-  function clearMessages() {
-    setError('')
-    setStatus('')
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending.current) return
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) ?? '').trim()
     const pageStart = value('sourcePageStart')
@@ -60,49 +61,14 @@ export default function ContentPage() {
       videoPublished: form.has('videoPublished'),
       published: form.has('published'),
     }
-    setStatus('')
-    setError('')
-    if (!content.motionId || !content.name) {
-      setError(contentErrors.VALIDATION_ERROR)
-      return
-    }
-    if (content.sourcePageStart !== null && content.sourcePageEnd !== null
-      && content.sourcePageEnd < content.sourcePageStart) {
-      setError('끝 쪽수는 시작 쪽수보다 작을 수 없어요.')
-      return
-    }
-    if (content.sourcePublished
-      && !(content.textbookTitle && content.textbookEdition && content.sourcePageStart && content.sourcePageEnd)) {
-      setError('출처를 공개하려면 교재명, 판본, 시작 쪽수와 끝 쪽수를 입력해 주세요.')
-      return
-    }
-    if (content.videoPublished && !content.videoUrl) {
-      setError('영상을 공개하려면 영상 URL을 입력해 주세요.')
-      return
-    }
-    pending.current = true
-    setSaving(true)
-    try {
-      const saved = await saveContent(content, editing !== null)
-      show(saved)
-      setStatus('콘텐츠를 저장했어요.')
-      list.reload()
-    } catch (cause) {
-      const code = getErrorCode(cause)
-      // 서버에는 저장됐을 수 있어 목록을 다시 불러옵니다.
-      if (code === 'NETWORK_ERROR') list.reload()
-      setError(contentErrors[code] ?? getSaveErrorText(code))
-    } finally {
-      pending.current = false
-      setSaving(false)
-    }
+    void save(findProblem(content), () => saveContent(content, editing !== null), '콘텐츠를 저장했어요.')
   }
 
   return (
     <>
       <div className={styles.heading}>
         <h1>콘텐츠 관리</h1>
-        <Button disabled={saving} onClick={() => select(null, clearMessages)}>새 콘텐츠</Button>
+        <Button disabled={saving} onClick={() => select(null)}>새 콘텐츠</Button>
       </div>
       <SectionTabs section="contents" />
       {list.status === 'loading' && <LoadingView />}
@@ -117,7 +83,7 @@ export default function ContentPage() {
                   type="button"
                   aria-current={editing?.motionId === content.motionId || undefined}
                   disabled={saving}
-                  onClick={() => select(content, clearMessages)}
+                  onClick={() => select(content)}
                 >
                   <strong>{content.name}</strong>
                   <span>{content.motionId} · {apparatusText[content.apparatus]}</span>

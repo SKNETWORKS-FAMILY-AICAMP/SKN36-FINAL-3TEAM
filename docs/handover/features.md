@@ -235,7 +235,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 - 고른 언어의 질문이나 답변이 비어 있으면 영어로 보여 줍니다.
 - 문의 하나에 답변은 한 번만 등록할 수 있습니다. 이미 답변했으면 409입니다.
 - FAQ를 지우는 API는 없습니다.
-- 관리자의 콘텐츠와 FAQ 화면은 `frontend/admin/pages/useEditor.ts`를 같이 씁니다. 고친 내용이 있거나 저장하는 중이면 나가기 전에 묻고, 저장이 끝나면 확인 창을 닫아 결과를 보여 줍니다.
+- 관리자의 콘텐츠와 FAQ 화면은 `frontend/admin/pages/useEditor.ts`를 같이 씁니다. 고친 내용이 있거나 저장하는 중이면 나가기 전에 묻고, 저장이 끝나면 확인 창을 닫아 결과를 보여 줍니다. 중복 저장 방지, 저장 결과와 오류 표시, 목록 갱신도 여기서 처리하고, 입력 조건과 오류 문구는 각 화면이 정합니다.
 
 ## 챗봇과 교재 검색
 

@@ -1,12 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Notice from '../../src/components/Notice'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
-import { getErrorCode } from '../../src/services/api/client'
 import { getFaqs, saveFaq, type AdminFaq, type FaqInput } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
-import { getSaveErrorText } from '../text'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 import { useEditor } from './useEditor'
@@ -14,26 +12,19 @@ import styles from './ContentForm.module.css'
 
 const languages = [['en', '영어'], ['ko', '한국어'], ['zh', '중국어']] as const
 
+const faqErrors = { VALIDATION_ERROR: '질문, 답변과 표시 순서를 확인해 주세요.' }
+
 export default function FaqPage() {
   useTitle('FAQ 관리')
   const list = useAdminLoad(getFaqs)
-  const [saving, setSaving] = useState(false)
-  const { editing, version, headingRef, show, select, markDirty, dialog } = useEditor<AdminFaq>(saving)
-  const saveInProgress = useRef(false)
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
-
-  function clearMessages() {
-    setError('')
-    setStatus('')
-  }
+  const { editing, version, headingRef, saving, error, status, select, save, markDirty, dialog } =
+    useEditor<AdminFaq>(list.reload, faqErrors)
 
   const missingLanguages = (faq: AdminFaq) =>
     languages.filter(([language]) => !faq[`question_${language}`] || !faq[`answer_${language}`])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saveInProgress.current) return
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) ?? '').trim()
     const faq: FaqInput = {
@@ -42,37 +33,20 @@ export default function FaqPage() {
       question_zh: value('question_zh'), answer_zh: value('answer_zh'),
       sort_order: Number(value('sort_order')),
     }
-    setStatus('')
-    if (!faq.question_en || !faq.answer_en ||
-        Boolean(faq.question_ko) !== Boolean(faq.answer_ko) ||
-        Boolean(faq.question_zh) !== Boolean(faq.answer_zh)) {
-      setError('영어 질문과 답변을 입력하고, 번역을 추가할 때도 질문과 답변을 함께 입력해 주세요.')
-      return
-    }
-
-    saveInProgress.current = true
-    setSaving(true)
-    setError('')
-    try {
-      show(await saveFaq(faq, editing?.id ?? null))
-      setStatus('FAQ를 저장했어요.')
-      list.reload()
-    } catch (cause) {
-      const code = getErrorCode(cause)
-      // 서버에는 저장됐을 수 있어 목록을 다시 불러옵니다.
-      if (code === 'NETWORK_ERROR') list.reload()
-      setError(code === 'VALIDATION_ERROR' ? '질문, 답변과 표시 순서를 확인해 주세요.' : getSaveErrorText(code))
-    } finally {
-      saveInProgress.current = false
-      setSaving(false)
-    }
+    const isIncomplete = !faq.question_en || !faq.answer_en ||
+      Boolean(faq.question_ko) !== Boolean(faq.answer_ko) ||
+      Boolean(faq.question_zh) !== Boolean(faq.answer_zh)
+    const problem = isIncomplete
+      ? '영어 질문과 답변을 입력하고, 번역을 추가할 때도 질문과 답변을 함께 입력해 주세요.'
+      : null
+    void save(problem, () => saveFaq(faq, editing?.id ?? null), 'FAQ를 저장했어요.')
   }
 
   return (
     <>
       <div className={styles.heading}>
         <h1>FAQ 관리</h1>
-        <Button disabled={saving} onClick={() => select(null, clearMessages)}>새 FAQ</Button>
+        <Button disabled={saving} onClick={() => select(null)}>새 FAQ</Button>
       </div>
       <SectionTabs section="contents" />
       {list.status === 'loading' && <LoadingView />}
@@ -86,7 +60,7 @@ export default function FaqPage() {
                   type="button"
                   aria-current={editing?.id === faq.id || undefined}
                   disabled={saving}
-                  onClick={() => select(faq, clearMessages)}
+                  onClick={() => select(faq)}
                 >
                   <strong>{faq.question_en}</strong>
                   <span>표시 순서 {faq.sort_order}</span>
