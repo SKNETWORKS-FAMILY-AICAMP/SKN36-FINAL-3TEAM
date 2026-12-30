@@ -8,6 +8,18 @@ async function send(method: string, path: string, body?: unknown) {
   return { status: response.status, body: response.status === 204 ? null : await response.json() }
 }
 
+/** backend/practice/tests.py의 test_wrong_page와 같은 값. 마지막 줄은 같은 이름을 두 번 보낸 경우 */
+const wrongPages = [
+  ['page=0', { page: 'min_value' }],
+  ['page=a', { page: 'invalid' }],
+  ['page=1.5', { page: 'invalid' }],
+  ['page=99999999999999999999', { page: 'max_value' }],
+  ['pageSize=0', { pageSize: 'min_value' }],
+  ['pageSize=101', { pageSize: 'max_value' }],
+  ['page=0&pageSize=101', { page: 'min_value', pageSize: 'max_value' }],
+  ['page=2&page=0', { page: 'min_value' }],
+] as const
+
 function agree(version: string) {
   return ['terms', 'privacy'].map((kind) => ({ kind, version, agreed: true }))
 }
@@ -256,5 +268,26 @@ it('예시 기록의 상세는 목록과 같은 점수를 보여 준다', async 
     const { body } = await send('GET', `/practice/attempts/${item.attemptId}`)
     expect(body.status).toBe(item.status)
     expect(body.overallScore ?? null).toBe(item.overallScore)
+  }
+})
+
+it.each(['/practice/attempts', '/me/inquiries', '/contents'])('%s: 실제 서버와 같은 쪽 번호 규칙으로 답한다', async (path) => {
+  // 예시 기록의 시각이 요청할 때마다 달라지지 않게 멈춥니다.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const inquiries = Array.from({ length: 5 }, (_, index) => ({ id: String(index + 1), body: 'Q', createdAt: '2026-12-01T00:00:00Z', answer: null }))
+  updateMockState({ account: 'up', username: 'student', agreed: { terms: 'v1', privacy: 'v1' }, inquiries: { student: inquiries } })
+  const all = (await send('GET', path)).body
+  expect(all).toMatchObject({ page: 1, pageSize: 20 })
+  expect(all.total).toBeGreaterThanOrEqual(5)
+  expect((await send('GET', `${path}?page=2&pageSize=2`)).body)
+    .toEqual({ items: all.items.slice(2, 4), page: 2, pageSize: 2, total: all.total })
+  expect((await send('GET', `${path}?page=&pageSize=`)).body).toEqual(all)
+  // 같은 이름이 여러 번 있으면 마지막 값만 쓰고, 그 값이 비어 있으면 기본값을 씁니다.
+  expect((await send('GET', `${path}?page=1&page=2&pageSize=5&pageSize=2`)).body).toMatchObject({ page: 2, pageSize: 2 })
+  expect((await send('GET', `${path}?page=a&page=&pageSize=5&pageSize=`)).body).toEqual(all)
+  expect(await send('GET', `${path}?page=1000000`))
+    .toEqual({ status: 200, body: { items: [], page: 1_000_000, pageSize: 20, total: all.total } })
+  for (const [query, details] of wrongPages) {
+    expect(await send('GET', `${path}?${query}`)).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', details } })
   }
 })

@@ -123,3 +123,21 @@ it('다시 처리할 때 이미 성공한 항목은 건너뛴다', async () => {
   expect(done.items.slice(0, 2)).toEqual(failed.items.slice(0, 2))
   expect(done.items.map((item: { tryCount: number }) => item.tryCount)).toEqual([1, 1, 2, 1])
 })
+
+it('목록은 실제 서버와 같은 쪽 번호 규칙으로 답한다', async () => {
+  await signIn()
+  const getPage = {
+    members: (page: unknown, pageSize: unknown) => search({ page, pageSize }),
+    deletions: (page: unknown, pageSize: unknown) => send('GET', `/deletions?page=${page}&pageSize=${pageSize}`),
+    contents: (page: unknown, pageSize: unknown) => send('GET', `/contents?page=${page}&pageSize=${pageSize}`),
+    inquiries: (page: unknown, pageSize: unknown) => send('GET', `/inquiries?page=${page}&pageSize=${pageSize}`),
+  }
+  for (const get of Object.values(getPage)) {
+    expect(await get(9, 100)).toMatchObject({ status: 200, body: { items: [], page: 9, pageSize: 100 } })
+    expect(await get(0, 20)).toMatchObject({ status: 400, body: { code: 'VALIDATION_ERROR', details: { page: 'min_value' } } })
+    expect(await get('a', 101)).toMatchObject({ status: 400, body: { details: { page: 'invalid', pageSize: 'max_value' } } })
+  }
+  const { body } = await getPage.members(2, 40)
+  expect(body).toMatchObject({ page: 2, pageSize: 40, total: 45 })
+  expect(body.items).toHaveLength(5)
+})

@@ -17,7 +17,7 @@ import {
   mockMotions,
 } from './practice'
 import { daysAgo, handleDeletion, MOCK_PASSWORD, toDeletion } from './deletion'
-import { fail, json } from './response'
+import { fail, json, toPage } from './response'
 import { MOCK_GOOGLE_USER, readMockState, signInMockMember, updateMockState, type MockState } from './state'
 
 // api.md 3장과 같은 주소, 필드, 오류를 돌려주는 가짜 서버입니다. 실제 회원 정보는 쓰지 않습니다.
@@ -228,11 +228,7 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
       return json(201, item)
     }
     if (method === 'GET') {
-      const page = Number(url.searchParams.get('page') ?? 1)
-      if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return fail(400, 'VALIDATION_ERROR')
-      const pageSize = 20
-      const start = (page - 1) * pageSize
-      return json(200, { items: items.slice(start, start + pageSize), page, pageSize, total: items.length })
+      return toPage(items, url.searchParams)
     }
   }
 
@@ -253,17 +249,10 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
     const query = (url.searchParams.get('q') ?? '').trim()
     if (query.length > 200) return fail(400, 'VALIDATION_ERROR')
     const keyword = query.toLowerCase()
-    const page = Number(url.searchParams.get('page') ?? 1)
-    const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
-    if (!Number.isInteger(page) || page < 1 || page > 1_000_000 ||
-        !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
-      return fail(400, 'VALIDATION_ERROR')
-    }
     const items = mockMotions.filter(({ name, motionId }) =>
       name.toLowerCase().includes(keyword) || motionId.toLowerCase().includes(keyword),
     )
-    const start = (page - 1) * pageSize
-    return json(200, { items: items.slice(start, start + pageSize), page, pageSize, total: items.length })
+    return toPage(items, url.searchParams)
   }
   const motionId = url.pathname.match(/^\/contents\/([^/]+)$/)?.[1]
   if (motionId) {
@@ -280,12 +269,10 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
     return json(200, { ...motion, ...sample, source })
   }
   if (url.pathname === '/practice/attempts') {
-    const page = Number(url.searchParams.get('page') ?? 1)
-    const pageSize = Number(url.searchParams.get('pageSize') ?? 20)
-    const list = getMockAttempts(state.hasPractice, page, pageSize, state.username)
+    const attempts = getMockAttempts(state.hasPractice, state.username)
     // 녹음 동의를 철회한 동안에는 전에 저장한 녹음도 들을 수 없습니다. (security.md 5장)
-    if (state.recordingWithdrawnAt) list.items = list.items.map((item) => ({ ...item, canPlay: false }))
-    return json(200, list)
+    const items = state.recordingWithdrawnAt ? attempts.map((item) => ({ ...item, canPlay: false })) : attempts
+    return toPage(items, url.searchParams)
   }
   const recordingId = url.pathname.match(/^\/practice\/attempts\/([^/]+)\/recording-url$/)?.[1]
   if (recordingId) {
