@@ -132,6 +132,8 @@ uv run python backend/manage.py clear_recordings
 uv run python backend/manage.py clear_recordings --delete
 ```
 
+서버의 상태 확인은 `--count-overdue`를 씁니다. 48시간이 지난 임시 파일의 수만 보여 주고 아무것도 바꾸지 않습니다.
+
 첫 명령은 지금 DB의 폴더와 정리할 개수만 보여 주고, `--delete`를 붙이면 실제로 옮기고 지웁니다. `--delete`는 "5. 테스트 회원 만들기"의 세 조건을 모두 만족하는 로컬 테스트 DB에서만 됩니다.
 
 - 정리 명령은 지금 연결된 DB의 폴더만 봅니다. 다른 DB의 폴더와 `backend/recordings` 바로 아래에 있던 파일은 옮기거나 지우지 않습니다.

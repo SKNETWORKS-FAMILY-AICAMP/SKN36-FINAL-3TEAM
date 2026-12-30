@@ -2,20 +2,20 @@
 
 명령, 넣을 값, 확인 목록은 모두 [infra/aws/README.md](../../infra/aws/README.md)에 있습니다. 이 문서는 전체 그림과 순서를 알려 줍니다.
 
-> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사, 시험 서버(Ubuntu, PostgreSQL 16), 흉내 낸 CloudFront, S3, SES로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
+> **AWS에는 아직 아무것도 만들지 않았습니다.** 파일은 문법 검사, 시험 서버(Ubuntu, PostgreSQL 16), 흉내 낸 CloudFront, S3, SES, CloudWatch로만 확인했습니다. 비용이 나오는 리소스는 승인을 받은 뒤 만듭니다.
 
 ## 구성
 
 | 순서 | 파일 | 만드는 것 | 상태 |
 |---|---|---|---|
-| 0 | `00-budget.yaml` | 월 비용 알림 | 파일 있음, 미검증 |
+| 0 | `00-budget.yaml` | 월·하루 비용 알림 | 파일 있음, 미검증 |
 | 1 | `01-network.yaml` | VPC, Subnet, NAT Gateway(켜고 끌 수 있음), 보안 그룹 | 파일 있음, 미검증 |
 | 2 | `02-server.yaml` | Django 서버 EC2 1대와 권한 | 파일 있음, 미검증 |
 | 3 | `03-database.yaml` | RDS PostgreSQL 16 | 파일 있음, 미검증 |
 | 4 | `04-web.yaml` | 회원·관리자 CloudFront, 서버로 가는 길, 화면용 S3 | 파일 있음, 미검증 |
 | 5 | `05-recordings.yaml` | 녹음용 비공개 S3와 서버 권한 | 파일 있음, 미검증 |
 | 6 | `06-email.yaml` | 이메일 발신 주소(SES)와 서버 권한 | 파일 있음, 미검증 |
-| 7 | 정해지지 않음 | CloudWatch 로그와 알림 | 없음 |
+| 7 | `07-monitoring.yaml` | 장애 알림(SNS 이메일, 알람 14개), 서버 로그, 서버 권한 | 파일 있음, 미검증 |
 
 **인터넷에서는 CloudFront로만 서버에 접속할 수 있습니다.** `04-web.yaml`을 만들고 보안 그룹까지 연결하기 전에는 접속할 길이 없습니다. 서버 관리는 Session Manager로 합니다.
 
@@ -39,6 +39,7 @@
 | 개발 서버의 Google 로그인은 허용 목록으로 제한 | Google의 "테스트" 상태는 이 서비스의 접속을 막지 못함. 목록은 Parameter Store에만 두고 DB는 바꾸지 않음 |
 | 예전 버전이 읽는 이름을 서버 권한에 남김 | 권한이 하나라도 없으면 예전 버전으로 되돌릴 수 없음 |
 | Google에서 돌아올 주소는 웹 스택이 만듦 | CloudFront 주소를 손으로 옮기다 틀리지 않음 |
+| 모니터링은 직접 만든 스크립트 하나와 알람 14개만 | 정리와 배포 상태는 AWS가 알 수 없어 직접 확인해야 함. 새 패키지가 없고 무료 범위에 거의 맞음. 나머지 이유는 [모니터링](../../infra/aws/README.md#이렇게-만든-이유-1) |
 | 버전마다 폴더를 따로 만들고 링크만 바꿈 | 새 버전이 실패하면 바로 이전 버전으로 돌아감 |
 
 ## 처음 만들기
@@ -53,9 +54,10 @@
 8. 녹음 스택을 만들고 `check_recording_storage`로 확인합니다.
 9. Google Cloud에 돌아올 주소를 등록하고 ID와 비밀 값을 Parameter Store에 넣습니다. 로그인할 시험용 계정의 목록도 함께 넣습니다.
 10. 이메일 스택을 만들고 주소를 인증한 뒤 `sendtestemail`로 확인합니다.
-11. `infra/aws/README.md`의 확인 목록을 모두 확인합니다.
+11. 모니터링 스택을 만들고 확인 메일의 링크를 누릅니다.
+12. `infra/aws/README.md`의 확인 목록을 모두 확인합니다.
 
-단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db), [CloudFront](../../infra/aws/README.md#cloudfront), [화면 배포](../../infra/aws/README.md#화면-배포), [녹음](../../infra/aws/README.md#녹음), [Google 로그인](../../infra/aws/README.md#google-로그인), [이메일](../../infra/aws/README.md#이메일)을 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
+단계마다 넣을 값과 명령은 [만드는 순서](../../infra/aws/README.md#만드는-순서), [서버](../../infra/aws/README.md#서버), [DB](../../infra/aws/README.md#db), [CloudFront](../../infra/aws/README.md#cloudfront), [화면 배포](../../infra/aws/README.md#화면-배포), [녹음](../../infra/aws/README.md#녹음), [Google 로그인](../../infra/aws/README.md#google-로그인), [이메일](../../infra/aws/README.md#이메일), [모니터링](../../infra/aws/README.md#모니터링)을 봅니다. 순서를 바꾸면 서버 설치가 실패할 수 있습니다.
 
 ## 새 버전 배포
 
@@ -111,10 +113,10 @@ NAT Gateway, EC2, RDS는 켜져 있는 시간만큼 비용이 나옵니다. 항�
 | DB 복원 | 없음 | 새 DB와 예전 DB(`-old`) 두 개의 비용 | 확인한 뒤 예전 DB 삭제 |
 | CloudFront 스택 삭제 | CloudFront, 화면용 S3 | 없음. S3에 파일이 남아 있으면 삭제가 실패하고 저장 비용이 계속 나옴 | S3 파일을 먼저 지우고 스택 삭제 |
 | 녹음 S3 스택 삭제 | 없음 | 버킷과 파일의 저장 비용. 남기게 설정함 | 파일을 지우고 버킷 삭제. 되살릴 수 없음 |
-| CloudWatch 연결 해제 (만들 예정) | 새 로그 수집 | 이미 쌓인 로그의 저장 비용 | 로그 그룹 삭제 |
+| 모니터링 스택 삭제 | 지표, 알람, 로그 | 없음. 로그 그룹도 함께 지워짐 | 할 일 없음 |
 
 - 지운 달에도 그때까지 쓴 비용과 세금은 청구됩니다. 비용 알림은 리소스를 멈추지 않고, 하루 정도 늦을 수 있습니다.
-- **삭제한 뒤 확인**: EC2(인스턴스, 볼륨, 스냅샷, 탄력적 IP), VPC(NAT Gateway), RDS(DB, 스냅샷, 자동 백업), S3, CloudWatch 로그 그룹을 시드니 리전에서 봅니다. 며칠 뒤 Billing 화면에서 비용이 멈췄는지도 봅니다.
+- **삭제한 뒤 확인**: EC2(인스턴스, 볼륨, 스냅샷, 탄력적 IP), VPC(NAT Gateway), RDS(DB, 스냅샷, 자동 백업), S3, CloudWatch 로그 그룹을 시드니 리전에서 봅니다. `python3 infra/aws/check_resources.py`가 S3를 뺀 나머지를 한 번에 보여 줍니다. 며칠 뒤 Billing 화면에서 비용이 멈췄는지도 봅니다.
 - 스냅샷과 백업을 지우면 데이터를 되살릴 수 없습니다. 필요한 데이터가 없는지 먼저 확인합니다.
 
 AWS 문서: [RDS 중지](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html), [RDS 삭제](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html), [EC2 종료 뒤의 비용](https://repost.aws/knowledge-center/ec2-billing-terminated)

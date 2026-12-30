@@ -141,6 +141,15 @@ up-check | tee "$work/out"
 says "API *OK"
 runs "$first" "first migration"
 
+title "정리의 성공과 DB 상태를 보낸다"
+systemctl start united-pilates-cleanup.service
+monitored ServerOk=1 DatabaseOk=1 SiteOk=0 CleanupAgeMinutes=0  # app.test는 없는 주소다.
+pg_ctlcluster 16 updev stop -m fast
+monitored ServerOk=1 DatabaseOk=0
+if systemctl start united-pilates-cleanup.service; then fail "cleanup should fail"; fi
+pg_ctlcluster 16 updev start
+monitored ServerOk=1 DatabaseOk=1
+
 title "회원과 관리자의 주소가 틀리면 실패한다"
 # Google과 이메일은 연결하지 않은 상태다. 그래도 주소가 맞으면 통과해야 한다.
 says "Member and admin *OK"

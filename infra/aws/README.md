@@ -8,13 +8,14 @@
 
 | 순서 | 파일 | 스택 이름 | 만드는 것 | 비용 |
 |---|---|---|---|---|
-| 0 | `00-budget.yaml` | `united-pilates-dev-budget` | 계정 전체의 월 비용 이메일 알림 | 무료 |
+| 0 | `00-budget.yaml` | `united-pilates-dev-budget` | 계정 전체의 월·하루 비용 이메일 알림 | 무료 |
 | 1 | `01-network.yaml` | `united-pilates-dev-network` | VPC, Subnet, 라우팅, 보안 그룹 | NAT Gateway를 켜기 전까지 무료 |
 | 2 | `02-server.yaml` | `united-pilates-dev-server` | Django 서버와 서버의 권한 | 유료. NAT Gateway도 켜야 함 |
 | 3 | `03-database.yaml` | `united-pilates-dev-database` | 개발용 PostgreSQL과 접속 주소 설정 | 유료. 한 달에 약 21달러 |
 | 4 | `04-web.yaml` | `united-pilates-dev-web` | 회원·관리자 사이트의 CloudFront, 서버로 가는 길, 화면용 S3 | 개발에서 쓰는 양은 무료 범위 |
 | 5 | `05-recordings.yaml` | `united-pilates-dev-recordings` | 녹음용 비공개 S3와 서버 권한 | 테스트 녹음 1,000개에 한 달 약 0.05달러 |
 | 6 | `06-email.yaml` | `united-pilates-dev-email` | 이메일 발신 주소와 서버 권한 | 1,000통에 0.10달러 |
+| 7 | `07-monitoring.yaml` | `united-pilates-dev-monitoring` | 장애 알림, 서버 로그와 서버 권한 | 한 달 약 0.40달러. 무료 범위를 다 쓰면 약 4.6달러 |
 
 화면 파일은 스택을 만든 뒤 [화면 배포](#화면-배포)의 명령으로 올립니다. Neo4j는 담당자와 협의할 때까지 만들지 않습니다. 그동안 관리자 콘텐츠 등록 API는 이 서버에서 503으로 답합니다.
 
@@ -30,10 +31,11 @@
    - `04-web.yaml`: 처음에는 바꿀 값 없음. 만든 뒤 한 번 더 업데이트해야 함. 아래 [CloudFront](#cloudfront) 참고
    - `05-recordings.yaml`: 바꿀 값 없음. 네트워크 스택이 먼저 최신이어야 함. 아래 [녹음](#녹음) 참고
    - `06-email.yaml`: `FromAddress`와 `TestRecipients`. 아래 [이메일](#이메일) 참고
+   - `07-monitoring.yaml`: `AlertEmail`. 아래 [모니터링](#모니터링) 참고
 4. 스택 옵션에서 **Termination protection**(종료 방지)을 켭니다.
 5. 만든 뒤 상태가 `CREATE_COMPLETE`인지 확인합니다.
 
-비용 알림은 이 AWS 계정의 **전체 비용**(모든 리전과 서비스, 세금 포함, 크레딧을 빼기 전)을 기준으로 합니다. 리소스를 멈추지는 않습니다.
+비용 알림은 이 AWS 계정의 **전체 비용**(모든 리전과 서비스, 크레딧을 빼기 전)을 기준으로 합니다. 월 금액은 세금을 포함하고 하루 금액(`DailyLimitUsd`, 4달러)은 뺍니다. 리소스를 멈추지는 않습니다.
 
 Subnet의 가용 영역은 시드니의 `a`와 `b`로 고정했습니다. 만든 뒤에 가용 영역이나 주소 범위를 바꾸면 Subnet이 새로 만들어지므로 바꾸지 않습니다.
 
@@ -76,18 +78,18 @@ NAT Gateway는 켜져 있는 시간만큼 비용이 나옵니다. 공인 IP를 �
 
 ### 기준 커밋
 
-**AWS는 SES 이메일(`06-email.yaml`)을 넣은 PR을 dev에 병합한 커밋부터 구축합니다.** 그 전의 코드도 켜지기는 하지만 이메일을 보내지 못하고, **Google 로그인을 허용한 계정으로 제한하지 않습니다.** `ADMIN_HOSTS`가 들어오기 전의 커밋에는 관리자 주소와 마이그레이션 계정도 없어 쓸 수 없습니다.
+**AWS는 모니터링(`07-monitoring.yaml`)을 넣은 PR을 dev에 병합한 커밋부터 구축합니다.** 그 전의 코드는 장애를 알리지 않습니다. SES 이메일 전의 코드도 켜지기는 하지만 이메일을 보내지 못하고, **Google 로그인을 허용한 계정으로 제한하지 않습니다.** `ADMIN_HOSTS`가 들어오기 전의 커밋에는 관리자 주소와 마이그레이션 계정도 없어 쓸 수 없습니다.
 
 `CommitSha`에 넣는 커밋은 아래에 모두 맞아야 합니다.
 
-1. dev에 있고, SES 이메일 PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **SES 이메일 PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
+1. dev에 있고, 모니터링 PR의 병합 커밋이거나 그보다 뒤입니다. 처음 구축할 때는 **모니터링 PR의 병합 커밋**을 씁니다. PR 화면 아래의 `merged commit`에서 SHA를 복사합니다.
 2. 그 PR의 자동 검사가 모두 통과했습니다. `Server deploy` 두 개도 포함합니다.
 3. 이미 DB가 있으면, 그 DB에 마지막으로 배포한 커밋과 같습니다. 다르면 마이그레이션이 맞지 않아 설치가 실패할 수 있습니다.
 
 로컬에서 확인하는 방법입니다. `git fetch`를 먼저 하고 `<SHA>`를 바꿔 실행합니다. 첫 줄에 파일 이름이, 둘째 줄에 `origin/dev`가 나와야 합니다.
 
 ```bash
-git ls-tree --name-only <SHA> infra/aws/06-email.yaml
+git ls-tree --name-only <SHA> infra/aws/07-monitoring.yaml
 git branch -r --contains <SHA>
 ```
 
@@ -95,7 +97,7 @@ STEP 4보다 오래된 커밋이면 서버 스택 생성이 실패하고, `up-de
 
 | 날짜 | 기준 커밋 | 상태 |
 |---|---|---|
-| | SES 이메일 PR의 병합 커밋 | 아직 구축하지 않음 |
+| | 모니터링 PR의 병합 커밋 | 아직 구축하지 않음 |
 
 ### 이메일을 넣기 전 버전에서 바꾸거나 되돌리기
 
@@ -140,8 +142,8 @@ EC2에서 서버를 고르고 **Connect**, **Session Manager**로 접속합니�
 - 비밀 값은 서버의 디스크에 저장하지 않고, 켤 때마다 Parameter Store에서 읽습니다.
 - `DJANGO_DEBUG`가 `False`가 아니면 서버가 켜지지 않습니다.
 - 서버가 꺼지면 5초 뒤에 다시 켜지고, 재부팅해도 자동으로 켜집니다. 15분마다 만료된 세션, 오래된 로그인 실패 기록, 만료된 녹음을 지웁니다.
-- 로그는 서버 디스크에 14일 동안 둡니다. CloudWatch 연결은 STEP 9에서 합니다.
-- 접근 로그에는 IP, 주소의 `?` 뒤, 쿠키, 브라우저 정보가 남지 않습니다.
+- 로그는 서버 디스크에 14일 동안 둡니다. 개인정보를 지운 내용은 CloudWatch에도 5분마다 보냅니다([모니터링](#보내는-로그)).
+- 접근 로그에는 IP, 주소의 `?` 뒤, 쿠키, 브라우저 정보가 남지 않습니다. 형식이 잘못된 요청은 왔다는 것만 남습니다.
 - `create_admin`처럼 비밀번호나 OTP 키가 화면에 나오는 명령은 Session Manager의 화면 기록(세션 로깅)이 꺼져 있는지 확인하고 실행합니다.
 
 ### 배포 방식
@@ -526,7 +528,7 @@ uv run python infra/aws/check_login.py 회원_주소 관리자_주소
 ### 비용과 운영 전에 바꿀 것
 
 - 전송량 1TB와 요청 1,000만 번, 함수 실행 200만 번까지 매달 무료입니다. 함수는 API와 화면 주소의 요청마다 한 번씩 실행되고, `/assets/` 파일에는 실행되지 않습니다. 넘으면 호주 기준 1GB에 약 0.114달러입니다. VPC origin의 별도 요금은 요금표에 없습니다. 화면용 S3는 쓴 만큼 나오지만 몇 MB라서 거의 없습니다. [CloudFront 요금](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
-- 방화벽(AWS WAF)과 접근 로그는 켜지 않았습니다. WAF는 유료이고, 로그는 STEP 9에서 정합니다.
+- 방화벽(AWS WAF)과 접근 로그는 켜지 않았습니다. WAF는 유료이고, 접근 로그에는 접속한 사람의 IP가 남습니다. 장애는 [모니터링](#모니터링)이 공개 주소로 직접 접속해 확인합니다.
 - CloudFront와 서버 사이는 AWS 내부망의 HTTP입니다. 개발 환경과 합성 데이터에만 허용한 예외이고, 운영은 HTTPS로 따로 만듭니다.
 - 기본 주소(`*.cloudfront.net`)는 오래된 TLS 1.0 접속도 받고, 이 설정을 바꿀 수 없습니다. 운영에서는 도메인과 인증서를 연결하고 TLS 1.2 이상만 받게 합니다.
 
@@ -699,7 +701,7 @@ CSP에서 예외로 허용한 것과 까닭:
 S3의 7일 규칙은 보조 수단이고 Feedback only에만 있습니다. 두 가지를 주의합니다.
 
 - 분석이 끝나지 않은 채 멈춘 연습은 24시간이 시작되지 않습니다. 오래 걸린 분석을 끝내는 `fail_late()`를 아직 아무도 부르지 않기 때문입니다. Feedback only의 파일은 7일 뒤 S3가 지우지만, **Save의 파일은 누가 정리할 때까지 남습니다.**
-- 보류·실패한 Save의 녹음도 서버의 정리만 지웁니다. 정리가 멈추면 24시간이 지나도 남으므로 `united-pilates-cleanup`이 `failed`인지 확인합니다. [알림](../../docs/handover/remaining.md#step-9에-꼭-넣을-알림)은 STEP 9에서 연결합니다.
+- 보류·실패한 Save의 녹음도 서버의 정리만 지웁니다. 정리가 45분 동안 성공하지 못하거나 48시간이 지난 파일이 남으면 [모니터링](#모니터링)이 이메일로 알립니다.
 
 ### 만들기
 
@@ -746,6 +748,7 @@ S3의 7일 규칙은 보조 수단이고 Feedback only에만 있습니다. 두 �
 | 바로 정리하기 | `sudo up-manage clear_recordings --delete` |
 | `original/`의 모르는 파일 하나 지우기 | `sudo up-manage clear_recordings --delete-unknown 이름` |
 | DB와 버킷을 비교해 한쪽에만 있는 것 보기 | `sudo up-manage clear_recordings --compare` |
+| 48시간이 지나도 `temp/`, `saving/`에 남은 파일의 수. 읽기만 함 | `sudo up-manage clear_recordings --count-overdue` |
 | 마지막 정리의 결과 | `systemctl status united-pilates-cleanup` |
 
 `original/`의 모르는 파일은 `--delete`로도 지우지 않고 첫 명령에 이름만 나옵니다. 까닭을 확인한 뒤 하나씩 지웁니다. **되살릴 수 없습니다.** DB에 있는 녹음과 하루가 지나지 않은 파일은 거절합니다.
@@ -1055,6 +1058,121 @@ Google 회원의 탈퇴 코드를 **AWS SES 시드니 리전**으로 보냅니�
 - [ ] 이메일 스택을 지운 뒤에는 코드 요청이 503이고 다른 기능은 그대로임
 - [ ] 서버 로그와 CloudFront에 코드, 이메일 주소, Google의 `code`가 남지 않음
 
+## 모니터링
+
+서버, DB, 녹음 정리, 배포에 문제가 생기면 이메일로 알립니다. 알림을 받은 뒤 할 일은 [operations.md](../../docs/handover/operations.md#알림이-왔을-때)에 있습니다. **개발용 기준**이고, 실제 AWS에서는 아직 확인하지 않았습니다.
+
+```text
+서버의 monitor.py (5분마다) ─ 지표 10개 → CloudWatch 알람 10개 ┐
+                            └ 로그     → CloudWatch Logs (14일)  ├→ SNS → 이메일
+AWS가 재는 EC2, RDS 지표 ──────────→ CloudWatch 알람 4개 ┤
+RDS 이벤트(중지, 자동 시작, 장애) ───────────────────┘
+```
+
+### 이렇게 만든 이유
+
+| 선택 | 이유 |
+|---|---|
+| CloudWatch Agent 대신 [monitor.py](server/monitor.py) | 정리, 배포, DB 상태는 어차피 직접 확인해야 함. 새 패키지와 늘 켜진 프로그램이 없음. 대신 로그가 최대 5분 늦음 |
+| 서버 알람만 "지표가 없음"도 장애로 봄 | 서버, NAT Gateway, monitor.py 중 무엇이 멈춰도 알 수 있음. 나머지까지 그렇게 하면 같은 장애로 메일이 한꺼번에 옴. 나머지는 값이 없으면 상태를 그대로 두므로, 확인하지 못한 것을 복구된 것으로 알리지도 않음 |
+| 모니터링 전용 알람 하나 | 서버는 정상인데 확인이나 로그 전송만 실패하는 것을 알림. 실패한 부분만 빼고 나머지는 계속 보냄 |
+| `/opt/united-pilates/monitor.py`로 복사해서 실행 | 모니터링이 없는 예전 버전으로 되돌려도 알림이 계속됨 |
+| 배포가 끝난 뒤에 켜고, 실패해도 배포는 성공 | 모니터링의 문제가 서비스, 배포, 되돌리기를 막지 않음 |
+| 503은 까닭을 확인한 것만 빼고 셈 | 아래 [정상인 503](#정상인-503) 참고 |
+| CPU 사용률 대신 CPU 크레딧 | `t4g.small`은 크레딧을 다 쓰면 느려짐. 그 전에 알림 |
+| CloudFront의 오류율은 쓰지 않음 | 정상인 503까지 셈. 대신 공개 주소로 직접 접속해 봄 |
+
+### 정상인 503
+
+개발 서버에는 Neo4j와 AI가 없어 503이 정상인 API가 있습니다. **주소만 보고 빼지 않고, 아직 준비하지 않은 것을 확인했을 때만 뺍니다.** 준비한 뒤에는 고칠 것 없이 장애로 셉니다. 500, 502, 504는 언제나 셉니다.
+
+| API | 정상 | 장애로 셈 |
+|---|---|---|
+| 콘텐츠 | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`가 모두 없음 | 하나라도 있는데 503 (연결 장애, 빠진 값) |
+| 챗봇 | `MEMBER_CHAT_RETRIEVAL`이 `true`가 아님 | 켠 뒤의 503 (모델이나 Neo4j의 장애) |
+| 약관 | 이 서버에서 약관을 한 번도 등록하지 않음 | 등록한 약관이 사라짐. `database-down`도 옴 |
+
+콘텐츠와 챗봇은 `gunicorn.conf.py`가 설정을 보고 접근 로그 끝에 `(not set up)`을 붙입니다. 이 표시가 없는 예전 버전으로 되돌리면 정상인 503도 알림이 옵니다.
+
+### 만들기
+
+서버와 DB 스택을 만들고 이 기능이 있는 커밋을 배포한 뒤에 합니다.
+
+1. `07-monitoring.yaml`로 스택(`united-pilates-dev-monitoring`)을 만듭니다. `AlertEmail`에 알림을 받을 주소를 넣고 종료 방지를 켭니다.
+2. AWS가 보낸 확인 메일의 링크를 누릅니다. **누르기 전에는 알림이 오지 않습니다.**
+3. 서버에서 한 번 실행해 봅니다. `failed`가 없어야 합니다. `OverdueRecordings`는 두 번째부터 나옵니다.
+
+   ```bash
+   sudo systemctl start united-pilates-monitor
+   sudo journalctl -u united-pilates-monitor -n 20
+   ```
+
+4. 10분 뒤 CloudWatch의 알람 14개가 `OK`인지 봅니다. 값이 아직 없는 알람은 `INSUFFICIENT_DATA`일 수 있습니다.
+
+- 스택을 만들기 전에는 monitor.py가 `AccessDenied`를 적고 끝납니다. 서버에는 영향이 없습니다.
+- 이 기능이 없던 서버에는 `sudo up-deploy dev`를 **두 번** 실행해야 켜집니다. 첫 배포는 예전 `up-deploy`가 하기 때문입니다. 새로 만든 서버는 바로 켜집니다.
+- `00-budget.yaml`을 예전에 만들었으면 새 파일로 업데이트합니다. 하루 예산이 추가됩니다.
+- CloudFront 스택과 화면 배포 사이에는 화면이 없어 `site-down`이 옵니다. 화면을 배포하면 풀립니다.
+
+### 보내는 로그
+
+Django, 정기 정리, 배포 복구, 모니터링의 로그만 `/united-pilates/dev/server`로 보냅니다. sudo 기록 같은 다른 시스템 로그, CloudFront 접근 로그, PostgreSQL 로그는 보내지 않습니다.
+
+- **보내는 것만 정합니다**: [monitor.py](server/monitor.py)의 `LINES`에 적은 모양과 정확히 같은 줄만 보내고, 나머지는 내용 전체를 `<hidden>`으로 바꿉니다. 비밀번호, 토큰, 쿠키가 처음 보는 모양으로 찍혀도 나가지 않습니다. 남는 것은 시각, 결과 코드, 오류의 종류, 코드 위치입니다.
+- **주소**: `PATH_WORDS`에 적은 낱말만 남고 나머지는 `<id>`가 됩니다. 새 API의 주소가 `<id>`로 보이면 낱말을 더합니다.
+- **Django의 문구**: 배포된 버전의 `config/logs.py`의 `ALLOWED_TEXTS`를 그대로 씁니다. 두 곳에 적지 않습니다.
+- **숨긴 줄 보기**: 서버에서 `sudo journalctl -u united-pilates`로 봅니다. 14일 동안 있습니다.
+- **보내지 못했을 때**: 받았다는 답이 온 위치만 저장하므로 다음 번에 그 뒤부터 보냅니다. 재부팅해도 같습니다. 명령은 성공했지만 일부가 거절된 답이면 거절된 줄부터 다시 보냅니다. 한 번에 최대 0.9MB이고 남은 것은 다음 번에 보냅니다. 너무 오래되어 AWS가 받지 않는 로그(14일)는 다시 보낼 수 없어 넘어가고, 줄 수를 적고 실패로 셉니다.
+- **두 번 갔을 때**: AWS가 받았는데 답이 오지 않으면 같은 로그를 다시 보냅니다. CloudWatch에는 두 줄로 보이지만 줄마다 붙인 번호가 같습니다. Logs Insights에서 `dedup @message`로 합쳐 봅니다. 5xx의 수는 서버에서 따로 세므로 늘지 않습니다.
+- **서버의 권한**: `united-pilates/dev`의 지표와 위 로그 하나에 보내기만 됩니다. 읽거나 지울 수 없습니다.
+
+```text
+fields @timestamp, @message
+| filter @message like /ERROR|CRITICAL| 5\d\d /
+| dedup @message
+| sort @timestamp desc
+```
+
+### 비용
+
+시드니 요금(2026년 12월, 세금 제외)입니다. 무료 범위는 계정 전체에서 달마다 주어지고, 이 계정에서 CloudWatch를 다른 곳에 쓰지 않는다고 보았습니다.
+
+| 항목 | 쓰는 양 | 무료 범위가 있을 때 | 무료 범위를 모두 썼을 때 |
+|---|---|---|---|
+| 직접 보내는 지표 | 10개 | 0달러 (10개까지) | 3.00달러 |
+| 알람 | 14개 | **0.40달러** (10개까지) | 1.40달러 |
+| 로그 | 한 달 약 0.1GB | 0달러 (5GB까지) | 약 0.07달러 |
+| 요청 | 한 달 약 9,000번 | 0달러 (100만 번까지) | 약 0.09달러 |
+| SNS 이메일, 예산 알림, RDS 이벤트 | | 0달러 | 0달러 |
+| **합계** | | **한 달 약 0.40달러** | **한 달 약 4.6달러** |
+
+무료 지표 10개를 모두 썼습니다. 지표를 더하면 하나에 월 0.30달러, 알람은 0.10달러가 늘어납니다. [CloudWatch 요금](https://aws.amazon.com/cloudwatch/pricing/)
+
+### 비용이 새는 곳 찾기
+
+- **예산 알림**: `00-budget.yaml`이 한 달 금액과 하루 금액(4달러)을 봅니다. 하루 예산은 세금을 뺀 금액이고, 청구 자료가 늦어 보통 다음 날 옵니다.
+- **안 쓰는 리소스**: AWS CloudShell에서 실행합니다. 읽기만 하고 요금이 없습니다. 멈춘 서버, 두 개 이상이거나 서버 없이 켜진 NAT Gateway, 안 쓰는 공인 IP와 디스크, 스택 밖의 DB, 직접 만든 스냅샷, 보관 기간이 없는 로그를 보여 줍니다.
+
+  ```bash
+  python3 infra/aws/check_resources.py
+  ```
+
+### 실제 AWS에서 확인할 모니터링 항목
+
+- [ ] 확인 메일의 링크를 누른 뒤 알람 14개가 `OK`
+- [ ] `sudo systemctl stop united-pilates`를 하면 15분 안에 `server-down`과 `deploy-failed` 메일이 오고, 다시 켜면 풀렸다는 메일이 옴
+- [ ] `sudo systemctl stop united-pilates-monitor.timer`를 해도 15분 안에 `server-down`이 옴. 확인한 뒤 다시 켬
+- [ ] `sudo systemctl stop united-pilates-cleanup.timer`를 하면 약 45분 뒤 `cleanup-late`가 옴. 확인한 뒤 다시 켬
+- [ ] 콘텐츠의 503에는 `server-errors`가 오지 않음
+- [ ] `07-monitoring.yaml`의 로그 권한을 잠시 빼면 약 20분 뒤 `monitoring-failed`만 오고, 되돌리면 풀리며 그동안의 로그가 모두 들어옴
+- [ ] Logs Insights에서 이메일(`/@\w+\.\w+/`), IP, 회원 번호가 나오지 않음
+- [ ] `<hidden>`이 된 줄을 서버의 로그와 비교해, 장애를 찾는 데 꼭 필요한 모양이 빠지지 않음
+- [ ] 서버의 권한이 정말 막는지: 서버에서 `aws logs describe-log-groups --region ap-southeast-2`와 다른 이름의 `put-metric-data`가 `AccessDenied`
+- [ ] monitor.py가 한 번에 60초를 넘지 않고, CPU 크레딧이 줄어들지 않음
+- [ ] RDS를 멈추면 메일이 옴. 멈추기 전에 알리고 다시 켬
+- [ ] `check_resources.py`가 `NOT CHECKED` 없이 끝남
+- [ ] 한 달 뒤 Billing의 CloudWatch 금액이 위 표와 비슷함
+
 ## 네트워크
 
 | Subnet | 주소 | 두는 것 | 인터넷으로 나가는 길 |
@@ -1092,10 +1210,11 @@ SSH(22)는 열지 않습니다. 서버에는 Session Manager로 접속합니다.
 | 녹음 제출과 자동 정리 | 테스트 회원만 제출. 15분마다 정리 | 둘 다 막혀 있음. 운영용 버킷도 없음. 보관 기간이 승인된 뒤에 정함 |
 | Google 로그인 | 개발용 Google Cloud 프로젝트. 허용한 계정만 | 운영용 프로젝트를 따로 만듦 |
 | 이메일 | 시험용 주소로만 | 모든 회원. 도메인 인증과 AWS 승인 뒤 |
+| 알림 기준 | 정리 45분, 미정리 파일 48시간, 하루 4달러 등 `07-monitoring.yaml`과 `00-budget.yaml`의 값 | 따로 정함. 두 파일 모두 `dev`만 받음 |
 | 관리자 활동 기록(`accounts_adminlog`) | 기존 정책 그대로. 자동으로 지우지 않음 | 기존 정책 그대로 |
 
 실제 회원 정보는 개발 환경에 넣지 않습니다. 운영 기준은 [security.md](../../docs/policies/security.md) 8장을 따릅니다.
 
 ## 지우기
 
-만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 녹음 버킷도 스택을 지운 뒤에 남습니다. 버킷 정책이 삭제를 막고 있으므로, S3 화면에서 정책의 `OnlyThroughTheEndpoint` 문장을 먼저 지운 뒤 파일을 비우고 버킷을 지웁니다. 지운 녹음은 되살릴 수 없습니다. 이메일 스택은 지워도 남는 비용이 없고, 직접 인증한 받는 주소는 SES 화면에서 지웁니다. Google Cloud의 클라이언트는 따로 지웁니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.
+만든 순서의 반대로 지웁니다. CloudFront 스택은 화면용 S3의 파일을 먼저 모두 지워야 하고, 15분 넘게 걸릴 수 있습니다. 다른 스택이 네트워크를 쓰고 있으면 AWS가 삭제를 거절합니다. DB는 스택을 지워도 남으므로, 남은 DB를 RDS 화면에서 따로 지워야 네트워크를 지울 수 있습니다. 녹음 버킷도 스택을 지운 뒤에 남습니다. 버킷 정책이 삭제를 막고 있으므로, S3 화면에서 정책의 `OnlyThroughTheEndpoint` 문장을 먼저 지운 뒤 파일을 비우고 버킷을 지웁니다. 지운 녹음은 되살릴 수 없습니다. 모니터링 스택을 지우면 CloudWatch의 로그도 함께 지워지고, 서버의 monitor.py는 보내지 못할 뿐 서비스에는 영향이 없습니다. 이메일 스택은 지워도 남는 비용이 없고, 직접 인증한 받는 주소는 SES 화면에서 지웁니다. Google Cloud의 클라이언트는 따로 지웁니다. 비용 알림은 다른 리소스가 모두 없어진 것을 확인한 뒤 마지막에 지웁니다.

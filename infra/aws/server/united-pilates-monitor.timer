@@ -1,0 +1,10 @@
+[Unit]
+Description=United Pilates AI monitoring
+
+[Timer]
+# 15분마다 하는 정리와 겹치지 않게 2분, 7분, 12분...에 실행한다.
+OnCalendar=*:2/5
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
