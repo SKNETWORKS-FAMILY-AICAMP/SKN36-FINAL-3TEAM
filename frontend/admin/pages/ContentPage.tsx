@@ -1,11 +1,13 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Notice from '../../src/components/Notice'
 import Pager from '../../src/components/Pager'
 import { LoadingView, MessageView } from '../../src/components/StatusView'
-import { getContents, saveContent, type AdminContent } from '../adminApi'
+import { ApiError, getErrorCode } from '../../src/services/api/client'
+import { createContent, getContents, updateContent, type AdminContent } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
+import { isUnconfirmed } from '../text'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
 import { useEditor } from './useEditor'
@@ -17,6 +19,8 @@ const contentErrors: Record<string, string> = {
   CONTENT_ID_EXISTS: '이미 등록된 동작 ID예요. 목록에서 기존 동작을 선택해 수정해 주세요.',
   VALIDATION_ERROR: '필수값, 동작 ID, 교재 쪽수와 영상·자막 주소를 확인해 주세요.',
   NOT_FOUND: '이 동작을 찾을 수 없어요. 목록을 다시 불러와 주세요.',
+  CONTENT_UNREAD: '최신 내용을 불러오지 못해 저장하지 않았어요. 목록을 확인한 뒤 다시 저장해 주세요.',
+  CONTENT_CHANGED: '그 사이에 다른 곳에서 바뀐 항목이 있어요. 목록에서 다시 골라 확인해 주세요.',
 }
 
 /** 보내기 전에 확인할 수 있는 입력 오류 */
@@ -31,6 +35,48 @@ function findProblem(content: AdminContent) {
   return null
 }
 
+// 입력칸은 줄바꿈을 \n으로 바꾸고 앞뒤 공백을 지우므로 저장된 값도 똑같이 맞춰 비교합니다.
+// 값이 없는 항목(null)은 화면에서 빈 칸이 되므로 빈 문자열과 같게 봅니다.
+const normalize = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : value ?? '')
+const same = (first: unknown, second: unknown) => normalize(first) === normalize(second)
+
+/** 보냈지만 저장됐는지 모르는 값. 여러 번 보냈으면 모두 남깁니다. */
+type Tried = Partial<Record<keyof AdminContent, unknown[]>>
+
+/**
+ * 보낼 항목을 고릅니다. 저장된 값(saved)과 다른 항목만 보내, 다른 화면에서 고친 항목을 예전 값으로 덮어쓰지 않습니다.
+ * current는 저장됐는지 모르는 요청 뒤에 서버에서 다시 읽은 값입니다. 있으면 보낼 항목마다 비교합니다.
+ * conflicted는 그 사이에 다른 곳에서 바뀌어, 보내면 덮어쓰게 되는 항목이 있는지입니다.
+ */
+function getChanges(content: AdminContent, saved: AdminContent, tried: Tried = {}, current?: AdminContent) {
+  const changes: [string, unknown][] = []
+  let conflicted = false
+  for (const key of Object.keys(content) as (keyof AdminContent)[]) {
+    const sent = tried[key] ?? []
+    if (!sent.length && same(content[key], saved[key])) continue
+    if (current) {
+      if (same(current[key], content[key])) continue // 이미 원하는 값입니다.
+      if (!same(current[key], saved[key]) && !sent.some((value) => same(current[key], value))) {
+        conflicted = true
+        continue
+      }
+    }
+    changes.push([key, content[key]])
+  }
+  return { changes: Object.fromEntries(changes) as Partial<AdminContent>, conflicted }
+}
+
+/** 서버의 지금 값. 한 건 조회 API가 없어, 보던 쪽에 없으면 다른 쪽에서 찾습니다. */
+async function readContent(motionId: string, page: number) {
+  const match = (item: AdminContent) => item.motionId === motionId
+  const first = await getContents(page, false)
+  let found = first.items.find(match)
+  for (let next = 1; !found && (next - 1) * first.pageSize < first.total; next += 1) {
+    if (next !== page) found = (await getContents(next, false)).items.find(match)
+  }
+  return found
+}
+
 export default function ContentPage() {
   useTitle('콘텐츠 관리')
   const [page, setPage] = useState(1)
@@ -38,6 +84,9 @@ export default function ContentPage() {
   const list = useAdminLoad(load)
   const { editing, version, headingRef, saving, error, status, select, save, markDirty, dialog } =
     useEditor<AdminContent>(list.reload, contentErrors)
+
+  // 저장됐는지 모르는 값. 같은 항목을 다시 저장할 때만 씁니다.
+  const unsure = useRef<{ saved: AdminContent | null; sent: Tried }>({ saved: null, sent: {} })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,7 +110,47 @@ export default function ContentPage() {
       videoPublished: form.has('videoPublished'),
       published: form.has('published'),
     }
-    void save(findProblem(content), () => saveContent(content, editing !== null), '콘텐츠를 저장했어요.')
+    const tried = unsure.current.saved === editing ? unsure.current.sent : {}
+    const retrying = Object.keys(tried).length > 0
+    const first = editing && !retrying ? getChanges(content, editing) : null
+    const nothing = first !== null && Object.keys(first.changes).length === 0
+    const problem = findProblem(content) ?? (nothing ? '바뀐 내용이 없어요.' : null)
+
+    async function send() {
+      if (!editing) return createContent(content)
+      let changes = first?.changes
+      if (!changes) {
+        // 저장됐는지 모르는 채로 다시 저장할 때는 서버의 지금 값을 읽고 비교합니다.
+        // 읽지 못하면 무엇을 덮어쓰게 될지 몰라 보내지 않습니다.
+        const current = await readContent(content.motionId, page).catch((cause: unknown) => {
+          if (getErrorCode(cause) === 'AUTH_REQUIRED') throw cause
+          throw new ApiError('CONTENT_UNREAD', 503)
+        })
+        if (!current) throw new ApiError('CONTENT_UNREAD', 503)
+        const picked = getChanges(content, editing, tried, current)
+        if (picked.conflicted) {
+          list.reload()
+          throw new ApiError('CONTENT_CHANGED', 409)
+        }
+        // 이미 반영돼 있으면 다시 보내지 않고 서버의 값을 보여 줍니다.
+        if (Object.keys(picked.changes).length === 0) return current
+        changes = picked.changes
+      }
+      try {
+        return await updateContent(content.motionId, changes)
+      } catch (cause) {
+        if (isUnconfirmed(cause)) {
+          const sent: Tried = { ...tried }
+          for (const [key, value] of Object.entries(changes) as [keyof AdminContent, unknown][]) {
+            sent[key] = [...(sent[key] ?? []), value]
+          }
+          unsure.current = { saved: editing, sent }
+        }
+        throw cause
+      }
+    }
+
+    void save(problem, send, '콘텐츠를 저장했어요.')
   }
 
   return (
