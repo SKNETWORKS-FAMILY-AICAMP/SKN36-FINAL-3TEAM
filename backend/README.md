@@ -402,10 +402,12 @@ PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 
 
 `POST /api/v1/chat`은 로그인과 필수 약관 동의가 끝난 회원이 사용합니다. 세션과 CSRF 토큰이 필요하며 질문은 앞뒤 공백을 뺀 뒤 100자까지 받습니다.
 
-- Neo4j 검색을 사용하려면 `backend/.env`에 `NEO4J_*` 연결 정보와 `MEMBER_CHAT_RETRIEVAL=True`를 설정하고 Django를 다시 켭니다. Django와 같은 서버에서 Ollama를 `127.0.0.1:11434`에 실행합니다. 기본 모델은 `qwen3:8b`이며 `MEMBER_CHAT_MODEL`로 지정할 수 있습니다. 로컬 모델을 선택합니다.
+- Neo4j 검색을 사용하려면 `backend/.env`에 `NEO4J_*` 연결 정보와 `MEMBER_CHAT_RETRIEVAL=True`를 설정하고 Django를 다시 켭니다. 답변은 OpenAI API로 만들므로 `OPENAI_API_KEY`도 적습니다. 기본 모델은 `gpt-6-luna`이며 `OPENAI_CHAT_MODEL`로 바꿀 수 있습니다. 키는 `backend/.env`에만 적고 GitHub, 채팅, 화면 캡처에 남기지 않습니다.
 - `Textbook → Chapter → Motion → Section`에서 `member_chat_approved=true`인 청크를 찾습니다. 동작 별칭(`chat_motion_terms`)과 질문 주제(`chat_topic_terms`)가 둘 다 맞아야 합니다. 별칭과 주제는 NFKC로 정규화한 소문자 문자열 배열로 등록합니다. 관리자 화면에서 비공개인 동작의 청크는 검색에서 제외됩니다.
 - 검색한 청크를 최대 3개 보내 답변을 생성합니다. 출처(`sources`)는 서버가 교재명과 쪽수로 만듭니다. 공개된 회원 동작이 있으면 `motionLinks`도 반환합니다. 검색 결과가 없으면 모델을 호출하지 않습니다. 검색 결과가 없거나 모델이 검색된 문단으로 답할 수 없다고 판정하면 `NO_EVIDENCE`와 빈 `sources`를 반환하며 동작 링크는 보내지 않습니다.
-- Neo4j나 Ollama를 사용할 수 없으면 `503 TEMPORARILY_UNAVAILABLE`을 반환합니다. 검색 설정이 꺼진 경우 개발 환경의 합성 예제는 기존대로 동작하고, 운영 환경은 503을 반환합니다. 배포 서버에서 사용하려면 Neo4j 연결 설정 전달과 Ollama 실행 환경이 필요합니다. 실제 교재는 사용 범위 승인 후 등록합니다.
+- Neo4j나 OpenAI를 사용할 수 없거나 키가 없으면 `503 TEMPORARILY_UNAVAILABLE`을 반환합니다. OpenAI의 답은 20초까지 기다립니다.
+- OpenAI에는 질문과 검색한 문단만 보내고, 회원 정보는 보내지 않습니다. 호출마다 모델, 토큰 수, 걸린 시간이 Django 로그에 `Chat usage`로 남습니다. 질문과 답변은 남기지 않습니다.
+- 검색 설정이 꺼진 경우 개발 환경의 합성 예제는 기존대로 동작하고, 운영 환경은 503을 반환합니다. 배포 서버에서 사용하려면 Neo4j 연결 설정과 OpenAI 키 전달이 필요합니다. 실제 교재는 사용 범위 승인 후 등록합니다.
 
 ### 합성 자료로 확인
 

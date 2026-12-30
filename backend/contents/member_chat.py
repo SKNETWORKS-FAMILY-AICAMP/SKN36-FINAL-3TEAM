@@ -1,8 +1,11 @@
-"""회원용 챗봇 API와 자체 호스팅 Ollama 연동."""
+"""회원용 챗봇 API와 OpenAI 연동."""
 
 import json
+import logging
+import time
 from http.client import HTTPException
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
 from rest_framework import serializers
@@ -14,24 +17,44 @@ from config.reformer_retrieval import NO_EVIDENCE, retrieve_sample_answer
 
 from .chat_retrieval import retrieve_member_evidence
 
+logger = logging.getLogger(__name__)
+usage_logger = logging.getLogger("contents.chat_usage")
+
+OPENAI_URL = "https://api.openai.com/v1/responses"
+
 
 class ChatInput(serializers.Serializer):
     question = serializers.CharField(max_length=100, trim_whitespace=True)
 
 
 class NoModelRedirect(HTTPRedirectHandler):
+    """API 키가 다른 주소로 따라가지 않게 한다."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
-def generate_local_answer(question, evidence):
+def read_output(output):
+    """(글, 거절 여부). 추론 같은 다른 항목은 건너뛴다."""
+    parts = [
+        part for item in output["output"] if item["type"] == "message" for part in item["content"]
+    ]
+    text = "".join(part["text"] for part in parts if part["type"] == "output_text")
+    return text, any(part["type"] == "refusal" for part in parts)
+
+
+def generate_answer(question, evidence):
+    """질문과 검색한 교재 문단만 보낸다. 회원을 알아볼 수 있는 값은 보내지 않는다."""
+    if not settings.OPENAI_API_KEY:
+        logger.warning("OPENAI_API_KEY is missing.")
+        raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Chat model is not configured.")
     payload = {
-        "model": settings.MEMBER_CHAT_MODEL,
-        "stream": False,
-        "format": "json",
-        "think": False,
-        "options": {"temperature": 0, "num_predict": 512},
-        "messages": [
+        "model": settings.OPENAI_CHAT_MODEL,
+        "store": False,
+        "reasoning": {"effort": "none"},
+        "text": {"format": {"type": "json_object"}},
+        "max_output_tokens": 512,
+        "input": [
             {
                 "role": "system",
                 "content": (
@@ -51,28 +74,41 @@ def generate_local_answer(question, evidence):
         ],
     }
     request = Request(
-        "http://127.0.0.1:11434/api/chat",
+        OPENAI_URL,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json; charset=utf-8"},
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+        },
     )
+    started = time.monotonic()
     try:
-        with build_opener(ProxyHandler({}), NoModelRedirect()).open(request, timeout=30) as response:
+        with build_opener(NoModelRedirect()).open(request, timeout=20) as response:
             output = json.load(response)
-        message = output.get("message") if isinstance(output, dict) else None
-        content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("Missing model response")
-        result = json.loads(content)
-        if not isinstance(result, dict):
-            raise ValueError("Invalid model response")
-        status = result.get("status")
-        if status == "insufficient_evidence":
+        content, refused = read_output(output)
+        usage = output["usage"]
+        usage_logger.info(
+            "Chat usage: model=%s input_tokens=%s output_tokens=%s seconds=%.1f",
+            settings.OPENAI_CHAT_MODEL, usage["input_tokens"], usage["output_tokens"], time.monotonic() - started,
+        )
+        if refused:
             return None
-        answer = result.get("answer")
-        if status != "answered" or not isinstance(answer, str) or not answer.strip():
+        result = json.loads(content)
+        if result["status"] == "insufficient_evidence":
+            return None
+        answer = result["answer"]
+        if result["status"] != "answered" or not isinstance(answer, str) or not answer.strip():
             raise ValueError("Invalid model answer")
-    except (HTTPException, OSError, ValueError):
-        raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Local chat model is unavailable.") from None
+    except HTTPError as error:
+        # 응답 본문에는 키 일부가 들어갈 수 있어 읽거나 남기지 않는다.
+        if error.code in (401, 403, 404, 429):
+            logger.warning("Chat model refused the request. Check OPENAI_API_KEY, OPENAI_CHAT_MODEL and usage limits.")
+        else:
+            logger.warning("Chat model unavailable (%s)", type(error))
+        raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Chat model is unavailable.") from None
+    except (HTTPException, OSError, ValueError, KeyError, TypeError) as error:
+        logger.warning("Chat model unavailable (%s)", type(error))
+        raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Chat model is unavailable.") from None
     return answer.strip()
 
 
@@ -90,7 +126,7 @@ class MemberChatView(APIView):
         else:
             raise ApiError(503, "TEMPORARILY_UNAVAILABLE", "Chat retrieval is not configured.")
 
-        answer = generate_local_answer(question, evidence) if sources else None
+        answer = generate_answer(question, evidence) if sources else None
         if answer is None:
             return Response({
                 "answer": NO_EVIDENCE,
