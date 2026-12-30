@@ -135,6 +135,13 @@ class S3CommandTests(OnS3, test_recordings.CommandTests):
     test_refuses_production_and_missing_storage = None
     test_deletes_only_on_the_allowed_local_test_database = None
 
+    def test_counts_overdue_files_without_the_database(self):
+        """DB가 멈췄거나 버킷의 연결을 끊은 동안에도 센다."""
+        self.add_orphan(hours=49)
+        bucket_owner.disconnect(storage.get())
+        with self.assertNumQueries(0):
+            self.assertEqual(self.run_command("--count-overdue"), ("1\n", ""))
+
     def test_cleans_only_what_should_go(self):
         kept = self.add_recording()
         self.settle(kept)

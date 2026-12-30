@@ -20,7 +20,8 @@
 | 관리자의 기록 없는 조회 | 기록을 저장해야 응답. 저장한 기록은 DB가 수정·삭제를 거절 | `accounts/admin_log.py`, 마이그레이션 0007·0008 |
 | 권한이 바뀌는 순간의 저장 | 회원 줄을 잠그고 로그인과 권한을 다시 확인 | `auth.lock_request`, `admin_auth.lock_request` |
 | 개인정보가 저장되는 캐시 | API 응답에 `no-store` | `config/sessions.py` |
-| 로그에 남는 개인정보 | 허용한 문구만 남기고 나머지는 숨김. 주소의 `?` 뒤도 지움 | `config/logs.py`, `infra/aws/server/gunicorn.conf.py` |
+| 로그에 남는 개인정보 | 허용한 문구만 남기고 나머지는 숨김. 주소의 `?` 뒤와 잘못된 요청의 IP도 지움 | `config/logs.py`, `infra/aws/server/gunicorn.conf.py` |
+| CloudWatch로 나가는 개인정보 | 허용 목록에 적은 모양의 줄만 보내고 나머지는 내용 전체를 숨김. 주소도 정한 낱말만 남김. 서버는 보내기만 되고 읽거나 지울 수 없음 | `infra/aws/server/monitor.py`, `07-monitoring.yaml` |
 | 운영에서 개발 기능 사용 | 테스트 API, 가짜 데이터, Django 관리자 페이지를 막음 | `config/urls.py`, `accounts/local_only.py` |
 | 빠진 설정으로 배포 | `check --deploy`가 오류로 알림 | `accounts/checks.py` |
 | 서버로 직접 접속 | Private Subnet, 열린 포트 없음 | `infra/aws/01-network.yaml` |
@@ -50,7 +51,7 @@
 | 비밀 값 | `backend/.env` | Parameter Store SecureString | 개발과 다른 값. 저장 위치는 결정 필요 |
 | 개발용 화면과 API(`/dev`, `/api/chat/`) | 열림 | 없음 | 없음 |
 | 오류 로그 | 터미널에 자세히 나옴 | 허용한 문구와 코드 위치만 | 공용 개발 서버와 같음 |
-| 서버 로그 보관 | 저장하지 않음 | 14일 | 결정 필요 |
+| 서버 로그 보관 | 저장하지 않음 | 서버와 CloudWatch 모두 14일 | 결정 필요 |
 | 서버의 종류(`APP_ENV`) | 비움 | `dev` | `production`. 없거나 틀리면 이메일과 Google 로그인이 막힘 |
 | Google 로그인 | 개발용 클라이언트, `localhost` 주소 | 개발용 클라이언트, 회원 사이트 주소. **허용한 계정만.** 관리자 사이트에서는 404 | 다른 Google Cloud 프로젝트의 클라이언트 |
 | 이메일 | 터미널에 출력하거나 보내지 않음 | SES. `EMAIL_ALLOWED_RECIPIENTS`의 시험용 주소로만. `*`는 무시 | SES. 모든 회원에게 보내려면 `*`를 직접 적어야 함 |
@@ -118,7 +119,7 @@ CloudFront는 `check_web.py`와 `check_login.py`, 녹음 S3는 서버의 `check_
 - [ ] 로그인하지 않은 요청과 다른 회원의 번호로 보낸 요청이 거절된다.
 - [ ] 권한을 따로 적은 API(`permission_classes`)는 까닭이 있다.
 - [ ] 저장하는 기능은 `lock_request()` 안에서 저장한다.
-- [ ] 새 로그 문구를 `config/logs.py`의 `ALLOWED_TEXTS`에 넣었고, 개인정보가 들어가지 않는다.
+- [ ] 새 로그 문구를 `config/logs.py`의 `ALLOWED_TEXTS`에 넣었고, 개인정보가 들어가지 않는다. `monitor.py`는 이 목록을 그대로 쓴다. `monitor.py`의 `LINES`나 `PATH_WORDS`를 늘렸으면 회원이 정할 수 있는 값이 들어가지 않는지 확인했다.
 - [ ] 관리자 기능은 `AdminView`를 쓰고 활동 기록을 남긴다.
 
 ## 정책과 아직 다른 곳

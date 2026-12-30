@@ -1,0 +1,340 @@
+# 상태 알림과 서버 로그. 서버(02), DB(03) 뒤에 만든다. 순서와 확인 방법은 README.md의 "모니터링"에 있다.
+# 이메일로 알리기만 하고, 서버나 DB를 멈추거나 바꾸지 않는다.
+# 서버 안의 상태는 server/monitor.py가 5분마다 보낸다. 지표 10개와 알람 14개다. 무료 범위는 각 10개이므로 더하면 비용이 늘어난다 (README.md).
+AWSTemplateFormatVersion: "2010-09-09"
+Description: United Pilates AI dev - monitoring and alerts
+
+Parameters:
+  # dev만 받는다. 아래의 기준과 14일 보관은 개발용이다. 운영은 기준을 새로 정하고 따로 만든다.
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+  # 공개 저장소이므로 실제 주소는 이 파일에 적지 않고 AWS 화면에서만 넣는다.
+  AlertEmail:
+    Type: String
+    Description: Email address that receives alerts. Click the link in the confirmation email
+    AllowedPattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+    ConstraintDescription: Enter one email address
+
+Resources:
+  # ---------- 알림 이메일 ----------
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub united-pilates-${EnvironmentName}-alerts
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # 이 계정의 알람과 RDS만 보낼 수 있다.
+  AlertsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alerts]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: [cloudwatch.amazonaws.com, events.rds.amazonaws.com] }
+            Action: sns:Publish
+            Resource: !Ref Alerts
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+
+  # ---------- 서버 로그 ----------
+  # 개발 환경의 기준인 14일만 둔다. DB의 관리자 감사 기록과는 관계없다.
+  ServerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /united-pilates/${EnvironmentName}/server
+      RetentionInDays: 14
+
+  # 미리 만들어 두어 서버에는 로그 묶음을 만드는 권한을 주지 않는다.
+  ServerLogStream:
+    Type: AWS::Logs::LogStream
+    Properties:
+      LogGroupName: !Ref ServerLogs
+      LogStreamName: server
+
+  # 서버의 역할에 보내기 두 가지만 더한다. 지표나 로그를 읽고 지우거나 알람을 바꿀 수 없다.
+  ServerAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: monitoring
+      Roles:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-server-role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: cloudwatch:PutMetricData
+            Resource: "*"  # 이 동작은 리소스를 정할 수 없어 이름(namespace)으로 제한한다.
+            Condition:
+              StringEquals: { "cloudwatch:namespace": !Sub "united-pilates/${EnvironmentName}" }
+          - Effect: Allow
+            Action: logs:PutLogEvents
+            Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${ServerLogs}:log-stream:${ServerLogStream}
+
+  # ---------- 서버가 보내는 지표 ----------
+  # 서버, 네트워크, monitor.py 중 무엇이 멈춰도 지표가 오지 않는다. 그래서 이 알람만 지표가 없는 것도 장애로 본다.
+  # 나머지 알람은 지표가 없으면 상태를 바꾸지 않는다(ignore). 메일이 한꺼번에 오지 않고, 확인하지 못한 것을 복구된 것으로 알리지도 않는다.
+  ServerDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-server-down
+      AlarmDescription: The Django server did not answer, or no signal came from the server for 10 minutes. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: ServerOk
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  DatabaseDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-database-down
+      AlarmDescription: The API could not read the database for 10 minutes. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: DatabaseOk
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  SiteDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-site-down
+      AlarmDescription: The member site, the admin site or the API failed through CloudFront for 10 minutes. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: SiteOk
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # 배포하는 동안의 상태는 알리지 않도록 15분을 기다린다. 자동으로 복구돼도 다음 배포가 성공할 때까지 알람이 남는다.
+  DeployFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-deploy-failed
+      AlarmDescription: The last deployment failed or the running version is not the recorded one. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: DeployOk
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # 정리는 15분마다 한다. 세 번 연속 실패했거나 실행되지 않은 것이다.
+  CleanupLate:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-cleanup-late
+      AlarmDescription: The recording cleanup has not succeeded for 45 minutes. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: CleanupAgeMinutes
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 45
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  RecordingsOverdue:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-recordings-overdue
+      AlarmDescription: Temporary recordings are still there after 48 hours. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: OverdueRecordings
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # 콘텐츠와 챗봇을 연결하기 전, 약관을 등록하기 전의 503은 monitor.py가 까닭을 확인하고 뺀다.
+  ServerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-server-errors
+      AlarmDescription: The API answered with a 5xx error or a worker crashed. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: ServerErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  MemoryHigh:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-memory-high
+      AlarmDescription: Memory use stayed at 85 percent or more for 15 minutes. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: MemoryPercent
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 85
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  DiskHigh:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-disk-high
+      AlarmDescription: 80 percent or more of the server disk is used. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: DiskPercent
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 80
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # 서버는 정상인데 상태 확인이나 로그 전송이 실패한다. 한두 번의 실패는 다음 실행에서 이어지므로 15분을 기다린다.
+  MonitoringFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-monitoring-failed
+      AlarmDescription: A monitoring check or the log upload kept failing for 15 minutes. The service itself may be fine. Steps are in docs/handover/operations.md
+      Namespace: !Sub "united-pilates/${EnvironmentName}"
+      MetricName: MonitorFailures
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # ---------- AWS가 저절로 재는 지표 ----------
+  ServerHardware:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-server-hardware
+      AlarmDescription: AWS found a problem with the server machine. Steps are in docs/handover/operations.md
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+        - Name: InstanceId
+          Value: !ImportValue
+            Fn::Sub: united-pilates-${EnvironmentName}-server
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 2
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 1
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # t4g.small은 평균 CPU 20%를 넘으면 모아 둔 크레딧을 쓰고, 다 쓰면 느려진다. 그래서 사용률이 아니라 크레딧을 본다.
+  ServerCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-server-cpu
+      AlarmDescription: The server has almost no CPU credits left and will become slow. Steps are in docs/handover/operations.md
+      Namespace: AWS/EC2
+      MetricName: CPUCreditBalance
+      Dimensions:
+        - Name: InstanceId
+          Value: !ImportValue
+            Fn::Sub: united-pilates-${EnvironmentName}-server
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 6
+      ComparisonOperator: LessThanThreshold
+      Threshold: 20
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # 20GB 중 4GB
+  DatabaseStorage:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-database-storage
+      AlarmDescription: The database has less than 4 GB of free storage. Steps are in docs/handover/operations.md
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !ImportValue
+            Fn::Sub: united-pilates-${EnvironmentName}-database
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      ComparisonOperator: LessThanThreshold
+      Threshold: 4294967296
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # RDS의 t4g는 크레딧을 다 써도 느려지지 않고 요금이 더 나온다.
+  DatabaseCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub united-pilates-${EnvironmentName}-database-cpu
+      AlarmDescription: Database CPU stayed at 50 percent or more for 30 minutes. This can add cost. Steps are in docs/handover/operations.md
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !ImportValue
+            Fn::Sub: united-pilates-${EnvironmentName}-database
+      Statistic: Average
+      Period: 1800
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 50
+      TreatMissingData: ignore
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+
+  # RDS가 멈추거나, 복구되거나, 저장 공간이 부족하거나, 멈춘 지 7일이 지나 저절로 켜질 때 온다.
+  DatabaseEvents:
+    Type: AWS::RDS::EventSubscription
+    DependsOn: AlertsPolicy
+    Properties:
+      SnsTopicArn: !Ref Alerts
+      SourceType: db-instance
+      SourceIds:
+        - !ImportValue
+          Fn::Sub: united-pilates-${EnvironmentName}-database
+      EventCategories: [availability, failure, low storage, notification]

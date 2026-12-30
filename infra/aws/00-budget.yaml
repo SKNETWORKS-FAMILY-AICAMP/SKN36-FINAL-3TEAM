@@ -2,9 +2,10 @@
 # 프로젝트 전용 AWS 계정의 전체 비용(모든 리전과 서비스, 세금 포함)을 기준으로 한다. 일부만 골라내지 않는다.
 # 다른 용도와 함께 쓰는 계정에 만들면 그 비용까지 더해지므로 전용 계정에서만 쓴다.
 # 사용한 금액이 한도의 50%, 80%, 100%가 되거나, 월말 예상 금액이 100%를 넘으면 이메일을 보낸다.
+# 하루 비용이 한도를 넘어도 보낸다. 월 한도의 50%가 되기 전에 갑자기 늘어난 비용을 알 수 있다.
 # 알림만 보내고 리소스를 멈추지는 않는다. AWS 청구 자료가 하루에 한 번 이상 갱신되므로 알림이 늦을 수 있다.
 AWSTemplateFormatVersion: "2010-09-09"
-Description: United Pilates AI dev - monthly cost alerts for the whole AWS account
+Description: United Pilates AI dev - monthly and daily cost alerts for the whole AWS account
 
 Parameters:
   EnvironmentName:
@@ -21,6 +22,12 @@ Parameters:
     Type: Number
     Description: Monthly limit in USD for the whole AWS account, including tax
     Default: 100
+    MinValue: 1
+  # 모두 켜 둔 하루가 약 2.8달러다. 개발 환경의 기준이다.
+  DailyLimitUsd:
+    Type: Number
+    Description: Daily limit in USD for the whole AWS account, before tax
+    Default: 4
     MinValue: 1
 
 Resources:
@@ -67,6 +74,31 @@ Resources:
         # 월말 예상은 사용 기록이 약 5주 쌓인 뒤부터 온다.
         - Notification:
             NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: PERCENTAGE
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+  # 세금은 한 날짜에 몰려서 청구되므로 뺀다. 하루 예산에는 예상 알림이 없다.
+  DailyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub united-pilates-${EnvironmentName}-daily
+        BudgetType: COST
+        TimeUnit: DAILY
+        BudgetLimit:
+          Amount: !Ref DailyLimitUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
             ComparisonOperator: GREATER_THAN
             ThresholdType: PERCENTAGE
             Threshold: 100

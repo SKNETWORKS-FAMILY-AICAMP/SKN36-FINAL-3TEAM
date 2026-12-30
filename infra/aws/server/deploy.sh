@@ -175,6 +175,17 @@ finish() {
   rm -f "$attention"
   sync -f "$root"
   rm -f "$switching"
+  start_monitor || echo "Monitoring was not updated. The deployment itself is finished." >&2
+}
+
+# 상태를 CloudWatch로 보내는 monitor.py를 켠다. 배포가 완전히 끝난 뒤에 하고, 실패해도 배포 결과는 그대로다.
+# monitor.py는 버전 폴더 밖에 복사한다. 이것이 없는 예전 버전으로 되돌려도 알림이 계속된다.
+start_monitor() {
+  local file=$root/current/$tools/monitor.py
+  if [ ! -e "$file" ]; then return; fi
+  install -m 755 "$file" "$root/monitor.py.new" &&
+    mv "$root/monitor.py.new" "$root/monitor.py" &&
+    timeout 30 systemctl enable --quiet --now united-pilates-monitor.timer
 }
 
 # ---------- 되돌리기 ----------

@@ -1,9 +1,14 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from accounts.local_only import require_test_db
 from practice import bucket_owner, recordings, storage
+
+# 임시 녹음은 늦어도 하루 뒤에 지워진다 (docs/policies/security.md 5장). 그 두 배가 지나면 정리에 문제가 있다.
+OVERDUE_AGE = timedelta(hours=48)
 
 
 class Command(BaseCommand):
@@ -34,12 +39,22 @@ class Command(BaseCommand):
             help="DB와 저장소를 비교해 한쪽에만 있는 것을 보여 줍니다. 아무것도 바꾸지 않습니다.",
         )
         parser.add_argument(
+            "--count-overdue",
+            action="store_true",
+            help="48시간이 지나도 정리되지 않은 녹음의 수만 보여 줍니다. 서버의 상태 확인용이고 아무것도 바꾸지 않습니다.",
+        )
+        parser.add_argument(
             "--delete-unknown",
             metavar="NAME",
             help="S3의 보관 폴더에서 DB에 없는 파일 하나를 지웁니다. 되살릴 수 없습니다. 이름은 옵션 없이 실행하면 나옵니다.",
         )
 
-    def handle(self, *args, delete, scheduled, connect_db, disconnect_db, compare, delete_unknown, **options):
+    def handle(
+        self, *args, delete, scheduled, connect_db, disconnect_db, compare, count_overdue, delete_unknown, **options
+    ):
+        if count_overdue:
+            self.stdout.write(str(self.count_overdue()))
+            return
         if scheduled and not settings.RECORDING_STORAGE:
             self.stdout.write("녹음 저장소가 없어 정리할 것이 없습니다.")
             return
@@ -114,6 +129,13 @@ class Command(BaseCommand):
         if failed:
             raise CommandError(f"{failed}개를 정리하지 못했습니다. 다시 실행하면 이어서 합니다.")
         self.stdout.write("모두 정리했습니다.")
+
+    def count_overdue(self):
+        """파일 목록만 읽는다. 정리가 멈춘 까닭이 DB나 버킷의 연결이어도 셀 수 있게 다른 확인은 하지 않는다."""
+        if not settings.RECORDING_STORAGE:
+            return 0
+        files, before = storage.get(), timezone.now() - OVERDUE_AGE
+        return sum(len(files.find_old(folder, before)) for folder in [recordings.TEMP, recordings.SAVING])
 
     def compare(self, now):
         """이름은 임의의 값이고 회원 정보가 아니다."""

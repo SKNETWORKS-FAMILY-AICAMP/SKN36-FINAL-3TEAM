@@ -19,11 +19,25 @@ git config --global init.defaultBranch main
 systemctl disable --quiet --now united-pilates.service 2>/dev/null || true
 
 # ---------- 가짜 AWS ----------
-# Parameter Store의 응답만 흉내 낸다. 값은 모두 여기서만 쓰는 가짜 값이다.
+# Parameter Store의 응답과 CloudWatch로 보내기만 흉내 낸다. 값은 모두 여기서만 쓰는 가짜 값이다.
+# /etc/fake-cloudwatch-down이 있으면 보내기가, /etc/fake-logs-down이 있으면 로그만 실패한다.
+# /etc/fake-logs-refused가 있으면 명령은 성공하고 로그를 모두 거절했다고 답한다.
 parameters=/etc/fake-parameters.json
 cat > "$work/aws" <<'EOF'
 #!/usr/bin/python3
 import json, os, sys
+if sys.argv[1] in ("cloudwatch", "logs"):
+    if os.path.exists(f"/etc/fake-{sys.argv[1]}-down") or os.path.exists("/etc/fake-cloudwatch-down"):
+        sys.exit("An error occurred (AccessDenied) when calling a fake operation")
+    if sys.argv[1] == "logs" and os.path.exists("/etc/fake-logs-refused"):
+        print('{"rejectedLogEventsInfo": {"tooNewLogEventStartIndex": 0}}')
+        sys.exit()
+    body = sys.argv[sys.argv.index("--metric-data" if sys.argv[1] == "cloudwatch" else "--log-events") + 1]
+    body = open(body[len("file://") :]).read() if body.startswith("file://") else body
+    with open(os.environ["STATE_DIRECTORY"] + "/sent-" + sys.argv[1], "a") as file:
+        file.write(json.dumps(json.loads(body)) + "\n")
+    print("{}" if sys.argv[1] == "logs" else "")
+    sys.exit()
 names = sys.argv[sys.argv.index("--names") + 1 :]
 if not os.path.exists("/etc/fake-parameters.json"):
     sys.exit("fake AWS error")
@@ -75,6 +89,19 @@ variant() {
   git -C "$source" rev-parse HEAD
 }
 is_switched_to() { [ -e "$root/switching" ] && [ "$(readlink "$root/current")" = "$root/releases/$1" ]; }
+# monitor.py를 한 번 실행하고, CloudWatch로 보낸 마지막 값을 확인한다. 이름=값 ...
+sent=/var/lib/united-pilates-monitor/sent
+monitored() {
+  systemctl reset-failed united-pilates-monitor.service  # 짧은 시간에 여러 번 켜는 것을 systemd가 막는다.
+  systemctl start united-pilates-monitor.service || fail "monitor.py stopped"
+  python3 - "$sent-cloudwatch" "$@" <<'EOF' || fail "monitored: $*"
+import json, sys
+last = {item["MetricName"]: item["Value"] for item in json.loads(open(sys.argv[1]).readlines()[-1])}
+print(last)
+for name, value in (item.split("=") for item in sys.argv[2:]):
+    assert str(last.get(name)) == value, f"{name} is {last.get(name)}, not {value}"
+EOF
+}
 no_switching() { [ ! -e "$root/switching" ]; }
 # 새 버전으로 전환한 순간에 배포를 강제로 끈다. 이름, SHA
 kill_during_switch() {

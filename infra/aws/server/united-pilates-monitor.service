@@ -1,0 +1,23 @@
+# 서버의 상태와 로그를 CloudWatch로 보낸다. monitor.py는 배포가 끝날 때 deploy.sh가 복사한다.
+[Unit]
+Description=United Pilates AI monitoring
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/united-pilates/monitor.py
+StateDirectory=united-pilates-monitor
+StateDirectoryMode=0700
+TimeoutStartSec=280
+# 상태 확인이 Django의 CPU와 메모리를 빼앗지 않게 한다. 넘치면 이 프로그램만 꺼진다.
+CPUWeight=20
+IOWeight=20
+MemoryMax=400M
+MemorySwapMax=0
+OOMScoreAdjust=900
+# 읽기만 하는 프로그램이다. 자기 폴더(StateDirectory) 말고는 아무것도 쓰지 못한다.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=true

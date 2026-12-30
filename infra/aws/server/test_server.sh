@@ -12,6 +12,8 @@ silent=$(variant silent first "$no_response")
 moved=$(variant moved first "$redirect")
 broken=$(variant broken first "echo 'raise RuntimeError' >> backend/config/urls.py")
 slow=$(variant slow first "$slow_start")
+bad_monitor=$(variant bad_monitor second "echo 'raise RuntimeError' > $tools/monitor.py; echo broken > $tools/united-pilates-monitor.timer")
+no_monitor=$(variant no_monitor second "rm $tools/monitor.py $tools/united-pilates-monitor.*")
 git clone -q --bare "$source" "$root/repo.git"
 
 # ---------- 처음 설치 ----------
@@ -89,6 +91,87 @@ grep -q "sudo up-deploy $second" "$root/NEEDS-ATTENTION" || fail "no instruction
 mv "$parameters.off" "$parameters"
 up-deploy "$second"
 runs "$second" "fixed by hand"
+
+# ---------- 모니터링 ----------
+title "상태와 로그를 보낸다"
+same "$(systemctl is-active united-pilates-monitor.timer)" active "monitor timer"
+curl -s -o /dev/null -H 'X-Forwarded-Proto: https' "http://127.0.0.1:8000/kim?email=kim@example.com"
+printf 'GET /kim HTTP/9\r\nkim: kim\r\n\r\n' > /dev/tcp/127.0.0.1/8000
+sleep 1
+monitored ServerOk=1 DeployOk=1
+monitored ServerOk=1 DeployOk=1 OverdueRecordings=0
+grep -q "Invalid request" "$sent-logs" || fail "no server log"
+if grep -Eq "kim|127\.0\.0\.1" "$sent-logs"; then fail "personal data in the logs"; fi
+if journalctl -u united-pilates.service | grep -E "kim(@|:)|ip=127"; then fail "personal data on the server"; fi
+
+title "서버의 로그에서 정해진 모양의 줄만 CloudWatch로 보낸다"
+python3 - "$sent-logs" <<'EOF' || fail "the log filter is wrong"
+import json, sys
+lines = [event["message"].split(" ", 2)[2] for line in open(sys.argv[1]) for event in json.loads(line)]
+print(f"{lines.count('<hidden>')} of {len(lines)} lines are hidden")
+for text in ["Listening at", "Booting worker", " GET /healthz 200 ", " GET /<id> ", "Started united-pilates.service", "ServerOk=1"]:
+    assert any(text in line for line in lines), text
+EOF
+
+title "로그만 보내지 못하거나 거절되면 실패로 세고, 고치면 0이 되며 빠진 로그가 없다"
+for broken in down refused; do
+  curl -s -o /dev/null -H 'X-Forwarded-Proto: https' "http://127.0.0.1:8000/healthz"
+  touch "/etc/fake-logs-$broken"
+  systemctl start united-pilates-monitor.service
+  monitored ServerOk=1 DeployOk=1 MonitorFailures=1
+  rm "/etc/fake-logs-$broken"
+  monitored ServerOk=1 MonitorFailures=1  # 지난번의 실패
+  monitored ServerOk=1 MonitorFailures=0
+done
+healthz=$(journalctl -u united-pilates.service -o cat | grep -c " GET /healthz ")
+same "$(grep -o " GET /healthz " "$sent-logs" | wc -l)" "$healthz" "sent health checks"
+
+title "실행하다 꺼져도 다음에 알린다"
+python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); s["running"] = True; json.dump(s, open(sys.argv[1], "w"))' \
+  /var/lib/united-pilates-monitor/state.json
+monitored ServerOk=1 MonitorFailures=1
+monitored ServerOk=1 MonitorFailures=0
+
+title "CloudWatch로 보내지 못하면 다음에 이어서 보내고, 서버는 그대로다"
+pid=$(systemctl show -p MainPID --value united-pilates.service)
+touch /etc/fake-cloudwatch-down
+systemctl start united-pilates-monitor.service
+rm /etc/fake-cloudwatch-down
+monitored ServerOk=1
+python3 - "$sent-logs" <<'EOF' || fail "logs were lost or sent twice"
+import json, sys
+lines = [event["message"] for line in open(sys.argv[1]) for event in json.loads(line)]
+assert len(lines) == len(set(lines)) and any("AccessDenied" in line for line in lines)
+EOF
+same "$(systemctl show -p MainPID --value united-pilates.service)" "$pid" "server"
+
+title "실패한 배포를 알리고, 다음 배포가 성공하면 풀린다"
+refused up-deploy silent
+monitored ServerOk=1 DeployOk=0
+up-deploy "$second"
+monitored ServerOk=1 DeployOk=1
+
+title "서버가 멈추면 알린다"
+systemctl stop united-pilates.service
+monitored ServerOk=0 DeployOk=0
+systemctl start united-pilates.service
+
+title "모니터링이 고장 난 버전도 배포되고, 되돌리면 모니터링도 돌아온다"
+up-deploy bad_monitor
+runs "$bad_monitor" "bad_monitor"
+if systemctl start united-pilates-monitor.service; then fail "monitor.py should fail"; fi
+runs "$bad_monitor" "monitor.py failed"
+up-deploy --rollback
+runs "$second" "rollback"
+monitored ServerOk=1 DeployOk=1
+
+title "모니터링이 없는 예전 버전에서도 알림이 계속된다"
+up-deploy no_monitor
+runs "$no_monitor" "no_monitor"
+same "$(systemctl is-active united-pilates-monitor.timer)" active "monitor timer"
+monitored ServerOk=1 DeployOk=1
+up-deploy --rollback
+runs "$second" "rollback"
 
 title "DB와 API는 따로 확인한다"
 up-check | tee "$work/out"

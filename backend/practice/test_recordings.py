@@ -570,6 +570,23 @@ class CommandTests(RecordingTestCase):
         self.assertIn("모두 정리했습니다", self.run_command("--delete")[0])
         self.assertEqual(self.files(), [])
 
+    def test_counts_overdue_files_without_changing_anything(self):
+        """서버의 상태 확인용. DB나 버킷에 문제가 있어 정리가 멈췄을 때도 세야 한다."""
+        stuck = self.add_recording("processing")
+        self.make_old(stuck.s3_key, 49)
+        for folder, hours in [("temp", 49), ("saving", 49), ("temp", 47), ("original", 1000)]:
+            self.add_orphan(folder, hours)
+        before = self.files()
+        with (
+            override_settings(TEST_DATA_DB=""),
+            patch.object(self.storage_class, "delete", side_effect=AssertionError),
+            patch.object(self.storage_class, "save", side_effect=AssertionError),
+        ):
+            self.assertEqual(self.run_command("--count-overdue"), ("3\n", ""))
+        self.assertEqual(self.files(), before)
+        with override_settings(RECORDING_STORAGE=""):
+            self.assertEqual(self.run_command("--count-overdue")[0], "0\n")
+
     def test_refuses_production_and_missing_storage(self):
         self.add_recording(save=False)
         with override_settings(DEBUG=False):

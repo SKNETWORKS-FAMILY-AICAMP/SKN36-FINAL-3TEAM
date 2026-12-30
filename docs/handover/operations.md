@@ -11,15 +11,17 @@
 | 꺼진 서버 다시 켜기 | 5초 뒤 | `united-pilates.service` |
 | 끊긴 배포 되돌리기 | 바로 | `united-pilates-recover.path` |
 | DB 백업 | 매일. 7일 보관 | RDS |
+| 상태 확인과 로그 전송. 문제가 있으면 이메일 | 5분마다 | `united-pilates-monitor.timer`, CloudWatch 알람 |
+| 한 달·하루 비용 알림 | 청구 자료가 갱신될 때. 하루쯤 늦음 | AWS Budgets |
 
-아직 자동으로 하지 않는 일: 오래 걸린 분석 정리(`fail_late()`), 장애 알림([STEP 9에 꼭 넣을 알림](remaining.md#step-9에-꼭-넣을-알림))
+아직 자동으로 하지 않는 일: 오래 걸린 분석 정리(`fail_late()`). 남은 녹음이 있다는 것만 알립니다.
 
 ## 사람이 하는 일
 
 | 언제 | 할 일 |
 |---|---|
-| 매주 | `sudo up-deploy --status`, `sudo up-check`, `systemctl status united-pilates-cleanup` 확인. 녹음 정리가 실패한 동안에는 24시간이 지난 녹음이 지워지지 않음. 모니터링이 생기기 전까지 필요 |
-| 매월 | SES의 반송·신고 비율, AWS 비용, 디스크, RDS CPU 확인. 패키지의 보안 업데이트 확인 |
+| 매주 | `sudo up-deploy --status`, `sudo up-check`, `systemctl status united-pilates-cleanup` 확인. 모니터링 자체의 문제는 `sudo journalctl -u united-pilates-monitor -n 20`에서 `failed`를 찾음. 15분 이어지면 `monitoring-failed`도 옴 |
+| 매월 | SES의 반송·신고 비율, AWS 비용, `check_resources.py`로 안 쓰는 리소스 확인. 패키지의 보안 업데이트 확인 |
 | 관리자가 바뀔 때 | 새 관리자는 `create_admin`, 그만둔 관리자는 `revoke_admin`. 계정을 같이 쓰지 않음 |
 | 3개월마다 | 백업에서 복원해 보기 |
 
@@ -58,6 +60,48 @@ Python은 `infra/aws/server/python-version`, uv는 `infra/aws/server/setup.sh`�
 | 이메일 | 비밀 값이 없음. 주소는 이메일 스택에서 바꾸고 새 주소를 인증 | 인증하기 전에는 보내지 못함 |
 
 서버를 다시 켜는 명령은 `sudo systemctl restart united-pilates`입니다. OTP 키가 **유출**됐으면 새 키를 추가하는 것으로 끝내지 않고 모든 관리자의 OTP를 초기화한 뒤 예전 키를 지웁니다.
+
+## 알림이 왔을 때
+
+메일 제목의 알람 이름을 찾습니다. 이름 앞에는 `united-pilates-dev-`가 붙습니다. 문제가 풀리면 `OK` 메일이 옵니다. 메일에는 개수와 시간만 있고 회원 정보는 없습니다.
+
+| 알람 | 뜻 | 먼저 할 일 |
+|---|---|---|
+| `server-down` | Django가 답하지 않거나, 10분 동안 서버에서 신호가 없음 | 회원 사이트가 열리는지 봄. 열리면 monitor.py나 NAT Gateway의 문제: `systemctl status united-pilates-monitor.timer`. 열리지 않으면 `sudo up-deploy --status` |
+| `server-hardware` | AWS가 서버 컴퓨터의 문제를 찾음 | EC2에서 중지했다가 시작. 그래도 안 되면 [서버를 다시 만듦](../../infra/aws/README.md#서버를-다시-만들-때) |
+| `database-down` | 서버는 켜졌는데 DB를 읽지 못하거나, 등록했던 약관이 사라짐 | RDS 화면의 상태, `sudo up-check`. `Consent text is missing`이면 약관을 다시 등록 |
+| `site-down` | 서버는 켜졌는데 공개 주소의 화면이나 API가 안 됨 | `check_web.py`. 화면 배포, CloudFront와 서버의 연결 확인 |
+| `deploy-failed` | 마지막 배포가 실패했거나, 실행 중인 버전이 기록과 다름. **이전 버전으로 자동 복구됐어도 옴** | `sudo up-deploy --status`. `State`가 `OK`이면 서비스는 정상이고 고쳐서 다시 배포. 배포가 성공해야 풀림 |
+| `cleanup-late` | 녹음 정리가 45분 동안 성공하지 못함. 24시간이 지난 녹음이 남음 | `systemctl status united-pilates-cleanup.timer`, `sudo journalctl -u united-pilates-cleanup -n 30` |
+| `recordings-overdue` | 48시간이 지난 임시 녹음이 있음 | `cleanup-late`가 없으면 분석이 멈춘 연습의 녹음일 때가 많음. `sudo up-manage clear_recordings --compare`로 확인. 정리 방법은 분석 담당과 정함 |
+| `server-errors` | API가 5xx로 답했거나 처리하던 프로그램이 죽음 | `sudo journalctl -u united-pilates -n 100`. 아래 표의 "API가 500" |
+| `monitoring-failed` | 서비스는 정상일 수 있지만, 상태 확인이나 로그 전송이 15분 넘게 실패함 | `sudo journalctl -u united-pilates-monitor -n 30`에서 `failed`를 찾고 아래 [모니터링이 실패할 때](#모니터링이-실패할-때)를 봄 |
+| `memory-high`, `disk-high` | 메모리 85%가 15분, 또는 디스크 80% | `free -m`, `df -h`, `sudo du -xsh /opt/united-pilates/* /var/log`. 서버를 다시 켜면 메모리는 비워짐 |
+| `server-cpu` | CPU 크레딧이 거의 없어 곧 느려짐 | `top`으로 무엇이 쓰는지 확인. 계속되면 서버 크기를 정해야 함 |
+| `database-storage`, `database-cpu` | DB의 남은 공간 4GB 미만, 또는 CPU 50%가 30분 | RDS 화면의 지표. 공간은 늘릴 수만 있고 줄일 수 없음 |
+| RDS 이벤트 메일 | DB가 멈춤, 켜짐, 복구됨. 중지한 DB는 7일 뒤 저절로 켜짐 | 예정한 일이면 할 일 없음 |
+| `daily`, `monthly` 예산 메일 | 하루나 한 달 비용이 한도를 넘음 | Billing에서 서비스별 금액, `python3 infra/aws/check_resources.py` |
+
+- 예정한 작업 중에는 알림이 정상입니다. 서버를 멈추면 `server-down`, DB를 복원하는 동안에는 `cleanup-late`와 `site-down`이 옵니다. **끝난 뒤 모두 `OK`가 됐는지 확인합니다.**
+- 서버를 멈추고 하는 마이그레이션이 10분을 넘으면 `server-down`이 옵니다. 배포를 끊지 않고 기다립니다.
+- 콘텐츠와 챗봇을 연결하기 전, 약관을 등록하기 전의 503은 알리지 않습니다. 연결하거나 등록한 뒤에는 저절로 장애로 셉니다. 기준은 [정상인 503](../../infra/aws/README.md#정상인-503)에 있습니다.
+- `server-down`이 아닌 알람은 확인하지 못하면 상태를 바꾸지 않습니다. `monitoring-failed`가 와 있는 동안에는 다른 알람의 `OK`를 믿지 않습니다.
+
+### 모니터링이 실패할 때
+
+실패한 부분만 빠지고 나머지는 계속 보냅니다. 고치면 다음 실행부터 0으로 돌아가고, 약 10분 안에 `OK` 메일이 옵니다. `database-down`이 함께 왔으면 DB부터 고칩니다. 녹음을 셀 수 없는 것이 그 때문입니다.
+
+| 로그의 이름 | 뜻 | 할 일 |
+|---|---|---|
+| `Logs failed: ... AccessDenied` | 로그를 보낼 권한이나 로그 그룹이 없음 | 모니터링 스택과 서버 권한 확인. 고치면 빠진 로그부터 이어서 감 |
+| `Logs failed: CloudWatch refused N new lines` | AWS가 미래의 로그로 보고 거절. 저절로 다시 보냄 | `timedatectl`로 서버의 시계 확인 |
+| `Logs failed: CloudWatch refused N old lines` | 14일이 지나 CloudWatch에 남길 수 없음 | 더 할 일 없음. 다음 번에 풀림 |
+| `Sites failed: SITES_READY is gone` | 있던 주소 값이 Parameter Store에서 사라져 DB와 사이트를 확인하지 못함 | 값을 되돌림. CloudFront를 일부러 지웠으면 `/var/lib/united-pilates-monitor/state.json`을 지움 |
+| `Sites failed: aws ...` | Parameter Store를 읽지 못함 | 서버 권한과 NAT Gateway 확인 |
+| `DeployOk failed` | 배포 상태를 확인하지 못함. 배포 실패와는 다름 | `sudo up-deploy --status` |
+| `OverdueRecordings failed` | 오래된 녹음을 세지 못함. 고칠 때까지 5분마다 다시 셈 | `sudo up-manage clear_recordings --count-overdue` |
+| `State failed` | 상태 파일을 저장하거나 읽지 못함 | `df -h`. 깨진 파일은 저절로 새로 만듦 |
+| `Run failed: the last run did not finish` | 지난 실행이 시간이나 메모리 한도에서 꺼짐 | `systemctl status united-pilates-monitor`, `free -m` |
 
 ## 장애가 났을 때
 
