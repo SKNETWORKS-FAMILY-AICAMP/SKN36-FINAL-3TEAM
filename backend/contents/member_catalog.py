@@ -1,8 +1,9 @@
 """Member-visible metadata from the managed Neo4j catalog."""
 
 from django.conf import settings
+from neo4j import Query
 
-from .catalog import catalog_session
+from .catalog import QUERY_SECONDS, catalog_session, catalog_transaction
 
 
 PUBLIC_FIELDS = "motion { .name, .apparatus, motionId: motion.motion_id }"
@@ -40,7 +41,7 @@ def configured():
 
 def list_published(page, page_size, keyword):
     keyword = keyword.lower()
-    with catalog_session() as session, session.begin_transaction() as tx:
+    with catalog_transaction() as tx:
         count = tx.run(COUNT_PUBLISHED, keyword=keyword)
         total = count.single()["total"]
         rows = tx.run(
@@ -52,7 +53,7 @@ def list_published(page, page_size, keyword):
 
 def get_published(motion_id):
     with catalog_session() as session:
-        row = session.run(GET_PUBLISHED, motion_id=motion_id).single()
+        row = session.run(Query(GET_PUBLISHED, timeout=QUERY_SECONDS), motion_id=motion_id).single()
     if row is None:
         return None
     detail = {**row["item"], "videoUrl": None}
