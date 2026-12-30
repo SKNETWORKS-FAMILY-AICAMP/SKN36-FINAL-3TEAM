@@ -326,7 +326,7 @@ class ServerLogTests(SimpleTestCase):
     def test_catalog_logs_only_the_neo4j_error_type(self):
         message = "Private Neo4j authentication error"
         with (
-            patch("contents.catalog.GraphDatabase.driver", side_effect=AuthError(message)),
+            patch("contents.catalog.AsyncGraphDatabase.driver", side_effect=AuthError(message)),
             self.assertLogs("contents.catalog", level="WARNING") as logs,
             self.assertRaises(ApiError) as caught,
         ):

@@ -9,7 +9,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         try:
-            with catalog_session() as session:
+            with catalog_session(max_seconds=60) as session:
                 session.run(
                     "CREATE CONSTRAINT motion_id_unique IF NOT EXISTS "
                     "FOR (motion:Motion) REQUIRE motion.motion_id IS UNIQUE"

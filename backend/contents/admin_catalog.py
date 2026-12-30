@@ -32,30 +32,32 @@ class ContentSerializer(serializers.Serializer):
     validate_captionsUrl = validate_media_url
 
 
-def save_content(view, statement, motion_id, fields, action):
-    with catalog.catalog_session() as session:
-        with session.begin_transaction() as tx:
-            row = tx.run(statement, motion_id=motion_id, fields=fields).single()
-            if row is None:
-                if statement == catalog.CREATE_CONTENT:
-                    raise ApiError(409, "CONTENT_ID_EXISTS")
-                raise ApiError(404, "NOT_FOUND")
-            item = row["item"]
-            if item.get("videoPublished") and not item.get("videoUrl"):
-                raise serializers.ValidationError({"videoUrl": "A video URL is required to publish video."})
-            start, end = item.get("sourcePageStart"), item.get("sourcePageEnd")
-            if start is not None and end is not None and end < start:
-                raise serializers.ValidationError({"sourcePageEnd": "The last page must be on or after the first page."})
-            if item.get("sourcePublished") and not all(
-                (item.get("textbookTitle"), item.get("textbookEdition"), start, end)
-            ):
-                raise serializers.ValidationError({"sourcePublished": "Complete the textbook source before publishing it."})
-            admin_log.write(
-                action, admin=view.request.user, request=view.request,
-                target_ref=("motion", motion_id),
-            )
-            tx.commit()
-            return item
+def save_content(view, tx, statement, motion_id, fields, action):
+    """catalog_transaction()과 lock_request() 안에서 부른다.
+
+    관리자를 잠그기 전에 Neo4j에 먼저 연결한다. 연결을 기다리는 동안 같은 관리자의 다른 요청을 막지 않는다.
+    """
+    row = tx.run(statement, motion_id=motion_id, fields=fields).single()
+    if row is None:
+        if statement == catalog.CREATE_CONTENT:
+            raise ApiError(409, "CONTENT_ID_EXISTS")
+        raise ApiError(404, "NOT_FOUND")
+    item = row["item"]
+    if item.get("videoPublished") and not item.get("videoUrl"):
+        raise serializers.ValidationError({"videoUrl": "A video URL is required to publish video."})
+    start, end = item.get("sourcePageStart"), item.get("sourcePageEnd")
+    if start is not None and end is not None and end < start:
+        raise serializers.ValidationError({"sourcePageEnd": "The last page must be on or after the first page."})
+    if item.get("sourcePublished") and not all(
+        (item.get("textbookTitle"), item.get("textbookEdition"), start, end)
+    ):
+        raise serializers.ValidationError({"sourcePublished": "Complete the textbook source before publishing it."})
+    admin_log.write(
+        action, admin=view.request.user, request=view.request,
+        target_ref=("motion", motion_id),
+    )
+    tx.commit()
+    return item
 
 
 class AdminContentListView(admin_auth.AdminView):
@@ -71,8 +73,8 @@ class AdminContentListView(admin_auth.AdminView):
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data.copy()
         motion_id = fields.pop("motionId")
-        with admin_auth.lock_request(self):
-            item = save_content(self, catalog.CREATE_CONTENT, motion_id, fields, "content_create")
+        with catalog.catalog_transaction() as tx, admin_auth.lock_request(self):
+            item = save_content(self, tx, catalog.CREATE_CONTENT, motion_id, fields, "content_create")
         return Response(item, status=201)
 
 
@@ -85,6 +87,6 @@ class AdminContentDetailView(admin_auth.AdminView):
             raise serializers.ValidationError({"motionId": "The motion ID cannot be changed."})
         if not fields:
             raise serializers.ValidationError("Enter at least one field to update.")
-        with admin_auth.lock_request(self):
-            item = save_content(self, catalog.UPDATE_CONTENT, motion_id, fields, "content_update")
+        with catalog.catalog_transaction() as tx, admin_auth.lock_request(self):
+            item = save_content(self, tx, catalog.UPDATE_CONTENT, motion_id, fields, "content_update")
         return Response(item)

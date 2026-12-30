@@ -138,7 +138,7 @@ class Command(BaseCommand):
             row["embedding"] = vector
 
         try:
-            with catalog_session() as session:
+            with catalog_session(max_seconds=60) as session:
                 for constraint in CONSTRAINTS:
                     session.run(constraint).consume()
                 with session.begin_transaction(timeout=15) as tx:
