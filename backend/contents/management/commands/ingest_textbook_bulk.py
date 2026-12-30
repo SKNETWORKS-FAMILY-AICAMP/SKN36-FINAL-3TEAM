@@ -16,6 +16,7 @@ from contents.textbook_bulk import COURSES, build_motions, normalize
 
 
 EMBEDDING_BATCH_SIZE = 16
+MAX_SECONDS = 60 * 60
 
 EXISTING_MOTIONS = """
 MATCH (motion:Motion)
@@ -235,7 +236,8 @@ class Command(BaseCommand):
 
         require_local_neo4j()
         try:
-            with catalog_session() as session:
+            # 임베딩을 만드는 동안에도 연결을 유지하므로 화면 요청의 10초 제한을 쓰지 않는다.
+            with catalog_session(max_seconds=MAX_SECONDS) as session:
                 duplicates = check_existing(session, motions_by_course)
                 if duplicates:
                     self.stdout.write(f"Same name under another ID (left as is): {', '.join(duplicates)}")
