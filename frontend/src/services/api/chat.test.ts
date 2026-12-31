@@ -21,24 +21,37 @@ it('형식이 맞지 않는 출처와 동작 링크는 빼고 돌려준다', asy
     answer: 'Answer',
     sources: ['Synthetic notes · p. 2'],
     motionLinks: [link],
-    noEvidence: false,
+    choices: [],
   })
   expect(request).toHaveBeenCalledExactlyOnceWith('POST', '/chat', { question: 'Question' })
 })
 
 it('출처와 링크가 없으면 빈 목록이고, 답변이 없거나 비어 있으면 오류로 처리한다', async () => {
   vi.mocked(request).mockResolvedValue({ answer: 'Answer' })
-  expect(await askQuestion('Question')).toEqual({ answer: 'Answer', sources: [], motionLinks: [], noEvidence: false })
+  expect(await askQuestion('Question')).toEqual({ answer: 'Answer', sources: [], motionLinks: [], choices: [] })
   for (const answer of [undefined, null, '', ' \n\t\u3000 ']) {
     vi.mocked(request).mockResolvedValue({ answer, sources: ['Synthetic notes · p. 2'] })
     await expect(askQuestion('Question')).rejects.toThrow('Invalid chatbot response.')
   }
 })
 
-it('NO_EVIDENCE 코드가 있을 때만 근거 없음으로 본다', async () => {
+it('아는 코드가 있을 때만 안내로 본다', async () => {
   const answer = 'I couldn’t find an answer in the approved materials.'
-  for (const [code, noEvidence] of [['NO_EVIDENCE', true], [undefined, false], [null, false], ['OTHER', false]]) {
+  for (const [code, guide] of [
+    ['NO_EVIDENCE', 'noEvidence'], ['CHOOSE_TOPIC', 'chooseTopic'], [undefined], [null], ['OTHER'], ['toString'],
+  ]) {
     vi.mocked(request).mockResolvedValue({ code, answer, sources: [] })
-    expect(await askQuestion('Question')).toMatchObject({ answer, noEvidence })
+    expect(await askQuestion('Question')).toMatchObject({ answer, guide })
   }
+})
+
+it('고른 동작과 되묻기 전의 질문을 함께 보내고 고를 동작을 돌려준다', async () => {
+  const choice = { motionId: 'mat-001', name: 'Synthetic movement', apparatus: 'mat' }
+  vi.mocked(request).mockClear()
+  vi.mocked(request).mockResolvedValue({
+    code: 'CHOOSE_MOTION', answer: 'Which?', sources: [], choices: [choice, { motionId: '../invalid', name: 'Invalid' }],
+  })
+  const context = { motionId: 'mat-001', previousQuestion: 'Common mistake?' }
+  expect(await askQuestion('Sample', context)).toMatchObject({ guide: 'chooseMotion', choices: [choice] })
+  expect(request).toHaveBeenCalledExactlyOnceWith('POST', '/chat', { question: 'Sample', ...context })
 })

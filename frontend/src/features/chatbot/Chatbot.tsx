@@ -5,12 +5,29 @@ import Button from '../../components/Button'
 import Icon from '../../components/Icon'
 import Notice from '../../components/Notice'
 import { useErrorMessage } from '../../components/useErrorMessage'
-import { askQuestion, MAX_QUESTION_LENGTH, type ChatAnswer } from '../../services/api/chat'
+import { askQuestion, MAX_QUESTION_LENGTH, type ChatAnswer, type ChatContext, type MotionLink } from '../../services/api/chat'
 import { getErrorCode } from '../../services/api/client'
 import styles from './Chatbot.module.css'
 import { useVisibleArea } from './useVisibleArea'
 
-type ChatMessage = ChatAnswer & { question: string }
+type ChatMessage = ChatAnswer & {
+  /** 대화에 보여 줄 말. 버튼을 눌렀으면 버튼의 글자 */
+  question: string
+  /** 서버에 보낸 질문. 동작을 고르면 같은 질문을 다시 보냅니다. */
+  sent: string
+  context: ChatContext
+}
+
+const topics = ['start', 'movement', 'caution', 'mistake', 'cue', 'setup'] as const
+
+/** 이어서 묻는 질문이면 앞의 대화에서 필요한 것만 보냅니다. 대화 전체는 보내지 않습니다. */
+function getContext(messages: ChatMessage[]): ChatContext {
+  const last = messages.at(-1)
+  if (last?.guide === 'askMotion') return { previousQuestion: last.sent }
+  if (last?.guide === 'chooseTopic') return { motionId: last.choices[0]?.motionId }
+  const answered = messages.findLast(({ guide }) => !guide)
+  return answered?.motionLinks.length === 1 ? { motionId: answered.motionLinks[0].motionId } : {}
+}
 
 /** 모바일에서는 챗봇이 화면 전체를 덮습니다. Chatbot.module.css와 같은 기준 */
 function isFullScreen() {
@@ -64,23 +81,32 @@ export default function Chatbot() {
 
   useVisibleArea(panelRef, isOpen)
 
-  async function sendQuestion() {
-    if (!canSend || sendingRef.current) return
+  async function send(shown: string, sent: string, context: ChatContext) {
+    if (sendingRef.current) return false
 
     sendingRef.current = true
     setIsSending(true)
     setErrorCode('')
 
     try {
-      const answer = await askQuestion(text)
-      setMessages((previous) => [...previous, { question: text, ...answer }])
-      setQuestion('')
+      const answer = await askQuestion(sent, context)
+      setMessages((previous) => [...previous, { ...answer, question: shown, sent, context }])
+      return true
     } catch (cause) {
       setErrorCode(getErrorCode(cause))
+      return false
     } finally {
       sendingRef.current = false
       setIsSending(false)
     }
+  }
+
+  async function sendQuestion() {
+    if (canSend && await send(text, text, getContext(messages))) setQuestion('')
+  }
+
+  function getMotionLabel({ name, apparatus }: MotionLink) {
+    return apparatus ? `${name} (${t(`apparatus.${apparatus}`)})` : name
   }
 
   function handleLinkClick() {
@@ -122,7 +148,7 @@ export default function Chatbot() {
 
         <div ref={conversationRef} className={styles.conversation} role="log" aria-label={t('chat.conversation')} tabIndex={0}>
           {messages.length === 0 && !isSending && <p className={styles.hint}>{t('chat.hint')}</p>}
-          {messages.map(({ question, answer, sources, motionLinks, noEvidence }, index) => (
+          {messages.map(({ question, sent, context, answer, sources, motionLinks, guide, choices, total }, index) => (
             <article key={index} className={styles.message}>
               <p className={`${styles.question} user-text`}>
                 <strong className="visually-hidden">{t('chat.you')}</strong>
@@ -130,7 +156,29 @@ export default function Chatbot() {
               </p>
               <div className={styles.answer}>
                 <strong className={styles.speaker}><Icon name="bot" size={20} />RingRing AI</strong>
-                <p className="user-text">{noEvidence ? t('chat.noEvidence') : answer}</p>
+                <p className="user-text">{guide ? t(`chat.${guide}`, { shown: motionLinks.length, total }) : answer}</p>
+                {guide === 'chooseTopic' && choices[0] && (
+                  <div className={styles.choices}>
+                    {topics.map((topic) => (
+                      <button key={topic} type="button" disabled={isSending} onClick={() => {
+                        const label = t(`chat.topic.${topic}`)
+                        void send(`${choices[0].name} · ${label}`, label, { motionId: choices[0].motionId })
+                      }}>
+                        {t(`chat.topic.${topic}`)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(guide === 'chooseMotion' || guide === 'didYouMean') && (
+                  <div className={styles.choices}>
+                    {choices.map((choice) => (
+                      <button key={choice.motionId} type="button" disabled={isSending}
+                        onClick={() => void send(getMotionLabel(choice), sent, { ...context, motionId: choice.motionId })}>
+                        {getMotionLabel(choice)}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {sources.length > 0 && (
                   <div className={styles.sources}>
                     <strong>{t('chat.source')}</strong>
@@ -139,9 +187,10 @@ export default function Chatbot() {
                     </ul>
                   </div>
                 )}
-                {motionLinks.map(({ motionId, name }) => (
-                  <Link key={motionId} className={styles.motion} to={`/content/${motionId}`} onClick={handleLinkClick}>
-                    {name}
+                {motionLinks.map((motion) => (
+                  <Link key={motion.motionId} className={styles.motion} to={`/content/${motion.motionId}`}
+                    onClick={handleLinkClick}>
+                    {motion.name}
                     <Icon name="chevron" size={20} />
                   </Link>
                 ))}

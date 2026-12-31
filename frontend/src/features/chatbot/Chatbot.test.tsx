@@ -263,3 +263,54 @@ it.each([
   await screen.findByText(answer)
   for (const text of Object.values(noEvidence)) expect(screen.queryByText(text)).toBeNull()
 })
+
+it('되물은 동작을 고르면 같은 질문을 그 동작으로 다시 보내고, 이어서 묻는 질문에도 동작을 함께 보낸다', async () => {
+  const { fetch, replies } = await openWithServer()
+  const body = (index: number) =>
+    JSON.parse((fetch.mock.calls[index] as unknown as [string, RequestInit])[1].body as string)
+  await ask('Common mistake?')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, { code: 'ASK_MOTION', answer: 'Server fallback', sources: [], choices: [] }))
+  await screen.findByText('Which exercise would you like to know about?', { exact: false })
+
+  await ask('Sample')
+  await waitFor(() => expect(replies).toHaveLength(2))
+  expect(body(1)).toEqual({ question: 'Sample', previousQuestion: 'Common mistake?' })
+  replies[1].resolve(reply(200, {
+    code: 'CHOOSE_MOTION', answer: 'Server fallback', sources: [],
+    choices: [
+      { motionId: 'mat-001', name: 'Sample one', apparatus: 'mat' },
+      { motionId: 'reformer-001', name: 'Sample two', apparatus: 'reformer' },
+    ],
+  }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Sample two (Reformer)' }))
+  await waitFor(() => expect(replies).toHaveLength(3))
+  expect(body(2)).toEqual({ question: 'Sample', previousQuestion: 'Common mistake?', motionId: 'reformer-001' })
+  replies[2].resolve(reply(200, {
+    answer: 'Answer', sources: [], motionLinks: [{ motionId: 'reformer-001', name: 'Sample two' }],
+  }))
+  await screen.findByText('Answer')
+  expect(screen.queryByText('Server fallback')).toBeNull()
+
+  await ask('And breathing?')
+  await waitFor(() => expect(replies).toHaveLength(4))
+  expect(body(3)).toEqual({ question: 'And breathing?', motionId: 'reformer-001' })
+})
+
+it('동작만 물으면 주제를 고르고, 목록을 물으면 동작 링크와 전체 수를 보여 준다', async () => {
+  const { fetch, replies } = await openWithServer()
+  await ask('Sample')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  const choices = [{ motionId: 'mat-001', name: 'Sample', apparatus: 'mat' }]
+  replies[0].resolve(reply(200, { code: 'CHOOSE_TOPIC', answer: 'Which?', sources: [], choices }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Caution' }))
+  await waitFor(() => expect(replies).toHaveLength(2))
+  expect(fetch).toHaveBeenLastCalledWith('/api/v1/chat', expect.objectContaining({
+    body: JSON.stringify({ question: 'Caution', motionId: 'mat-001' }),
+  }))
+  replies[1].resolve(reply(200, {
+    code: 'MOTION_LIST', answer: 'List', sources: ['Synthetic notes · FIRST PART'], motionLinks: choices, total: 12,
+  }))
+  await screen.findByText('Here are 1 of the 12 exercises in the textbook.')
+  expect(screen.getByRole('link', { name: 'Sample' }).getAttribute('href')).toBe('/content/mat-001')
+})

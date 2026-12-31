@@ -91,7 +91,7 @@ it('쓰던 글이 있으면 메뉴, 뒤로 가기, 새로고침 전에 묻고, �
   await writeDraft()
   fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
   await screen.findByText('Inquiry sent. You can read the reply here.')
-  expect(asksOnReload()).toBe(false)
+  await waitFor(() => expect(asksOnReload()).toBe(false))
   fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
   await waitForPath('/practice')
 })

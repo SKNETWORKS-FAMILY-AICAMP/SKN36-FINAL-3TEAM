@@ -204,6 +204,22 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
         sources: ['샘플 자료 · Hundreds · 준비 · p. 1'],
       })
     }
+    // 되묻는 화면을 확인하는 예시
+    const samples = [
+      { motionId: 'reformer-001', name: 'Footwork (Parallel Heels)', apparatus: 'reformer' },
+      { motionId: 'reformer-028', name: 'Footwork (Pilates V Position)', apparatus: 'reformer' },
+    ]
+    const guide = (code: string, choices: unknown[] = []) => json(200, { code, answer: code, sources: [], choices })
+    if (/\bleg exercises\b|하체 운동/i.test(question)) {
+      return json(200, {
+        code: 'MOTION_LIST', answer: 'List', sources: ['Sample notes · HIP & LEG WORK'], motionLinks: samples, total: 24,
+      })
+    }
+    const chosen = samples.find(({ motionId }) => motionId === (body as { motionId?: unknown }).motionId)
+    if (chosen) return json(200, { answer: 'Sample answer.', sources: ['Sample notes · p. 1'], motionLinks: [chosen] })
+    if (/\bparallel heels\b/i.test(question)) return guide('CHOOSE_TOPIC', [samples[0]])
+    if (/\bfootwork\b|풋워크/i.test(question)) return guide('CHOOSE_MOTION', samples)
+    if (/\bcommon mistake\b|실수/i.test(question)) return guide('ASK_MOTION')
     return json(200, {
       code: 'NO_EVIDENCE',
       answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',
