@@ -13,7 +13,7 @@ import styles from './DevPage.module.css'
 
 const screens = [
   '/', '/login', '/signup/terms', '/my', '/my/history', '/content', '/content/mat-001',
-  '/content/mat-001/video', '/practice', '/practice/record/mat-001', '/practice/feedback/sample',
+  '/practice', '/practice/record/mat-001', '/practice/feedback/sample',
   '/search?q=hundred', '/settings', '/settings/delete-account', '/account/deletion-pending',
   '/help', '/no-such-page',
 ]

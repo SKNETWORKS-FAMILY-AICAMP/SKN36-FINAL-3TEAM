@@ -77,3 +77,17 @@ it('목록을 받지 못하면 다시 시도할 수 있고, 동작이 없으면 
   fireEvent.click(retry)
   await screen.findByText('No movements to show')
 })
+
+it('볼 수 없는 동작은 안내하고 목록으로 돌아갈 수 있다', async () => {
+  await openPage('/content/private-001')
+  await screen.findByRole('heading', { name: 'This movement is not available' })
+  expect(screen.queryByRole('link', { name: 'Practice ›' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'See all movements' }))
+  await waitForPath('/content')
+})
+
+it('예전 영상 주소는 영상이 있는 상세로 보낸다', async () => {
+  await openPage('/content/reformer-001/video')
+  await waitForPath('/content/reformer-001')
+  await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
+})

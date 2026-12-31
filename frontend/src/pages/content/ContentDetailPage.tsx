@@ -1,12 +1,14 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
+import Button from '../../components/Button'
 import LoadError from '../../components/LoadError'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import { motionPicture } from '../../components/motionPicture'
-import { getMotion } from './contentDetail'
+import { getMotion } from '../../services/api/content'
 import { useLoad } from '../../services/useLoad'
 import styles from './ContentPage.module.css'
+import { useVideoStatus } from './useVideoStatus'
 
 function MotionVideo({ videoUrl, captionsUrl, picture }: {
   videoUrl: string | null
@@ -14,15 +16,7 @@ function MotionVideo({ videoUrl, captionsUrl, picture }: {
   picture: string
 }) {
   const { t } = useTranslation()
-  const [videoFailed, setVideoFailed] = useState(false)
-  const [captionsFailed, setCaptionsFailed] = useState(false)
-
-  const watchCaptions = useCallback((track: HTMLTrackElement | null) => {
-    if (!track) return
-    const onError = () => setCaptionsFailed(true)
-    track.addEventListener('error', onError)
-    return () => track.removeEventListener('error', onError)
-  }, [])
+  const { videoFailed, captionsFailed, onVideoError, watchCaptions } = useVideoStatus()
 
   if (!videoUrl || videoFailed) {
     return (
@@ -37,9 +31,9 @@ function MotionVideo({ videoUrl, captionsUrl, picture }: {
 
   return (
     <>
-      <video controls preload="metadata" crossOrigin={captionsUrl ? 'anonymous' : undefined}
+      <video controls playsInline preload="metadata" crossOrigin={captionsUrl ? 'anonymous' : undefined}
         src={videoUrl} aria-label={t('page.video')}
-        onError={(event) => { if (event.target === event.currentTarget) setVideoFailed(true) }}>
+        onError={onVideoError}>
         {captionsUrl && <track kind="captions" src={captionsUrl} srcLang="en"
           label={t('content.englishCaptions')} ref={watchCaptions} />}
       </video>
@@ -50,13 +44,21 @@ function MotionVideo({ videoUrl, captionsUrl, picture }: {
 
 function ContentDetail({ motionId }: { motionId: string }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const loadMotion = useCallback(() => getMotion(motionId), [motionId])
   const motion = useLoad(loadMotion)
 
   if (motion.status === 'loading') return <LoadingView />
   if (motion.status === 'error') {
     if (motion.code === 'NOT_FOUND') {
-      return <MessageView kind="empty" title={t('page.notFound')} />
+      return (
+        <MessageView
+          kind="empty"
+          heading="h1"
+          title={t('record.notFound')}
+          action={<Button onClick={() => void navigate('/content')}>{t('content.seeAll')}</Button>}
+        />
+      )
     }
     return <LoadError code={motion.code} onRetry={motion.reload} />
   }

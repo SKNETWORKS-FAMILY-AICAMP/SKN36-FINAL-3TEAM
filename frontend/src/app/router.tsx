@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import ContentDetailPage from '../pages/content/ContentDetailPage'
 import ContentsPage from '../pages/content/ContentsPage'
 import DeletionPendingPage from '../pages/DeletionPendingPage'
@@ -68,7 +68,7 @@ const routes: RouteObject[] = [
           page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }, <HistoryPage />),
           page('/content', { titleKey: 'nav.content', section: 'content' }, <ContentsPage />),
           page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }, <ContentDetailPage />),
-          page('/content/:motionId/video', { titleKey: 'page.video', section: 'content', back: '/content/:motionId' }),
+          page('/content/:motionId/video', { titleKey: 'page.manual', section: 'content', back: '/content' }, <Navigate to=".." relative="path" replace />),
           page('/practice', { titleKey: 'nav.practice', section: 'practice' }, <PracticePage />),
           page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }, <RecordPage />),
           // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김

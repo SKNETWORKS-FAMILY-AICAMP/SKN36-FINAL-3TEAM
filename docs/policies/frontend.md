@@ -57,7 +57,7 @@ src/
 | `/my/history` | 연습 기록 | S20 |
 | `/content` | 콘텐츠 목록 | S13 |
 | `/content/:motionId` | 교재 상세 | S04 |
-| `/content/:motionId/video` | 영상 | S16 |
+| `/content/:motionId/video` | 영상. 영상을 보여 주는 `/content/:motionId`로 이동 | S16 |
 | `/practice` | 동작 선택 | S17 |
 | `/practice/record/:motionId` | 녹음·검토 | S05 |
 | `/practice/feedback/:attemptId` | 분석 중·피드백 | S06 |

@@ -240,7 +240,8 @@
     "videoUnavailable": "이 동작에 등록된 영상이 없어요.",
     "videoError": "영상을 재생하지 못했어요.",
     "captionsError": "영어 자막을 불러오지 못했어요.",
-    "view": "동작 보기"
+    "view": "동작 보기",
+    "seeAll": "콘텐츠 목록 보기"
   },
   "search": {
     "resultFor": "“{{query}}” 검색 결과",

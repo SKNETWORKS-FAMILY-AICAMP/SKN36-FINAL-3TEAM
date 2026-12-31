@@ -240,7 +240,8 @@
     "videoUnavailable": "There is no video for this movement yet.",
     "videoError": "This video could not be played.",
     "captionsError": "English captions could not be loaded.",
-    "view": "View movement"
+    "view": "View movement",
+    "seeAll": "See all movements"
   },
   "search": {
     "resultFor": "Results for “{{query}}”",
