@@ -26,7 +26,7 @@
   },
   "topbar": {
     "search": "검색",
-    "searchPlaceholder": "동작, 영상, 큐잉 검색",
+    "searchPlaceholder": "영어 동작 이름 검색",
     "account": "계정 메뉴"
   },
   "page": {
@@ -239,11 +239,16 @@
     "englishScript": "영어 스크립트",
     "videoUnavailable": "이 동작에 등록된 영상이 없어요.",
     "videoError": "영상을 재생하지 못했어요.",
-    "captionsError": "영어 자막을 불러오지 못했어요."
+    "captionsError": "영어 자막을 불러오지 못했어요.",
+    "view": "동작 보기",
+    "seeAll": "콘텐츠 목록 보기"
   },
   "search": {
     "resultFor": "“{{query}}” 검색 결과",
-    "noResults": "검색 결과가 없어요."
+    "noResults": "검색 결과가 없어요.",
+    "hint": "영어 동작 이름으로 검색해 보세요.",
+    "tooLong": "검색어는 {{max}}자까지 입력할 수 있어요.",
+    "clear": "검색어 지우기"
   },
   "chat": {
     "open": "AI에게 질문하기",

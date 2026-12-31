@@ -1,42 +1,33 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import ApparatusTabs from '../../components/ApparatusTabs'
 import LoadError from '../../components/LoadError'
+import MotionCards from '../../components/MotionCards'
+import Pager from '../../components/Pager'
 import { LoadingView, MessageView } from '../../components/StatusView'
-import { motionPicture } from '../../components/motionPicture'
-import { getMotions } from '../../services/api/content'
-import { useLoad } from '../../services/useLoad'
-import styles from './ContentPage.module.css'
+import { useApparatusMotions } from '../../components/useApparatusMotions'
+import { usePaging } from '../../components/usePaging'
 
 export default function ContentsPage() {
   const { t } = useTranslation()
-  const motions = useLoad(getMotions)
+  const { motions, selected, items, select } = useApparatusMotions()
+  const { items: shown, pager } = usePaging(items)
 
   function renderMotions() {
     if (motions.status === 'loading') return <LoadingView />
-    if (motions.status === 'error') {
-      return <LoadError code={motions.code} onRetry={motions.reload} />
-    }
-    if (motions.data.length === 0) return <MessageView kind="empty" title={t('practice.empty')} />
+    if (motions.status === 'error') return <LoadError code={motions.code} onRetry={motions.reload} />
+    if (items.length === 0) return <MessageView kind="empty" title={t('practice.empty')} />
     return (
-      <ul className={styles.list}>
-        {motions.data.map(({ motionId, name, apparatus }) => (
-          <li key={motionId}>
-            <Link className={styles.card} to={`/content/${encodeURIComponent(motionId)}`}>
-              <img src={motionPicture[apparatus]} alt="" />
-              <div>
-                <strong>{name}</strong>
-                <div>{t(`apparatus.${apparatus}`)}</div>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <>
+        <MotionCards motions={shown} base="/content" action={t('content.view')} showApparatus />
+        <Pager {...pager} />
+      </>
     )
   }
 
   return (
     <>
       <h1>{t('nav.content')}</h1>
+      <ApparatusTabs selected={selected} onSelect={select} />
       {renderMotions()}
     </>
   )

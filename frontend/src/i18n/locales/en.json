@@ -26,7 +26,7 @@
   },
   "topbar": {
     "search": "Search",
-    "searchPlaceholder": "Search movements, videos, cues",
+    "searchPlaceholder": "Search movements by English name",
     "account": "Account menu"
   },
   "page": {
@@ -239,11 +239,16 @@
     "englishScript": "English transcript",
     "videoUnavailable": "There is no video for this movement yet.",
     "videoError": "This video could not be played.",
-    "captionsError": "English captions could not be loaded."
+    "captionsError": "English captions could not be loaded.",
+    "view": "View movement",
+    "seeAll": "See all movements"
   },
   "search": {
     "resultFor": "Results for “{{query}}”",
-    "noResults": "No results found."
+    "noResults": "No results found.",
+    "hint": "Search by the English name of a movement.",
+    "tooLong": "Search terms can be up to {{max}} characters.",
+    "clear": "Clear search"
   },
   "chat": {
     "open": "Ask AI",

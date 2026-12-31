@@ -8,3 +8,15 @@ export type Motion = {
   name: string
   apparatus: Apparatus
 }
+
+export type MotionDetail = Motion & {
+  videoUrl: string | null
+  captionsUrl?: string | null
+  englishScript?: string | null
+  source?: {
+    title: string
+    edition: string
+    pageStart: number
+    pageEnd: number
+  }
+}

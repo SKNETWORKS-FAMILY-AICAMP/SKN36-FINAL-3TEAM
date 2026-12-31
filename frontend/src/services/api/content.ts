@@ -1,4 +1,4 @@
-import type { Motion } from '../../types/content'
+import type { Motion, MotionDetail } from '../../types/content'
 import { getErrorCode, request } from './client'
 
 // TODO(TEMP): 콘텐츠 API가 없는 동안 쓰는 테스트 동작. 확정된 동작 ID가 아님
@@ -32,6 +32,13 @@ async function loadMotionPages(params: URLSearchParams): Promise<Motion[]> {
   return items
 }
 
+/** 서버가 받는 검색어의 최대 길이 */
+export const MAX_QUERY_LENGTH = 200
+
 export function searchMotions(query: string): Promise<Motion[]> {
   return loadMotionPages(new URLSearchParams({ q: query, pageSize: '100' }))
+}
+
+export function getMotion(motionId: string): Promise<MotionDetail> {
+  return request<MotionDetail>('GET', `/contents/${encodeURIComponent(motionId)}`)
 }
