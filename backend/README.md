@@ -348,6 +348,38 @@ uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --mo
 3. 같은 명령을 다시 실행했을 때 `new_nodes=0, new_relationships=0`인지 확인합니다. 같은 교재·판본·동작에서 본문이 바뀐 입력은 저장을 거절합니다.
 4. 관리자 화면에서 회원 공개와 교재 출처를 설정한 뒤 회원 상세와 Ask AI 출처를 원본과 대조합니다. Ask AI의 기존 키워드 검색을 사용합니다.
 
+## 교재 전체 적재
+
+`ingest_textbook_bulk`는 매트·리포머 교재의 모든 동작을 찾아 로컬 Neo4j에 한 번에 넣습니다. 교재 PDF와 추출 JSON은 `data/`에만 두고 GitHub에 올리지 않습니다.
+
+1. 추출 파일이 없으면 만듭니다. `data/mat/mat_full_pages.json`과 `data/reformer/reformer_pages.json`이 생깁니다.
+
+   ```powershell
+   uv run --locked python backend/contents/extract_reformer_pages.py --course mat
+   uv run --locked python backend/contents/extract_reformer_pages.py --course reformer
+   ```
+
+2. 먼저 확인만 합니다. Neo4j에 쓰지 않고 동작·쪽·청크 수와 ID 충돌을 보여 줍니다.
+
+   ```powershell
+   uv run --locked python backend/manage.py ingest_textbook_bulk
+   ```
+
+3. 로컬 Ollama(`bge-m3:latest`)를 켜고 적재합니다. `--publish`를 붙이면 동작을 회원에게 공개합니다. Ask AI는 공개된 동작만 검색합니다.
+
+   ```powershell
+   uv run --locked python backend/manage.py ingest_textbook_bulk --apply --publish
+   ```
+
+4. 같은 명령을 다시 실행하면 `embedded=0, new_nodes=0, new_relationships=0`이 나와야 합니다.
+
+- 동작 ID는 팀이 승인한 번호를 씁니다. 매트는 교재 순서대로 `mat-001`~`mat-066`, 리포머는 Footwork Parallel Heels가 `reformer-001`이고 나머지는 교재 순서대로 `reformer-002`~`reformer-059`입니다. 동작 수가 66개, 59개와 다르면 쓰지 않고 멈춥니다. 교재 순서가 바뀌어도 확정된 ID는 바꾸지 않아야 하므로 새 판본을 넣기 전에 ID를 먼저 확인합니다. ID를 바꿔 다시 적재하면 예전 ID의 동작은 비공개로 바뀌고, 그 동작에 넣은 영상과 큐잉은 새 ID로 옮겨지지 않습니다.
+- 이미 등록된 동작의 영상, 큐잉, 이름은 바꾸지 않고 비어 있는 값만 채웁니다. 같은 ID가 다른 동작이면 아무것도 쓰지 않고 멈춥니다.
+- 한 쪽 안에서 400자씩, 80자를 겹쳐 나누고 청크마다 동작 이름과 소제목 검색어를 붙입니다. 사진 설명과 편집 메모는 뺍니다.
+- 교재가 바뀌면 추출부터 다시 합니다. 본문이 달라진 청크만 다시 임베딩하고, 없어진 청크는 이 명령이 만든 것만 지웁니다.
+- 전체 적재가 끝난 과정의 시험 적재 청크는 지우지 않고 Ask AI 검색에서만 뺍니다.
+- Ask AI는 질문에 영어 동작 이름과 주제(예: setup, 호흡, 주의)가 함께 있어야 교재를 찾습니다.
+
 ## 콘텐츠 상세 교재 출처
 
 Neo4j를 쓰는 경우 관리자 웹 **콘텐츠**에서 교재명·판본·시작 쪽수·끝 쪽수를 입력하고 **공개 동작 상세에 교재 출처 표시**를 선택합니다. 출처 공개는 기본적으로 꺼져 있습니다. 회원 상세에서는 동작과 출처가 모두 공개된 경우에만 출처를 표시합니다. 쪽수는 1 이상의 정수이며 같은 쪽을 시작·끝에 넣으면 한 쪽으로 표시합니다.
