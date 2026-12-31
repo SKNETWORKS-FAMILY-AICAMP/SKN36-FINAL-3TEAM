@@ -55,7 +55,7 @@
 |---|---|---|---|
 | [architecture.md](architecture.md) | 2026-12-29 | `6f217a4` + SES | 폴더, 설정, AWS 파일을 코드와 대조 |
 | [features.md](features.md) | 2026-12-29 | `6f217a4` + SES | 바뀐 녹음, 동의, 콘텐츠를 코드와 대조, 자동 테스트. 나머지는 `681aba9` 기준 |
-| [database.md](database.md) | 2026-12-28 | `681aba9` | 모델·마이그레이션 대조, PostgreSQL 16에서 계정 권한 시험 |
+| [database.md](database.md) | 2026-12-31 | `c865463` + DB 주석 | 한글 주석만 PostgreSQL 16의 실제 테이블과 대조. 나머지는 2026-12-28 `681aba9` 기준 |
 | [aws.md](aws.md) | 2026-12-30 | `a434f58` + 모니터링 | 파일 대조, 시험 서버에서 설치·배포·복구와 상태 전송, 흉내 낸 CloudFront, S3, SES, CloudWatch. **실제 AWS는 미검증** |
 | [security.md](security.md) | 2026-12-30 | `a434f58` + 모니터링 | 바뀐 부분을 코드와 대조, 자동 테스트. **실제 환경은 미검증** |
 | [operations.md](operations.md) | 2026-12-30 | `a434f58` + 모니터링 | 명령을 코드와 대조, 시험 서버에서 배포 복구, 정기 정리, 상태 확인. **실제 AWS는 미검증** |
