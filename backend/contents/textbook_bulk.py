@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 CHUNK_SIZE = 400
@@ -46,23 +46,16 @@ class Course:
     title: str
     edition: str
     title_line: int
-    # 기존 화면과 연습 기록이 이미 사용하는 ID는 이름으로 만든 ID보다 우선한다.
-    fixed_ids: dict = field(default_factory=dict)
+    # 팀이 승인한 공통 동작 ID는 교재 순서의 번호다. first_motion만 순서와 관계없이 001번이다.
+    motion_count: int
+    first_motion: str = ""
 
 
 COURSES = {
     "mat": Course("mat", "mat_full_pages.json", "United Pilates Mat Instructor Manual",
-                  "Revised Instructor Edition", 1),
-    "reformer": Course(
-        "reformer", "reformer_pages.json", "United Pilates Reformer Instructor Manual", "Review (Cueing Revision)", 0,
-        {
-            "footwork parallel heels": "reformer-001",
-            # 이름 그대로 만들면 50자를 넘는 동작.
-            "reverse abdominals supine with thigh loops": "reformer-reverse-abdominals-thigh-loops",
-            "long box pulling strap 1 shoulder extension": "reformer-long-box-pulling-strap-1-shoulder-ext",
-            "leg work second position laterally rotated": "reformer-leg-work-2nd-position-laterally-rotated",
-        },
-    ),
+                  "Revised Instructor Edition", 1, 66),
+    "reformer": Course("reformer", "reformer_pages.json", "United Pilates Reformer Instructor Manual",
+                       "Review (Cueing Revision)", 0, 59, "footwork parallel heels"),
 }
 
 
@@ -81,6 +74,8 @@ def search_names(name, called):
     names.extend([value.removeprefix("the ") for value in names if value.startswith("the ")])
     # "Side Splits 1 – Plié Out"을 번호 없이 물어도 찾는다.
     names.extend([re.sub(r" 1(?= |$)", "", value) for value in names])
+    # 교재의 "Kneeing" 표기는 그대로 두고 바른 표기로도 찾는다.
+    names.extend([value.replace("kneeing", "kneeling") for value in names])
     topic_words = {term for terms in TOPICS.values() for term in terms}
     return list(dict.fromkeys(value for value in names if len(value) >= 2 and value not in topic_words))
 
@@ -162,6 +157,7 @@ def build_motions(course, pages):
         raise ValueError("The extracted data contains a duplicate PDF page.")
     chapters = read_chapters(course, pages)
     motions = []
+    last_number = 1 if course.first_motion else 0
     for pdf_page, page in sorted(by_page.items()):
         lines = page_lines(page)
         keys = [line.rstrip(":").casefold() for line in lines[:6]]
@@ -175,11 +171,12 @@ def build_motions(course, pages):
         if any(type(item["printed_page"]) is not int for item in (page, following)):
             raise ValueError(f"PDF pages {pdf_page}-{pdf_page + 1} have no verified printed page.")
 
-        # 연습 기록에는 50자까지 저장된다.
-        slug = normalize(name).removeprefix("the ").replace(" ", "-")
-        motion_id = course.fixed_ids.get(normalize(name), f"{course.name}-{slug}")
-        if len(motion_id) > 50:
-            raise ValueError(f"The motion ID for the motion on page {pdf_page} is longer than 50 characters.")
+        if normalize(name) == course.first_motion:
+            number = 1
+        else:
+            last_number += 1
+            number = last_number
+        motion_id = f"{course.name}-{number:03d}"
         called = next((line[len("Also called "):] for line in lines[:keys.index(FOCUS)]
                        if line.startswith("Also called ")), "")
         chapter = lines[0] if course.title_line else [
@@ -198,6 +195,11 @@ def build_motions(course, pages):
         })
     if not motions:
         raise ValueError("No motion pages were found.")
-    if len({motion["motion_id"] for motion in motions}) != len(motions):
-        raise ValueError("Two motions share the same ID.")
+    if len({normalize(motion["name"]) for motion in motions}) != len(motions):
+        raise ValueError("Two motions share the same name.")
+    # "Teaser 1"처럼 번호를 뺀 별칭이 다른 동작의 정식 이름과 같으면 정식 이름의 동작만 찾는다.
+    official = {normalize(motion["name"]).removeprefix("the "): motion["motion_id"] for motion in motions}
+    for motion in motions:
+        motion["aliases"] = [name for name in motion["aliases"]
+                             if official.get(name, motion["motion_id"]) == motion["motion_id"]]
     return motions

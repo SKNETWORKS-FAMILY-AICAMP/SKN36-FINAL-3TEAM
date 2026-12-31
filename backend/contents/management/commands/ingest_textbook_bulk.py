@@ -104,11 +104,16 @@ def load_course(course):
     path = settings.BASE_DIR.parent / "data" / course.name / course.pages_file
     try:
         pages = json.loads(path.read_text(encoding="utf-8-sig"))["pages"]
-        return build_motions(course, pages)
+        motions = build_motions(course, pages)
     except (OSError, KeyError, TypeError, IndexError, json.JSONDecodeError) as error:
         raise CommandError(f"Cannot read data/{course.name}/{course.pages_file} ({type(error).__name__}).") from None
     except ValueError as error:
         raise CommandError(f"{course.name}: {error}") from None
+    # 번호는 교재 순서로 정하므로 동작이 하나라도 늘거나 빠지면 승인된 ID와 어긋난다.
+    if len(motions) != course.motion_count or f"{course.name}-001" not in {motion["motion_id"] for motion in motions}:
+        raise CommandError(f"{course.name}: found {len(motions)} motions, but the approved IDs cover "
+                           f"{course.motion_count}. Nothing was written.")
+    return motions
 
 
 def check_team_scope(motions_by_course):

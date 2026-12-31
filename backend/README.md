@@ -373,7 +373,7 @@ uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --mo
 
 4. 같은 명령을 다시 실행하면 `embedded=0, new_nodes=0, new_relationships=0`이 나와야 합니다.
 
-- 동작 ID는 영어 이름으로 `mat-swan-dive`처럼 만들며 50자를 넘지 않습니다. 이미 쓰고 있는 `reformer-001`은 Footwork Parallel Heels로 유지합니다. 정해 둔 ID가 따로 있으면 `textbook_bulk.py`의 `fixed_ids`에 적습니다. ID를 바꿔 다시 적재하면 예전 ID의 동작은 비공개로 바뀌고, 그 동작에 넣은 영상과 큐잉은 새 ID로 옮겨지지 않습니다.
+- 동작 ID는 팀이 승인한 번호를 씁니다. 매트는 교재 순서대로 `mat-001`~`mat-066`, 리포머는 Footwork Parallel Heels가 `reformer-001`이고 나머지는 교재 순서대로 `reformer-002`~`reformer-059`입니다. 동작 수가 66개, 59개와 다르면 쓰지 않고 멈춥니다. 교재 순서가 바뀌어도 확정된 ID는 바꾸지 않아야 하므로 새 판본을 넣기 전에 ID를 먼저 확인합니다. ID를 바꿔 다시 적재하면 예전 ID의 동작은 비공개로 바뀌고, 그 동작에 넣은 영상과 큐잉은 새 ID로 옮겨지지 않습니다.
 - 이미 등록된 동작의 영상, 큐잉, 이름은 바꾸지 않고 비어 있는 값만 채웁니다. 같은 ID가 다른 동작이면 아무것도 쓰지 않고 멈춥니다.
 - 한 쪽 안에서 400자씩, 80자를 겹쳐 나누고 청크마다 동작 이름과 소제목 검색어를 붙입니다. 사진 설명과 편집 메모는 뺍니다.
 - 교재가 바뀌면 추출부터 다시 합니다. 본문이 달라진 청크만 다시 임베딩하고, 없어진 청크는 이 명령이 만든 것만 지웁니다.

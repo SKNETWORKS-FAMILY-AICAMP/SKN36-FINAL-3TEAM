@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -44,7 +45,7 @@ class BuildMotionsTests(SimpleTestCase):
         motion, = build_motions(COURSES["mat"], [page(1, "Cover"), *mat_pages()])
         self.assertEqual(
             (motion["motion_id"], motion["chapter"], motion["page_start"], motion["page_end"]),
-            ("mat-sample-plie-1", "SAMPLE CHAPTER", 2, 3),
+            ("mat-001", "SAMPLE CHAPTER", 2, 3),
         )
         for name in ("sample plie 1", "sample plie", "the sample", "sample"):
             self.assertIn(name, motion["aliases"])
@@ -60,18 +61,33 @@ class BuildMotionsTests(SimpleTestCase):
         self.assertNotIn("editor note", text)
         self.assertTrue({"mistake", "교정", "cue", "주의"} <= set(motion["rows"][-1]["topics"]))
 
-    def test_keeps_existing_reformer_id_and_reads_chapters(self):
+    def test_numbers_motions_in_book_order(self):
+        motions = build_motions(COURSES["mat"], [*mat_pages("The Sample"), *mat_pages("Sample Two", first=4)])
+        self.assertEqual([motion["motion_id"] for motion in motions], ["mat-001", "mat-002"])
+
+    def test_footwork_is_first_and_reads_chapters(self):
         motions = build_motions(COURSES["reformer"], reformer_pages())
         self.assertEqual(
             [(motion["motion_id"], motion["chapter"]) for motion in motions],
-            [("reformer-another-sample", "FIRST PART"), ("reformer-001", "SECOND PART")],
+            [("reformer-002", "FIRST PART"), ("reformer-001", "SECOND PART")],
         )
+
+    def test_official_name_wins_over_shortened_alias(self):
+        prep, official = build_motions(COURSES["mat"], [
+            *mat_pages("Sample Prep", called="Also called Sample 1"),
+            *mat_pages("The Sample", first=4, called="Also called Sample 2"),
+        ])
+        self.assertEqual(prep["aliases"], ["sample prep", "sample 1"])
+        self.assertIn("sample", official["aliases"])
+
+    def test_finds_corrected_kneeling_spelling(self):
+        motion, = build_motions(COURSES["mat"], mat_pages(called="Also called Kneeing Sample"))
+        self.assertTrue({"kneeing sample", "kneeling sample"} <= set(motion["aliases"]))
 
     def test_rejects_unexpected_pages(self):
         unverified = mat_pages()
         unverified[1]["printed_page"] = None
-        for pages in (mat_pages()[:1], unverified, mat_pages() * 2, [*mat_pages(), *mat_pages(first=4)], [],
-                      mat_pages("Long " * 12)):
+        for pages in (mat_pages()[:1], unverified, mat_pages() * 2, [*mat_pages(), *mat_pages(first=4)], []):
             with self.subTest(pages=len(pages)), self.assertRaises(ValueError):
                 build_motions(COURSES["mat"], pages)
 
@@ -86,6 +102,10 @@ class IngestTextbookBulkTests(SimpleTestCase):
         self.enterContext(self.settings(BASE_DIR=self.data.parent / "backend"))
         self.save("mat/mat_full_pages.json", {"pages": mat_pages()})
         self.save("reformer/reformer_pages.json", {"pages": reformer_pages()})
+        self.enterContext(patch.dict(COURSES, {
+            "mat": replace(COURSES["mat"], motion_count=1),
+            "reformer": replace(COURSES["reformer"], motion_count=2),
+        }))
         self.session = MagicMock()
         catalog = self.enterContext(patch.object(ingest_textbook_bulk, "catalog_session"))
         catalog.return_value.__enter__.return_value = self.session
@@ -113,8 +133,14 @@ class IngestTextbookBulkTests(SimpleTestCase):
         self.embed.assert_not_called()
 
     def test_id_of_another_motion_stops_before_writing(self):
-        self.session.run.return_value = [{"motion_id": "mat-sample-plie-1", "name": "Different", "apparatus": "mat"}]
-        with self.assertRaisesMessage(CommandError, "mat-sample-plie-1"):
+        self.session.run.return_value = [{"motion_id": "mat-001", "name": "Different", "apparatus": "mat"}]
+        with self.assertRaisesMessage(CommandError, "mat-001"):
+            self.run_command("--apply")
+        self.session.begin_transaction.assert_not_called()
+
+    def test_stops_when_a_motion_is_missing(self):
+        self.save("reformer/reformer_pages.json", {"pages": reformer_pages()[:3]})
+        with self.assertRaisesMessage(CommandError, "found 1 motions, but the approved IDs cover 2"):
             self.run_command("--apply")
         self.session.begin_transaction.assert_not_called()
 
