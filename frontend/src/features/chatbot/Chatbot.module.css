@@ -131,6 +131,34 @@
   list-style: none;
 }
 
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.choices button {
+  min-height: var(--touch-size);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-button);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  background: var(--color-background);
+}
+
+.choices button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .motion {
   display: flex;
   align-items: center;

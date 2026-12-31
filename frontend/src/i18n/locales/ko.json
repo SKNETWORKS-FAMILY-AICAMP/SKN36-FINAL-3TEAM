@@ -261,6 +261,19 @@
     "you": "내 질문",
     "source": "출처",
     "noEvidence": "승인된 교재에서 답을 찾지 못했어요. 강사에게 확인해 주세요.",
+    "askMotion": "어떤 동작이 궁금하세요? 동작 이름을 적어 주세요.",
+    "chooseMotion": "어떤 동작을 말씀하시나요?",
+    "didYouMean": "혹시 이 동작을 찾으세요?",
+    "chooseTopic": "이 동작의 어떤 점이 궁금하세요?",
+    "motionList": "교재의 동작 {{total}}개 중 {{shown}}개예요.",
+    "topic": {
+      "start": "시작 자세",
+      "movement": "움직임과 호흡",
+      "caution": "주의할 점",
+      "mistake": "자주 하는 실수",
+      "cue": "큐잉",
+      "setup": "세팅"
+    },
     "overLimit_one": "{{count}}자를 줄이면 보낼 수 있어요.",
     "overLimit_other": "{{count}}자를 줄이면 보낼 수 있어요."
   },

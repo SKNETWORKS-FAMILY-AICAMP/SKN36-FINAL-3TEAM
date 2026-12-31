@@ -927,7 +927,14 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 
 `POST /api/v1/chat`
 
-요청은 `{"question":"..."}`이고, 앞뒤 공백을 뺀 100자까지 받습니다. 응답 200
+요청은 `{"question":"..."}`이고, 앞뒤 공백을 뺀 100자까지 받습니다. 이어서 묻는 질문이면 아래 값을 함께 보낼 수 있습니다. 서버는 대화를 저장하지 않습니다.
+
+| 이름 | 뜻 |
+|---|---|
+| `motionId` | 회원이 고른 동작이나 바로 앞에서 답한 동작. 질문에 다른 동작 이름이 있으면 쓰지 않습니다. |
+| `previousQuestion` | `ASK_MOTION`으로 되묻기 전의 질문. 100자까지 |
+
+응답 200
 
 ```json
 {
@@ -940,6 +947,18 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 - 답변은 질문한 언어로 보냅니다. 화면은 답변과 출처를 번역하지 않고 그대로 보여 줍니다. (✅)
 - `motionLinks`는 연결할 동작이 있을 때만 보냅니다.
 - 검색 결과가 없거나 모델이 검색된 문단으로 질문에 답할 수 없다고 판정하면, 200에 `"code": "NO_EVIDENCE"`와 빈 `sources`를 반환하고 `motionLinks`는 보내지 않습니다. 화면은 `answer` 대신 회원 설정 언어의 안내를 표시합니다.
+- 질문만으로 답할 수 없으면 AI 모델을 부르지 않고 200에 아래 `code`를 보냅니다. 화면은 `answer` 대신 회원 설정 언어의 안내를 표시하고, `choices`의 동작을 고르게 합니다.
+
+| `code` | 뜻 | 함께 보내는 값 |
+|---|---|---|
+| `ASK_MOTION` | 주제만 있고 동작이 없음 | 빈 `choices` |
+| `CHOOSE_MOTION` | 이름이 맞는 동작이 여러 개 | `choices` |
+| `DID_YOU_MEAN` | 철자가 비슷한 동작을 찾음 | `choices` |
+| `CHOOSE_TOPIC` | 동작만 있고 주제가 없음 | 그 동작 하나가 든 `choices` |
+| `MOTION_LIST` | 동작 목록을 물음 | `motionLinks`, 교재와 장 이름이 든 `sources`, 전체 수 `total` |
+
+- `choices`와 `MOTION_LIST`의 `motionLinks`에는 `motionId`, `name`, `apparatus`가 있습니다.
+- 통증, 부상, 임신처럼 몸 상태를 묻는 질문은 동작 이름이 있어도 `NO_EVIDENCE`로 답해 강사에게 확인하게 합니다.
 - 검색이나 모델에 연결하지 못하면 503 `TEMPORARILY_UNAVAILABLE`입니다.
 
 ### 지금 있는 개발 테스트용 API

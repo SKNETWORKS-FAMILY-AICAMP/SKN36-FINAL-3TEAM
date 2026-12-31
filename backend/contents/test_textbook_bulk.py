@@ -8,7 +8,6 @@ from unittest.mock import MagicMock, patch
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 
-from .chat_retrieval import retrieve_member_evidence
 from .management.commands import ingest_textbook_bulk
 from .textbook_bulk import CHUNK_SIZE, COURSES, build_motions, normalize
 
@@ -182,19 +181,3 @@ class IngestTextbookBulkTests(SimpleTestCase):
         self.save("textbook_scope_156.json", scope)
         with self.assertRaisesMessage(CommandError, "PDF pages [2, 8]"):
             self.run_command()
-
-
-class RetrievalInputTests(SimpleTestCase):
-    @patch("contents.chat_retrieval.catalog_session")
-    def test_normalizes_accents_and_reads_course(self, catalog):
-        session = catalog.return_value.__enter__.return_value
-        session.run.return_value = []
-        for question, words, courses in (
-            ("Plié — setup?", " plie setup ", []),
-            ("리포머 Sample 호흡", " sample ", ["reformer"]),
-            ("Sample breathing on the mat", " sample breathing on the mat ", ["mat"]),
-        ):
-            with self.subTest(question=question):
-                retrieve_member_evidence(question)
-                values = session.run.call_args.kwargs
-                self.assertEqual((values["words"], values["courses"]), (words, courses))

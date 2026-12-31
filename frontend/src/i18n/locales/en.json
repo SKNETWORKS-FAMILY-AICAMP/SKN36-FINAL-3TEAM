@@ -261,6 +261,19 @@
     "you": "You",
     "source": "Source",
     "noEvidence": "I couldn’t find an answer in the approved materials. Please check with your instructor.",
+    "askMotion": "Which exercise would you like to know about? Please type its name.",
+    "chooseMotion": "Which exercise do you mean?",
+    "didYouMean": "Did you mean one of these exercises?",
+    "chooseTopic": "What would you like to know about this exercise?",
+    "motionList": "Here are {{shown}} of the {{total}} exercises in the textbook.",
+    "topic": {
+      "start": "Starting position",
+      "movement": "Movement and breathing",
+      "caution": "Caution",
+      "mistake": "Common mistake",
+      "cue": "Cueing",
+      "setup": "Setup"
+    },
     "overLimit_one": "Remove {{count}} character to send.",
     "overLimit_other": "Remove {{count}} characters to send."
   },

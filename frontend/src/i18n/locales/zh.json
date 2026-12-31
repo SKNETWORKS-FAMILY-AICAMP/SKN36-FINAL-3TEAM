@@ -261,6 +261,19 @@
     "you": "我的问题",
     "source": "出处",
     "noEvidence": "在已批准的教材中没有找到答案，请向教练确认。",
+    "askMotion": "您想了解哪个动作？请输入动作名称。",
+    "chooseMotion": "您指的是哪个动作？",
+    "didYouMean": "您要找的是这些动作吗？",
+    "chooseTopic": "您想了解这个动作的哪方面？",
+    "motionList": "这是教材 {{total}} 个动作中的 {{shown}} 个。",
+    "topic": {
+      "start": "起始姿势",
+      "movement": "动作和呼吸",
+      "caution": "注意事项",
+      "mistake": "常见错误",
+      "cue": "口令提示",
+      "setup": "器械准备"
+    },
     "overLimit_one": "请删减 {{count}} 个字符后发送。",
     "overLimit_other": "请删减 {{count}} 个字符后发送。"
   },

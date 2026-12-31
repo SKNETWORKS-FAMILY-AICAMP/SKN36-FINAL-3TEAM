@@ -8,9 +8,11 @@ from django.test import TestCase, override_settings
 
 from accounts import consents
 from accounts.test_consents import add_version
+from contents.chat_question import Motion, Plan
 
 
 URL = "/api/v1/chat"
+SAMPLE = Motion("test-motion", "Sample movement", "mat", "FIRST PART", "Synthetic notes")
 
 
 def model_reply(content, kind="output_text"):
@@ -147,16 +149,19 @@ class MemberChatTests(TestCase):
     def test_production_returns_neo4j_sources_and_links(self, opener, catalog):
         link = {"motionId": "test-motion", "name": "Synthetic movement"}
         session = catalog.return_value.__enter__.return_value
-        session.run.return_value = [
+        session.run.side_effect = [[{
+            "motion_id": "test-motion", "name": "Synthetic movement", "apparatus": "mat", "chapter": "FIRST PART",
+            "textbook": "Synthetic notes", "aliases": [],
+        }], [
             {"textbook": "Synthetic notes", "page": 2, "excerpt": "Approved excerpt.", "link": link},
             {"textbook": "Synthetic notes", "page": 2, "excerpt": "Another excerpt.", "link": link},
-        ]
+        ]]
         opener.return_value.open.return_value.__enter__.return_value = model_reply(json.dumps({
             "status": "answered", "answer": "The synthetic notes describe a check.", "sources": ["fake"],
         }))
         self.client.force_login(self.member)
         response = self.client.post(
-            URL, {"question": "Synthetic check"}, content_type="application/json", secure=True
+            URL, {"question": "Synthetic setup"}, content_type="application/json", secure=True
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
@@ -172,10 +177,9 @@ class MemberChatTests(TestCase):
         self.assertNotIn("UP-CHAT-001", request.data.decode("utf-8"))
         prompt = json.loads(body["input"][1]["content"])
         self.assertEqual(prompt, {
-            "question": "Synthetic check",
+            "question": "Synthetic setup (Synthetic movement)",
             "excerpts": ["Approved excerpt.", "Another excerpt."],
         })
-        self.assertEqual(session.run.call_args.kwargs["words"], " synthetic check ")
 
     @override_settings(MEMBER_CHAT_RETRIEVAL=True)
     @patch("contents.chat_retrieval.catalog_session")
@@ -199,10 +203,11 @@ class MemberChatTests(TestCase):
         opener.assert_not_called()
 
     @override_settings(MEMBER_CHAT_RETRIEVAL=True)
-    @patch("contents.member_chat.retrieve_member_evidence")
+    @patch("contents.member_chat.plan_answer")
     @patch("contents.member_chat.build_opener")
     def test_retrieved_excerpt_cannot_answer_question(self, opener, retrieve):
         retrieve.return_value = (
+            Plan("answer", [SAMPLE]),
             ["This movement is called Sample movement."],
             ["Synthetic notes · p. 2"],
             [{"motionId": "test-motion", "name": "Sample movement"}],
@@ -218,3 +223,36 @@ class MemberChatTests(TestCase):
         self.assertEqual(response.json().get("code"), "NO_EVIDENCE")
         self.assertEqual(response.json()["sources"], [])
         self.assertNotIn("motionLinks", response.json())
+
+    @override_settings(MEMBER_CHAT_RETRIEVAL=True)
+    @patch("contents.member_chat.plan_answer")
+    @patch("contents.member_chat.build_opener")
+    def test_guides_member_without_model(self, opener, plan_answer):
+        self.client.force_login(self.member)
+        item = {"motionId": "test-motion", "name": "Sample movement", "apparatus": "mat"}
+        for kind in ("ask_motion", "choose_motion", "did_you_mean", "choose_topic"):
+            motions = [] if kind == "ask_motion" else [SAMPLE]
+            plan_answer.return_value = (Plan(kind, motions), [], [], [])
+            with self.subTest(kind=kind):
+                body = self.ask("Sample").json()
+                self.assertTrue(body.pop("answer"))
+                self.assertEqual(body, {"code": kind.upper(), "sources": [], "choices": [item] if motions else []})
+
+        plan_answer.return_value = (Plan("list", [SAMPLE], total=4), [], [], [])
+        body = self.ask("mat exercises").json()
+        self.assertEqual((body["code"], body["total"], body["motionLinks"]), ("MOTION_LIST", 4, [item]))
+        self.assertEqual(body["sources"], ["Synthetic notes · FIRST PART"])
+        opener.assert_not_called()
+
+    @override_settings(MEMBER_CHAT_RETRIEVAL=True)
+    @patch("contents.member_chat.plan_answer", return_value=(Plan("none"), [], [], []))
+    def test_reads_conversation_context(self, plan_answer):
+        self.client.force_login(self.member)
+        data = {"question": "Sample", "motionId": "mat-001", "previousQuestion": "Common mistake?"}
+        response = self.client.post(URL, data, content_type="application/json")
+        self.assertEqual(response.json()["code"], "NO_EVIDENCE")
+        plan_answer.assert_called_once_with("Sample", "mat-001", "Common mistake?")
+        for wrong in ({"motionId": "../x"}, {"motionId": "a" * 65}, {"previousQuestion": "a" * 101}):
+            with self.subTest(wrong=wrong):
+                response = self.client.post(URL, {**data, **wrong}, content_type="application/json")
+                self.assertEqual(response.status_code, 400)
