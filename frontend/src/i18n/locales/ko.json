@@ -26,7 +26,7 @@
   },
   "topbar": {
     "search": "검색",
-    "searchPlaceholder": "동작, 영상, 큐잉 검색",
+    "searchPlaceholder": "영어 동작 이름 검색",
     "account": "계정 메뉴"
   },
   "page": {
@@ -245,7 +245,10 @@
   },
   "search": {
     "resultFor": "“{{query}}” 검색 결과",
-    "noResults": "검색 결과가 없어요."
+    "noResults": "검색 결과가 없어요.",
+    "hint": "영어 동작 이름으로 검색해 보세요.",
+    "tooLong": "검색어는 {{max}}자까지 입력할 수 있어요.",
+    "clear": "검색어 지우기"
   },
   "chat": {
     "open": "AI에게 질문하기",

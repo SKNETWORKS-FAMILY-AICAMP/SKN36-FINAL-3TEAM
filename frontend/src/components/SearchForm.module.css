@@ -4,7 +4,7 @@
   color: var(--color-button);
 }
 
-.search svg {
+.search > svg {
   position: absolute;
   top: 50%;
   left: var(--space-3);
@@ -15,7 +15,7 @@
 .search input {
   width: 100%;
   min-height: var(--touch-size);
-  padding: 0 var(--space-4) 0 2.75rem;
+  padding: 0 var(--touch-size) 0 2.75rem;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: var(--color-field);
@@ -30,4 +30,28 @@
 
 .search input::placeholder {
   color: var(--color-text-muted);
+}
+
+/* 브라우저마다 다른 기본 지우기 버튼 대신 아래 버튼을 씁니다. */
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--touch-size);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.search input:placeholder-shown + .clear {
+  display: none;
 }

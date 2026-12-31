@@ -69,4 +69,3 @@
 |---|---|---|
 | `src/pages/login/LoginPage.tsx` | WeChat, WhatsApp, LINE 버튼 추가 | 해당 연동을 시작하면 |
 | `src/app/TopBar.tsx` | 뒤로 가기 동작 통일 | 디자인 최종 검수 때 |
-| `src/components/SearchForm.tsx` | 공백만 있는 검색 막기 | 디자인 최종 검수 때 |

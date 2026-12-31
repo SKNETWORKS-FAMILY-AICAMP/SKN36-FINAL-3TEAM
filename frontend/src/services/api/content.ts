@@ -32,6 +32,9 @@ async function loadMotionPages(params: URLSearchParams): Promise<Motion[]> {
   return items
 }
 
+/** 서버가 받는 검색어의 최대 길이 */
+export const MAX_QUERY_LENGTH = 200
+
 export function searchMotions(query: string): Promise<Motion[]> {
   return loadMotionPages(new URLSearchParams({ q: query, pageSize: '100' }))
 }

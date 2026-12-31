@@ -26,7 +26,7 @@
   },
   "topbar": {
     "search": "搜索",
-    "searchPlaceholder": "搜索动作、视频、口令",
+    "searchPlaceholder": "按英文名称搜索动作",
     "account": "账户菜单"
   },
   "page": {
@@ -245,7 +245,10 @@
   },
   "search": {
     "resultFor": "“{{query}}”的搜索结果",
-    "noResults": "未找到搜索结果。"
+    "noResults": "未找到搜索结果。",
+    "hint": "请输入动作的英文名称进行搜索。",
+    "tooLong": "搜索词最多 {{max}} 个字符。",
+    "clear": "清除搜索词"
   },
   "chat": {
     "open": "向 AI 提问",

@@ -91,3 +91,64 @@ it('예전 영상 주소는 영상이 있는 상세로 보낸다', async () => {
   await waitForPath('/content/reformer-001')
   await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
 })
+
+it('검색 결과가 없으면 콘텐츠 목록으로, 오류가 나면 다시 시도할 수 있다', async () => {
+  await openPage('/search?q=no-matching-motion')
+  await screen.findByText('Search by the English name of a movement.')
+  fireEvent.click(screen.getByRole('button', { name: 'See all movements' }))
+  await waitForPath('/content')
+
+  await openPage('/search?q=hundred')
+  await screen.findByRole('link', { name: /The Hundred/ })
+  updateMockState({ failure: 'server' })
+  const { router } = await import('./router')
+  await act(() => router.navigate('/search?q=roll'))
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  updateMockState({ failure: 'none' })
+  fireEvent.click(retry)
+  await screen.findByRole('link', { name: /Roll Up/ })
+})
+
+it('검색 결과도 12개씩 나누고, 새로 검색하면 첫 쪽부터 보여 준다', async () => {
+  await openPage('/help')
+  vi.spyOn(await import('../services/api/content'), 'searchMotions').mockResolvedValue(createMotions(13, 'mat'))
+  const { router } = await import('./router')
+  await act(() => router.navigate('/search?q=mat'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+  await waitFor(() => expect(names()).toEqual(['mat 13']))
+
+  const input = screen.getAllByRole<HTMLInputElement>('searchbox')[0]
+  fireEvent.change(input, { target: { value: 'mat 1' } })
+  fireEvent.submit(input.form!)
+  await waitFor(() => expect(names()).toHaveLength(12))
+  expect(window.location.search).toBe('?q=mat+1')
+})
+
+it('공백만 있거나 너무 긴 검색어는 서버에 보내지 않는다', async () => {
+  await openPage('/search?q=hundred')
+  await screen.findByRole('link', { name: /The Hundred/ })
+  const search = vi.spyOn(await import('../services/api/content'), 'searchMotions')
+  const input = screen.getAllByRole<HTMLInputElement>('searchbox')[0]
+  expect(input.maxLength).toBe(200)
+  fireEvent.change(input, { target: { value: '   ' } })
+  fireEvent.submit(input.form!)
+  expect(input.value).toBe('')
+  expect(window.location.search).toBe('?q=hundred')
+
+  const { router } = await import('./router')
+  await act(() => router.navigate(`/search?q=${'a'.repeat(201)}`))
+  await screen.findByText('Search terms can be up to 200 characters.')
+  await act(() => router.navigate('/search?q=+++'))
+  await screen.findByText('Search by the English name of a movement.')
+  expect(search).not.toHaveBeenCalled()
+})
+
+it('지우기 버튼은 검색어만 비우고 입력칸으로 돌아간다', async () => {
+  await openPage('/search?q=hundred')
+  await screen.findByRole('link', { name: /The Hundred/ })
+  const input = screen.getAllByRole<HTMLInputElement>('searchbox')[0]
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear search' })[0])
+  expect(input.value).toBe('')
+  expect(document.activeElement).toBe(input)
+  expect(screen.getByRole('link', { name: /The Hundred/ })).toBeTruthy()
+})
