@@ -11,7 +11,6 @@
 | `src/app/AuthLayout.tsx` | 시작·로그인 그림(`src/assets/studio.svg`)을 실제 기구 사진으로 교체 | 사용이 허락된 사진을 받으면 |
 | `src/components/Brand.tsx` | 글자와 탭 아이콘(`public/favicon.svg`)을 로고로 교체 | 로고가 확정되면 |
 | `src/styles/tokens.css` | 상태 색상(성공, 주의, 오류) 교체 | 색상이 확정되면 |
-| `src/styles/tokens.css` | RingRing 캐릭터 색 교체 | 캐릭터 색이 확정되면 |
 | `src/styles/tokens.css` | 글꼴 교체 | 글꼴이 확정되면 |
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
 | `src/components/LoadError.tsx` | 없는 API일 때 보여 주는 "준비 중"(`preparing`) 삭제. 남은 곳은 `src/pages/record/RecordPage.tsx` | 콘텐츠 API는 연결됨. 콘텐츠 담당과 확인한 뒤 |
