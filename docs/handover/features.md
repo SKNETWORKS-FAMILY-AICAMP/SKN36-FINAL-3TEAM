@@ -210,6 +210,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/management/commands/prepare_content_catalog.py` | 동작 ID 중복을 막는 Neo4j 제약 |
 | `frontend/admin/pages/ContentPage.tsx` | 관리자 콘텐츠 화면. 수정할 때는 바뀐 항목만 보냄. 저장됐는지 모르면 실패와 구분해 알리고, 다시 저장할 때 서버의 값을 먼저 확인(읽지 못하면 보내지 않음) |
 | `frontend/src/pages/content`, `pages/SearchPage.tsx`, `pages/practice` | 회원 목록, 상세, 검색, 동작 선택 |
+| `frontend/src/components/useApparatusMotions.ts` | 동작 조회, 기구 선택과 거르기. 모양은 `ApparatusTabs`, `MotionCards`가 맡아 따로 바꿀 수 있음 |
 
 ```text
 관리자 등록 → Neo4j의 Motion 노드에 저장 (기본은 비공개)
