@@ -25,8 +25,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install PostgreSQL 16
+      - name: Install PostgreSQL 16 and pgvector
         if: matrix.test == 'test_database.sh'
-        run: sudo apt-get update -q && sudo apt-get install -qy postgresql-16
+        run: sudo apt-get update -q && sudo apt-get install -qy postgresql-16 postgresql-16-pgvector
       - name: Install, deploy, roll back, interrupt
         run: sudo UP_THROWAWAY_SERVER=yes bash infra/aws/server/${{ matrix.test }}

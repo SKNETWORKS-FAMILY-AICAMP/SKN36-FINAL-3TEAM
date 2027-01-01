@@ -481,7 +481,7 @@ uv run --locked python backend/manage.py compare_chunking data/chat_questions.js
 - OpenAI에는 질문, 화면이 보낸 최근 문답 3개, 검색한 교재 내용만 보내고 회원 정보는 보내지 않습니다. 서버는 대화를 저장하지 않습니다. 호출마다 모델, 토큰 수, 걸린 시간이 `Chat usage` 로그에 남습니다.
 - 관리자 화면의 공개 설정은 Ask AI에 적용되지 않습니다. 동작을 비공개로 바꿔도 Ask AI의 교재 자료에서는 빠지지 않습니다.
 - 스프링 예시가 두 가지씩 있는 예전 리포머 교재는 적재하지 않고 멈춥니다.
-- 배포 서버의 DB 계정은 확장을 만들 수 없을 수 있습니다. 마이그레이션 전에 DB 관리자 계정으로 `CREATE EXTENSION IF NOT EXISTS vector;`를 한 번 실행합니다.
+- 마이그레이션 계정은 pgvector 확장을 만들 수 없습니다. AWS 개발 DB에서는 `up-setup-db`가 먼저 만들고, 다른 배포 DB에서는 마이그레이션 전에 DB 관리자 계정으로 `CREATE EXTENSION IF NOT EXISTS vector;`를 한 번 실행합니다.
 
 ## 로컬 Neo4j 합성 데이터 적재 검증
 
