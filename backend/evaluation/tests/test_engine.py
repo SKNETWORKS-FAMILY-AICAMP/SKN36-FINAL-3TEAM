@@ -1,10 +1,10 @@
 import unittest
 from dataclasses import replace
-from backend.evaluation.contract import EvaluationInput, Criterion, VerifiedScore, PolicyIdentity, OutcomeStatus, ContractViolation
-from backend.evaluation.engine import EvaluationEngine
-from backend.evaluation.motions import MotionRegistry
-from backend.evaluation.provider import ProviderReply, ProviderFailure, DisabledProvider
-from backend.evaluation.score import calculate_score
+from ..contract import EvaluationInput, Criterion, VerifiedScore, PolicyIdentity, OutcomeStatus, ContractViolation
+from ..engine import EvaluationEngine
+from ..motions import MotionRegistry
+from ..provider import ProviderReply, ProviderFailure, DisabledProvider
+from ..score import calculate_score
 
 IDENTITY = PolicyIdentity("example-motion", "example-v1", "a" * 64, "approved-model")
 ORDER = ("completeness", "accuracy", "structure", "teaching", "naturalness")

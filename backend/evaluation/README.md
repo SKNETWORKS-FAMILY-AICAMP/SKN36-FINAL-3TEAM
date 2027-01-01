@@ -7,7 +7,7 @@ databases or any real AI endpoint**. No existing attempt behavior is changed.
 ## Run the offline tests from the repository root
 
 ```powershell
-python -m unittest discover -s backend/evaluation/tests -v
+python -m unittest backend.evaluation.tests.test_engine -v
 ```
 
 No dependency installation, API credentials, or external requests are needed.
