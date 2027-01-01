@@ -346,7 +346,7 @@ uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --mo
 1. 실제로 적용하기 전에 교재명·판본과 동작 ID를 확인하고, 인쇄 쪽수마다 해당 쪽의 검색 주제를 `--topic "쪽수=검색어"`로 지정합니다. 동작명이나 별칭은 `--alias`로 추가합니다.
 2. 관리자 콘텐츠 화면에서 해당 동작 ID와 기구를 등록한 뒤, 검증했던 명령에 `--apply`를 붙입니다. 로컬 Bolt Neo4j와 로컬 Ollama의 `bge-m3:latest`가 필요합니다. 적재 시 1024차원 임베딩을 함께 저장합니다.
 3. 같은 명령을 다시 실행했을 때 `new_nodes=0, new_relationships=0`인지 확인합니다. 같은 교재·판본·동작에서 본문이 바뀐 입력은 저장을 거절합니다.
-4. 관리자 화면에서 회원 공개와 교재 출처를 설정한 뒤 회원 상세와 Ask AI 출처를 원본과 대조합니다. Ask AI의 기존 키워드 검색을 사용합니다.
+4. 관리자 화면에서 회원 공개와 교재 출처를 설정한 뒤 회원 상세를 원본과 대조합니다.
 
 ## 교재 전체 적재
 
@@ -365,7 +365,7 @@ uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --mo
    uv run --locked python backend/manage.py ingest_textbook_bulk
    ```
 
-3. 로컬 Ollama(`bge-m3:latest`)를 켜고 적재합니다. `--publish`를 붙이면 동작을 회원에게 공개합니다. Ask AI는 공개된 동작만 검색합니다.
+3. 로컬 Ollama(`bge-m3:latest`)를 켜고 적재합니다. `--publish`를 붙이면 동작을 회원에게 공개합니다.
 
    ```powershell
    uv run --locked python backend/manage.py ingest_textbook_bulk --apply --publish
@@ -377,8 +377,7 @@ uv run --locked python backend/manage.py ingest_textbook_pilot --course mat --mo
 - 이미 등록된 동작의 영상, 큐잉, 이름은 바꾸지 않고 비어 있는 값만 채웁니다. 같은 ID가 다른 동작이면 아무것도 쓰지 않고 멈춥니다.
 - 한 쪽 안에서 400자씩, 80자를 겹쳐 나누고 청크마다 동작 이름과 소제목 검색어를 붙입니다. 사진 설명과 편집 메모는 뺍니다.
 - 교재가 바뀌면 추출부터 다시 합니다. 본문이 달라진 청크만 다시 임베딩하고, 없어진 청크는 이 명령이 만든 것만 지웁니다.
-- 전체 적재가 끝난 과정의 시험 적재 청크는 지우지 않고 Ask AI 검색에서만 뺍니다.
-- Ask AI는 질문에서 동작 이름과 주제(예: setup, 호흡, 주의)를 찾습니다. 한글 이름과 비슷한 철자도 찾고, 둘 중 하나가 없거나 맞는 동작이 여러 개면 AI를 부르지 않고 되묻습니다. 규칙은 `contents/chat_question.py`에 있고, 한글 이름은 그 파일의 `KOREAN_WORDS`에 추가합니다.
+- 이 데이터는 콘텐츠 화면과 관리자 화면이 씁니다. Ask AI는 아래 [회원 Ask AI 검색과 답변](#회원-ask-ai-검색과-답변)의 PostgreSQL 자료를 씁니다.
 
 ## 콘텐츠 상세 교재 출처
 
@@ -411,7 +410,7 @@ Neo4j를 쓰는 경우 관리자 웹 **콘텐츠**에서 교재명·판본·시�
 
 4. 해당 교재 문단과 출처가 나오는지 확인합니다. 범위 밖 질문에는 근거 없음 안내가 나옵니다.
 
-회원 화면의 챗봇(**Ask AI**)은 이 검색을 쓰지 않습니다. 아래 "회원용 챗봇 API"의 합성 자료만 씁니다.
+회원 화면의 챗봇(**Ask AI**)은 이 검색을 쓰지 않습니다. 아래 [회원 Ask AI 검색과 답변](#회원-ask-ai-검색과-답변)을 따릅니다.
 
 PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 제외합니다. 테스트를 공유할 때는 직접 작성한 샘플 문장을 사용합니다.
 
@@ -432,31 +431,57 @@ PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 
 
 ## 회원 Ask AI 검색과 답변
 
-`POST /api/v1/chat`은 로그인과 필수 약관 동의가 끝난 회원이 사용합니다. 세션과 CSRF 토큰이 필요하며 질문은 앞뒤 공백을 뺀 뒤 100자까지 받습니다.
+`POST /api/v1/chat`은 로그인과 필수 약관 동의가 끝난 회원이 사용합니다. 교재는 PostgreSQL(pgvector)에 저장하고, 회원이 고른 교재(매트 또는 리포머) 안에서만 찾습니다. 요청과 응답은 [api.md](../docs/policies/api.md)에 있습니다.
 
-- Neo4j 검색을 사용하려면 `backend/.env`에 `NEO4J_*` 연결 정보와 `MEMBER_CHAT_RETRIEVAL=True`를 설정하고 Django를 다시 켭니다. 답변은 OpenAI API로 만들므로 `OPENAI_API_KEY`도 적습니다. 기본 모델은 `gpt-6-luna`이며 `OPENAI_CHAT_MODEL`로 바꿀 수 있습니다. 키는 `backend/.env`에만 적고 GitHub, 채팅, 화면 캡처에 남기지 않습니다.
-- `Textbook → Chapter → Motion → Section`에서 `member_chat_approved=true`인 청크를 찾습니다. 동작 별칭(`chat_motion_terms`)과 질문 주제(`chat_topic_terms`)가 둘 다 맞아야 합니다. 별칭과 주제는 NFKC로 정규화한 소문자 문자열 배열로 등록합니다. 관리자 화면에서 비공개인 동작의 청크는 검색에서 제외됩니다.
-- 검색한 청크를 최대 3개 보내 답변을 생성합니다. 출처(`sources`)는 서버가 교재명과 쪽수로 만듭니다. 공개된 회원 동작이 있으면 `motionLinks`도 반환합니다. 검색 결과가 없으면 모델을 호출하지 않습니다. 검색 결과가 없거나 모델이 검색된 문단으로 답할 수 없다고 판정하면 `NO_EVIDENCE`와 빈 `sources`를 반환하며 동작 링크는 보내지 않습니다.
-- Neo4j나 OpenAI를 사용할 수 없거나 키가 없으면 `503 TEMPORARILY_UNAVAILABLE`을 반환합니다. OpenAI의 답은 20초까지 기다립니다.
-- OpenAI에는 질문과 검색한 문단만 보내고, 회원 정보는 보내지 않습니다. 호출마다 모델, 토큰 수, 걸린 시간이 Django 로그에 `Chat usage`로 남습니다. 질문과 답변은 남기지 않습니다.
-- 검색 설정이 꺼진 경우 개발 환경의 합성 예제는 기존대로 동작하고, 운영 환경은 503을 반환합니다. 배포 서버에서 사용하려면 Neo4j 연결 설정과 OpenAI 키 전달이 필요합니다. 실제 교재는 사용 범위 승인 후 등록합니다.
-
-### 합성 자료로 확인
-
-시험용 Neo4j 데이터베이스에서 다음 Cypher를 한 번 실행합니다. 공개 동작의 상세 링크까지 확인하려면 회원 화면에서도 조회 가능한 공개 동작을 사용합니다.
-
-```cypher
-CREATE (:Textbook {textbook_id: 'chat-fixture', title: 'Synthetic notes'})
-  -[:HAS_CHAPTER]->(:Chapter {chapter_id: 'chat-fixture'})
-  -[:HAS_MOTION]->(:Motion:ManagedContent {motion_id: 'chat-fixture', name: 'Sample movement', apparatus: 'mat', published: true})
-  -[:HAS_SECTION]->(:Section {
-    section_id: 'chat-fixture', page: 2, text: 'The synthetic note records a sample check.',
-    member_chat_approved: true, chat_motion_terms: ['sample movement', '테스트 동작'],
-    chat_topic_terms: ['check', '확인']
-  })
+```text
+질문 → 질문 바꾸기(OpenAI) → 동작 이름 찾기 또는 벡터+키워드 검색 → 동작 전체 글로 답변(OpenAI)
 ```
 
-회원 웹에서 Mock을 끄고 로그인한 뒤 챗봇에 `For Sample movement, what check does the note record?`를 입력합니다. 합성 자료에 기록된 내용과 `Synthetic notes · p. 2` 출처, `Sample movement` 상세 링크가 표시됩니다. `테스트 동작 확인이 무엇인가요?`를 입력하면 문단은 검색되지만 확인의 정의가 없어 근거 없음 안내가 표시되며, 출처와 동작 링크는 표시되지 않습니다. `오늘 날씨는?`을 입력하면 검색 결과가 없어 근거 없음 안내가 표시됩니다.
+### 준비
+
+1. DB 이미지가 `pgvector/pgvector:pg16`으로 바뀌었습니다. 저장된 데이터는 그대로 두고 컨테이너만 다시 만든 뒤 마이그레이션합니다.
+
+   ```powershell
+   docker compose -f backend/docker-compose.yml up -d
+   uv sync --locked
+   uv run --locked python backend/manage.py migrate
+   ```
+
+2. 교재 PDF를 `data/`에 두고 먼저 확인만 합니다. 매트는 동작 66개, 리포머는 59개가 나와야 합니다.
+
+   ```powershell
+   uv run --locked python backend/manage.py load_manuals --mat "data/mat/파일.pdf" --reformer "data/reformer/파일.pdf"
+   ```
+
+3. Ollama(`bge-m3:latest`)를 켜고 같은 명령 끝에 `--apply`를 붙여 저장합니다. 다시 실행하면 바뀐 글만 임베딩합니다.
+4. `backend/.env`에 `MEMBER_CHAT_RETRIEVAL=True`와 `OPENAI_API_KEY`를 적고 Django를 다시 켭니다. 기본 모델은 `gpt-6-luna`이며 `OPENAI_CHAT_MODEL`로 바꿀 수 있습니다. 키는 GitHub, 채팅, 화면 캡처에 남기지 않습니다.
+
+### 청킹 전략 비교
+
+| `CHUNK_STRATEGY` | 검색에 쓰는 글 |
+|---|---|
+| `A` | 동작 전체 |
+| `B` (기본) | 동작 전체 + 안전·교정 카드 |
+| `C` | 동작 부분 / 티칭 부분 |
+
+어떤 전략이든 찾은 동작을 최대 8개까지, 동작 전체로 답변 모델에 보냅니다. 세 전략의 글은 한 번에 저장되므로 바꿀 때 다시 적재하지 않습니다. 아래 명령은 정답 동작이 상위 1, 3, 5개 안에 든 질문 수를 셉니다. 질문 파일은 `data/`에 두고 저장소에 올리지 않습니다.
+
+```powershell
+uv run --locked python backend/manage.py compare_chunking data/chat_questions.json
+```
+
+`--rewrite`를 붙이면 실제 챗봇처럼 OpenAI로 질문을 바꾼 뒤 검색합니다. 요금이 발생합니다.
+
+### 알아 둘 점
+
+- 말투와 답변 규칙은 `contents/chat_prompts.py`에 있습니다. 교재 문장을 읽어 주지 않고 대화하듯 풀어서 답하되, 내용은 검색한 교재에 있는 것만 씁니다.
+- 이름이 맞는 동작이 여러 개면 고르게 하고, 필라테스와 상관없는 질문과 통증, 부상, 질병 질문에는 답하지 않습니다. 목록 질문은 AI를 거치지 않고 조건에 맞는 동작을 모두 보여 줍니다.
+- 출처와 동작 링크는 서버가 붙입니다. AI가 적은 출처나 저장되지 않은 동작 ID는 쓰지 않습니다.
+- Ollama에 연결하지 못하면 키워드로만 찾고 경고 로그를 남깁니다. OpenAI에 연결하지 못하거나 교재를 넣지 않았으면 `503 TEMPORARILY_UNAVAILABLE`입니다.
+- OpenAI에는 질문, 화면이 보낸 최근 문답 3개, 검색한 교재 내용만 보내고 회원 정보는 보내지 않습니다. 서버는 대화를 저장하지 않습니다. 호출마다 모델, 토큰 수, 걸린 시간이 `Chat usage` 로그에 남습니다.
+- 관리자 화면의 공개 설정은 Neo4j 콘텐츠에만 적용됩니다. 동작을 비공개로 바꿔도 Ask AI의 교재 자료에서는 빠지지 않습니다.
+- 스프링 예시가 두 가지씩 있는 예전 리포머 교재는 적재하지 않고 멈춥니다.
+- 배포 서버의 DB 계정은 확장을 만들 수 없을 수 있습니다. 마이그레이션 전에 DB 관리자 계정으로 `CREATE EXTENSION IF NOT EXISTS vector;`를 한 번 실행합니다.
 
 ## 로컬 Neo4j 합성 데이터 적재 검증
 

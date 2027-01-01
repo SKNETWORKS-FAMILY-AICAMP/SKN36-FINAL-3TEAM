@@ -69,6 +69,36 @@
   display: grid;
 }
 
+.manuals {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.manuals button {
+  flex: 1;
+  min-height: var(--touch-size);
+  border: 1px solid var(--color-button);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.manuals button[aria-pressed='true'] {
+  background: var(--color-button);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.manuals button:disabled {
+  cursor: default;
+}
+
 .conversation {
   display: flex;
   flex: 1;
@@ -129,6 +159,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.more {
+  font-size: var(--text-sm);
 }
 
 .choices {

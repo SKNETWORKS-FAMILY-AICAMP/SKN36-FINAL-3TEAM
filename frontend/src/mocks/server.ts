@@ -198,6 +198,8 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
     if (typeof question !== 'string' || !question.trim() || Array.from(question.trim()).length > 100) {
       return fail(400, 'VALIDATION_ERROR')
     }
+    const manual = (body as { manual?: unknown }).manual
+    if (manual !== 'mat' && manual !== 'reformer') return fail(400, 'VALIDATION_ERROR')
     if (/\bhundreds?\b|헌드레드/i.test(question) && /\b(?:set\s*up|starting position)\b|준비|시작\s*자세/i.test(question)) {
       return json(200, {
         answer: 'The sample note includes a preparation check for Hundreds.',
@@ -209,17 +211,18 @@ async function handle(method: string, path: string, body: unknown): Promise<Resp
       { motionId: 'reformer-001', name: 'Footwork (Parallel Heels)', apparatus: 'reformer' },
       { motionId: 'reformer-028', name: 'Footwork (Pilates V Position)', apparatus: 'reformer' },
     ]
-    const guide = (code: string, choices: unknown[] = []) => json(200, { code, answer: code, sources: [], choices })
     if (/\bleg exercises\b|하체 운동/i.test(question)) {
       return json(200, {
         code: 'MOTION_LIST', answer: 'List', sources: ['Sample notes · HIP & LEG WORK'], motionLinks: samples, total: 24,
       })
     }
     const chosen = samples.find(({ motionId }) => motionId === (body as { motionId?: unknown }).motionId)
+    if (/\bhurts?\b|아파/i.test(question)) return json(200, { code: 'MEDICAL', answer: 'Medical', sources: [] })
+    if (/\bhello\b|안녕/i.test(question)) return json(200, { code: 'OFF_TOPIC', answer: 'Off topic', sources: [] })
     if (chosen) return json(200, { answer: 'Sample answer.', sources: ['Sample notes · p. 1'], motionLinks: [chosen] })
-    if (/\bparallel heels\b/i.test(question)) return guide('CHOOSE_TOPIC', [samples[0]])
-    if (/\bfootwork\b|풋워크/i.test(question)) return guide('CHOOSE_MOTION', samples)
-    if (/\bcommon mistake\b|실수/i.test(question)) return guide('ASK_MOTION')
+    if (/\bfootwork\b|풋워크/i.test(question)) {
+      return json(200, { code: 'CHOOSE_MOTION', answer: 'Which one?', sources: [], choices: samples })
+    }
     return json(200, {
       code: 'NO_EVIDENCE',
       answer: 'I couldn’t find an answer in the approved materials. Please check with your instructor.',

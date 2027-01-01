@@ -6,6 +6,11 @@ import { openPage, setupPageTest } from '../../test/page'
 
 setupPageTest()
 
+/** 질문하기 전에 교재를 고릅니다. */
+function chooseMat() {
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[role="group"] button')!)
+}
+
 async function ask(value: string) {
   const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Question' })
   fireEvent.change(field, { target: { value } })
@@ -18,6 +23,7 @@ it('회원 Mock에서 출처가 있는 답변과 근거 없음 안내를 표시�
   await openPage('/my')
   fireEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
 
+  chooseMat()
   await ask('What is the setup for Hundreds?')
   await screen.findByText('샘플 자료 · Hundreds · 준비 · p. 1', { exact: false })
   await ask('What is the weather today?')
@@ -38,6 +44,7 @@ it('정식 회원 API로 요청하고 모델 오류 시 질문을 보존한다',
     const { default: Chatbot } = await import('./Chatbot')
     render(<Chatbot />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
+    chooseMat()
     const field = await ask('  Hundreds setup  ')
 
     await screen.findByText('This service is not available right now. Please try again later.')
@@ -46,7 +53,7 @@ it('정식 회원 API로 요청하고 모델 오류 시 질문을 보존한다',
       method: 'POST',
       credentials: 'same-origin',
       headers: expect.objectContaining({ 'X-CSRFToken': 'chat-test-token' }),
-      body: JSON.stringify({ question: 'Hundreds setup' }),
+      body: JSON.stringify({ question: 'Hundreds setup', manual: 'mat' }),
     }))
   } finally {
     document.cookie = 'csrftoken=; Max-Age=0'
@@ -58,6 +65,7 @@ it('공백을 제외한 질문이 100자를 넘으면 전송하지 않는다', a
   const { default: Chatbot } = await import('./Chatbot')
   render(<Chatbot />)
   fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
+  chooseMat()
   const field = screen.getByRole('textbox', { name: 'Question' })
   const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Send' })
   fireEvent.change(field, { target: { value: ` ${'🙂'.repeat(100)} ` } })
@@ -83,8 +91,10 @@ it('정식 API의 출처와 유효한 동작 상세 링크를 표시한다', asy
   render(<MemoryRouter><Chatbot /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }))
 
+  chooseMat()
   await ask('Synthetic check')
   await screen.findByText('Synthetic notes · p. 2', { exact: false })
+  screen.getByText('Find more details below.')
   expect((await screen.findByRole('link', { name: 'Synthetic movement' })).getAttribute('href'))
     .toBe('/content/test-motion')
   expect(screen.queryByRole('link', { name: 'Invalid movement' })).toBeNull()
@@ -93,7 +103,7 @@ it('정식 API의 출처와 유효한 동작 상세 링크를 표시한다', asy
 type Reply = { resolve: (response: Response) => void; reject: (cause: Error) => void }
 
 /** 답할 때를 테스트가 정하는 가짜 서버로 챗봇을 엽니다. */
-async function openWithServer(language: 'en' | 'ko' | 'zh' = 'en') {
+async function openWithServer(language: 'en' | 'ko' | 'zh' = 'en', choose = true) {
   vi.stubEnv('VITE_USE_MOCK', 'false')
   vi.resetModules()
   document.cookie = 'csrftoken=chat-test-token'
@@ -107,6 +117,7 @@ async function openWithServer(language: 'en' | 'ko' | 'zh' = 'en') {
   const { MemoryRouter } = await import('react-router')
   render(<MemoryRouter><Chatbot /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: i18n.t('chat.open') }))
+  if (choose) chooseMat()
   return { fetch, replies, i18n }
 }
 
@@ -264,53 +275,155 @@ it.each([
   for (const text of Object.values(noEvidence)) expect(screen.queryByText(text)).toBeNull()
 })
 
-it('되물은 동작을 고르면 같은 질문을 그 동작으로 다시 보내고, 이어서 묻는 질문에도 동작을 함께 보낸다', async () => {
-  const { fetch, replies } = await openWithServer()
-  const body = (index: number) =>
-    JSON.parse((fetch.mock.calls[index] as unknown as [string, RequestInit])[1].body as string)
-  await ask('Common mistake?')
-  await waitFor(() => expect(replies).toHaveLength(1))
-  replies[0].resolve(reply(200, { code: 'ASK_MOTION', answer: 'Server fallback', sources: [], choices: [] }))
-  await screen.findByText('Which exercise would you like to know about?', { exact: false })
-
+it('교재를 골라야 질문할 수 있고, 교재를 바꾸면 앞 교재의 대화는 보내지 않는다', async () => {
+  const { fetch, replies } = await openWithServer('en', false)
+  const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send' })
   await ask('Sample')
-  await waitFor(() => expect(replies).toHaveLength(2))
-  expect(body(1)).toEqual({ question: 'Sample', previousQuestion: 'Common mistake?' })
-  replies[1].resolve(reply(200, {
-    code: 'CHOOSE_MOTION', answer: 'Server fallback', sources: [],
-    choices: [
-      { motionId: 'mat-001', name: 'Sample one', apparatus: 'mat' },
-      { motionId: 'reformer-001', name: 'Sample two', apparatus: 'reformer' },
-    ],
-  }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Sample two (Reformer)' }))
-  await waitFor(() => expect(replies).toHaveLength(3))
-  expect(body(2)).toEqual({ question: 'Sample', previousQuestion: 'Common mistake?', motionId: 'reformer-001' })
-  replies[2].resolve(reply(200, {
-    answer: 'Answer', sources: [], motionLinks: [{ motionId: 'reformer-001', name: 'Sample two' }],
-  }))
-  await screen.findByText('Answer')
-  expect(screen.queryByText('Server fallback')).toBeNull()
+  screen.getByText('First choose the manual you want to ask about', { exact: false })
+  expect(send.disabled).toBe(true)
+  expect(fetch).not.toHaveBeenCalled()
 
-  await ask('And breathing?')
-  await waitFor(() => expect(replies).toHaveLength(4))
-  expect(body(3)).toEqual({ question: 'And breathing?', motionId: 'reformer-001' })
+  fireEvent.click(screen.getByRole('button', { name: 'Mat' }))
+  expect(screen.getByRole('button', { name: 'Mat' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(send)
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, { answer: 'Answer', sources: [], motionLinks: [{ motionId: 'mat-001', name: 'One' }] }))
+  await screen.findByText('Answer')
+  fireEvent.click(screen.getByRole('button', { name: 'Reformer' }))
+  await ask('Springs?')
+  await waitFor(() => expect(replies).toHaveLength(2))
+  expect(sentBody(fetch, 1)).toEqual({ question: 'Springs?', manual: 'reformer' })
 })
 
-it('동작만 물으면 주제를 고르고, 목록을 물으면 동작 링크와 전체 수를 보여 준다', async () => {
+it('질문이 다른 교재를 가리키면 그 교재로 바꿔서 묻고, 아니면 고른 교재로 묻는다', async () => {
+  const { fetch, replies } = await openWithServer()
+  const cases: [string, 'mat' | 'reformer'][] = [
+    ['무릎이 벌어져요', 'mat'],
+    ['리포머 풋워크 알려줘', 'reformer'],
+    ['호흡은?', 'reformer'],
+    ['매트에서 하는 브릿지는?', 'mat'],
+    ['스프링 몇 개야?', 'reformer'],
+    ['Mat bridge please', 'mat'],
+    ['매트랑 리포머 중에 뭐가 쉬워?', 'mat'],
+    ['Does it match my level?', 'mat'],
+    ['Which foot bar?', 'reformer'],
+    ['매트로 돌아가서', 'mat'],
+    ['롱박스 동작 있어?', 'reformer'],
+    ['Which one matches?', 'reformer'],
+    ['垫上桥式', 'mat'],
+    ['器械怎么用？', 'reformer'],
+  ]
+  for (const [index, [question, manual]] of cases.entries()) {
+    await ask(question)
+    await waitFor(() => expect(replies).toHaveLength(index + 1))
+    expect(sentBody(fetch, index), question).toMatchObject({ question, manual })
+    expect(screen.getByRole('button', { name: manual === 'mat' ? 'Mat' : 'Reformer' }).getAttribute('aria-pressed')).toBe('true')
+    replies[index].resolve(reply(200, { answer: `Answer ${index}`, sources: [] }))
+    await screen.findByText(`Answer ${index}`)
+  }
+})
+
+it('교재를 고르지 않아도 질문에 교재가 드러나면 바로 물을 수 있다', async () => {
+  const { fetch, replies } = await openWithServer('en', false)
+  await ask('Bridge')
+  expect(replies).toHaveLength(0)
+  await ask('Reformer bridge')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  expect(sentBody(fetch, 0)).toMatchObject({ manual: 'reformer' })
+})
+
+it('앞 교재의 동작을 고르면 버튼도 그 교재로 돌아간다', async () => {
   const { fetch, replies } = await openWithServer()
   await ask('Sample')
   await waitFor(() => expect(replies).toHaveLength(1))
-  const choices = [{ motionId: 'mat-001', name: 'Sample', apparatus: 'mat' }]
-  replies[0].resolve(reply(200, { code: 'CHOOSE_TOPIC', answer: 'Which?', sources: [], choices }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Caution' }))
+  replies[0].resolve(reply(200, { code: 'CHOOSE_MOTION', answer: 'Which?', sources: [], choices: [{ motionId: 'mat-001', name: 'Sample one' }] }))
+  const choice = await screen.findByRole('button', { name: 'Sample one' })
+  fireEvent.click(screen.getByRole('button', { name: 'Reformer' }))
+  fireEvent.click(choice)
   await waitFor(() => expect(replies).toHaveLength(2))
-  expect(fetch).toHaveBeenLastCalledWith('/api/v1/chat', expect.objectContaining({
-    body: JSON.stringify({ question: 'Caution', motionId: 'mat-001' }),
+  expect(sentBody(fetch, 1)).toMatchObject({ manual: 'mat', motionId: 'mat-001' })
+  expect(screen.getByRole('button', { name: 'Mat' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+function sentBody(fetch: ReturnType<typeof vi.fn>, index: number) {
+  return JSON.parse((fetch.mock.calls[index] as unknown as [string, RequestInit])[1].body as string)
+}
+
+it('되물은 동작을 고르면 같은 질문을 그 동작으로 다시 보내고, 이어서 묻는 질문에 앞의 대화를 함께 보낸다', async () => {
+  const { fetch, replies } = await openWithServer()
+  const choices = [
+    { motionId: 'mat-001', name: 'Sample one', apparatus: 'mat' },
+    { motionId: 'mat-002', name: 'Sample two', apparatus: 'mat' },
+  ]
+  await ask('Sample')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, { code: 'CHOOSE_MOTION', answer: 'Which one?', sources: [], choices }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Sample two' }))
+  await waitFor(() => expect(replies).toHaveLength(2))
+  const first = { question: 'Sample', answer: 'Which one?' }
+  const listedMotionIds = ['mat-001', 'mat-002']
+  expect(sentBody(fetch, 1)).toEqual({
+    question: 'Sample', manual: 'mat', motionId: 'mat-002', listedMotionIds, history: [first],
+  })
+  replies[1].resolve(reply(200, { answer: 'Answer', sources: [], motionLinks: [choices[1]] }))
+  await screen.findByText('Answer')
+
+  await ask('And breathing?')
+  await waitFor(() => expect(replies).toHaveLength(3))
+  expect(sentBody(fetch, 2)).toEqual({
+    question: 'And breathing?', manual: 'mat', motionId: 'mat-002', listedMotionIds,
+    history: [first, { question: 'Sample two', answer: 'Answer' }],
+  })
+  replies[2].resolve(reply(200, { code: 'CLARIFY', answer: 'Which side?', sources: [] }))
+  await screen.findByText('Which side?')
+  await ask('Left')
+  await waitFor(() => expect(replies).toHaveLength(4))
+  expect(sentBody(fetch, 3)).toMatchObject({ motionId: 'mat-002', history: [{}, {}, { answer: 'Which side?' }] })
+})
+
+it('긴 목록은 5개만 먼저 보여 주고, 누르면 나머지를 펼친다', async () => {
+  const { replies } = await openWithServer()
+  await ask('All')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  const motionLinks = Array.from({ length: 7 }, (_, index) => ({
+    motionId: `mat-00${index + 1}`, name: `Sample ${index + 1}`, apparatus: 'mat',
   }))
-  replies[1].resolve(reply(200, {
-    code: 'MOTION_LIST', answer: 'List', sources: ['Synthetic notes · FIRST PART'], motionLinks: choices, total: 12,
+  replies[0].resolve(reply(200, { code: 'MOTION_LIST', answer: 'List', sources: [], motionLinks, total: 7 }))
+  const more = await screen.findByRole('button', { name: 'Show 2 more' })
+  expect(screen.getAllByRole('link', { name: /^Sample/ })).toHaveLength(5)
+
+  fireEvent.click(more)
+  expect(screen.getAllByRole('link', { name: /^Sample/ })).toHaveLength(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
+  expect(screen.getAllByRole('link', { name: /^Sample/ })).toHaveLength(5)
+})
+
+it('목록은 동작 링크와 전체 수로, 상관없는 질문은 할 수 있는 질문으로 안내한다', async () => {
+  const { replies } = await openWithServer()
+  await ask('All')
+  await waitFor(() => expect(replies).toHaveLength(1))
+  replies[0].resolve(reply(200, {
+    code: 'MOTION_LIST', answer: 'List', sources: ['Synthetic notes · FIRST PART'],
+    motionLinks: [{ motionId: 'mat-001', name: 'Sample', apparatus: 'mat' }], total: 12,
   }))
-  await screen.findByText('Here are 1 of the 12 exercises in the textbook.')
+  await screen.findByText('I found 12 matching exercises. Showing 1 of them.')
   expect(screen.getByRole('link', { name: 'Sample' }).getAttribute('href')).toBe('/content/mat-001')
+
+  await ask('All of them')
+  await waitFor(() => expect(replies).toHaveLength(2))
+  replies[1].resolve(reply(200, {
+    code: 'MOTION_LIST', answer: 'List', sources: [],
+    motionLinks: [{ motionId: 'mat-001', name: 'Sample', apparatus: 'mat' }], total: 1,
+  }))
+  await screen.findByText('Matching exercises in the textbook: 1')
+
+  await ask('Weather?')
+  await waitFor(() => expect(replies).toHaveLength(3))
+  replies[2].resolve(reply(200, { code: 'OFF_TOPIC', answer: 'Server fallback', sources: [] }))
+  await screen.findByText('I’m here to help with Pilates exercises.', { exact: false })
+
+  await ask('It hurts')
+  await waitFor(() => expect(replies).toHaveLength(4))
+  replies[3].resolve(reply(200, { code: 'MEDICAL', answer: 'Server fallback', sources: [] }))
+  await screen.findByText('I can’t give advice about pain, injuries or health conditions.', { exact: false })
 })

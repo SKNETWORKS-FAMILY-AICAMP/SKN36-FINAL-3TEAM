@@ -9,6 +9,7 @@ dependencies = [
     "django-otp>=1.8.1,<2",
     "djangorestframework>=3.18,<4",
     "psycopg[binary]>=3.3,<4",
+    "pgvector>=0.5.1,<0.6",  # PostgreSQL 벡터 검색 (backend/contents/manual_search.py)
     "python-dotenv>=1.2,<2",
     "segno>=1.6.6,<2",
     "django-storages[s3]>=1.14.6,<2",  # 녹음을 S3에 저장 (backend/practice/s3.py)

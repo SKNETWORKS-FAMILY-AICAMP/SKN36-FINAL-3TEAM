@@ -6,7 +6,7 @@ name: pilates
 
 services:
   postgres:
-    image: postgres:16                # PostgreSQL 16
+    image: pgvector/pgvector:pg16      # PostgreSQL 16 + 벡터 검색
     container_name: pilates-db        # 컨테이너 이름
     restart: unless-stopped           # Docker를 켜면 같이 켜짐
 
