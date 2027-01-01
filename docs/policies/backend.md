@@ -34,7 +34,7 @@ United Pilates AI 회원 웹과 관리자 웹이 함께 쓰는 서버의 개발 
 | 패키지 관리 | uv. `pyproject.toml`과 `uv.lock`은 저장소 루트에 둠 | ✅ 초기 환경 |
 | API 도구 | 정식 API는 Django REST Framework(DRF). 공통 설정은 `config/api.py`. 챗봇 테스트 API(`/api/chat/`)는 Django 기본 기능 그대로 유지 | ✅ |
 | PostgreSQL | 회원, 동의, 연습 기록, 평가 결과, FAQ, 문의 | ✅ |
-| Neo4j | 콘텐츠 화면의 동작, 큐잉 | ✅ |
+| Neo4j | 교재, 동작, 큐잉 (챗봇 제외) | ✅ |
 | PostgreSQL + pgvector | 챗봇 교재와 검색 | ✅ |
 | S3 | 저장을 선택한 녹음 원본은 보관, 분석용 파일은 잠깐만 저장 (7장) | ✅ 보관, 🟡 임시 저장 |
 

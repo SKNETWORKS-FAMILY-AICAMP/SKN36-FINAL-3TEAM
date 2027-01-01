@@ -26,7 +26,7 @@
 | 녹음 파일 | S3 (✅) | [backend.md](backend.md) 7장 |
 | FAQ, 문의 | PostgreSQL | 별도 DB 설계 문서 (🟡) |
 | 챗봇 교재와 벡터 검색 | PostgreSQL + pgvector (✅) | `backend/README.md` |
-| 콘텐츠 화면의 동작과 교재 정보 | Neo4j (✅) | Neo4j 설계 문서 (🟡) |
+| 교재, 동작 관계 (챗봇 제외) | Neo4j (✅) | Neo4j 설계 문서 (🟡) |
 | 평가 기준 원본과 버전 | Neo4j (🟡) | Neo4j 설계 문서 (🟡) |
 
 ```text
