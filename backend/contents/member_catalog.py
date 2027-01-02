@@ -4,9 +4,6 @@ from django.conf import settings
 from neo4j import Query
 
 from .catalog import QUERY_SECONDS, catalog_session, catalog_transaction
-from .manual_catalog import revision_key
-from .models import ManualRevision
-
 
 PUBLIC_FIELDS = "motion { .name, .apparatus, motionId: motion.motion_id }"
 PUBLISHED_SEARCH = """
@@ -80,6 +77,9 @@ def list_public_ids():
 
     사용 중이고 회원 공개를 승인한 판본에 있으면서, 관리자가 공개한 동작이다. Neo4j를 쓸 수 없으면 503을 낸다.
     """
+    # 서버 로그 설정(gunicorn.conf.py)이 Django보다 먼저 이 파일을 읽을 수 있어 여기에서 불러온다.
+    from .manual_catalog import revision_key
+    from .models import ManualRevision
     revisions = ManualRevision.objects.filter(status="active", member_approved_at__isnull=False).defer("documents")
     with catalog_session() as session:
         query = Query(LIST_PUBLIC_IDS, timeout=QUERY_SECONDS)
