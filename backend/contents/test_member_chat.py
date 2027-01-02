@@ -182,10 +182,32 @@ class MemberChatTests(TestCase):
                                     {"answer": "“문처럼 움직여요” (“Move like a door.”)", "used": ["mat-001"]})
                 self.assertEqual(response.json()["answer"], "“문처럼 움직여요” (“Move like a door.”)")
                 self.assertEqual(self.open.call_count, 3)
-        # 다시 물어도 답이 없으면 처음 답을 쓴다. 근거를 적지 않아도 이름이 나온 동작은 링크를 보여 준다.
-        response = self.ask("큐?", plan, {"answer": "Paper Fold는 접고,", "used": []}, {"answer": ""})
-        self.assertEqual(response.json()["answer"], "Paper Fold는 접고,")
-        self.assertEqual(response.json()["motionLinks"], [FOLD])
+
+    def test_answer_that_fails_twice_is_not_shown(self):
+        plan = {"query": "Paper Fold", "exercises": ["Paper Fold"], "intent": "detail"}
+        cut = {"answer": "Paper Fold는 접고,", "used": ["mat-001"]}
+        invented = {"answer": "“문처럼 움직여요” (“Glide like a big window.”)", "used": ["mat-001"]}
+        foreign = {"answer": "Paper Fold는 접어요 ゆっくり.", "used": ["mat-001"]}
+        for first, second in ((cut, cut), (cut, invented), (invented, foreign), (cut, {"answer": ""})):
+            with self.subTest(first=first["answer"], second=second["answer"]):
+                body = self.ask("큐?", plan, first, second).json()
+                self.assertEqual((body["code"], body["sources"]), ("NO_EVIDENCE", []))
+                self.assertNotIn("motionLinks", body)
+                self.assertEqual(self.open.call_count, 3)
+
+    def test_longer_second_answer_is_checked_too(self):
+        plan = {"query": "Paper Fold", "exercises": ["Paper Fold"], "intent": "detail"}
+        self.open.side_effect = [
+            model_reply(json.dumps(plan)), model_reply('{"answer": "길게 이어지다가'),
+            model_reply(json.dumps({"answer": "짧게 접고,", "used": ["mat-001"]}))]
+        response = self.client.post(URL, {"question": "큐?", "manual": "mat"}, content_type="application/json")
+        self.assertEqual(response.json()["code"], "NO_EVIDENCE")
+
+    def test_motion_name_alone_is_not_evidence(self):
+        answer = "교재에 그런 내용은 없어요. 가장 가까운 동작은 Paper Fold예요."
+        response = self.ask("횟수?", {"query": "Paper Fold", "exercises": ["Paper Fold"], "intent": "detail"},
+                            {"answer": answer, "used": []})
+        self.assertEqual(response.json(), {"answer": answer, "sources": []})
 
     def test_english_answer_gives_the_cue_once(self):
         # 영어 답변에서는 괄호 안의 교재 원문만 남긴다. 다시 묻지 않는다.
@@ -203,13 +225,13 @@ class MemberChatTests(TestCase):
         for call in self.open.call_args_list:
             self.assertEqual(json.loads(call.args[0].data)["temperature"], 0)
 
-    def test_failed_second_try_keeps_first_answer(self):
+    def test_failed_second_try_does_not_show_first_answer(self):
         plan = {"query": "Paper Fold", "exercises": ["Paper Fold"], "intent": "detail"}
         first = {"answer": "문처럼 움직이게 해 주세요,", "used": ["mat-001"]}
         self.open.side_effect = [model_reply(json.dumps(plan)), model_reply(json.dumps(first)), TimeoutError()]
         response = self.client.post(URL, {"question": "큐?", "manual": "mat"}, content_type="application/json")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["answer"], first["answer"])
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["code"], "TEMPORARILY_UNAVAILABLE")
 
     def test_answer_over_the_limit_is_asked_again(self):
         plan = {"query": "Paper Fold", "exercises": ["Paper Fold"], "intent": "detail"}

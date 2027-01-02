@@ -383,28 +383,23 @@ def answer_question(data):
 
     try:
         result, answer = ask()
+        limit, problem = MAX_ANSWER_TOKENS, problem_of(answer, language, context)
     except UnreadableAnswer:
-        # 길어서 끊긴 답변은 읽을 수 없다. 자리를 늘려 한 번만 다시 묻는다.
-        result, answer = ask(MAX_ANSWER_TOKENS * 2)
-    else:
+        # 길어서 끊긴 답변은 읽을 수 없다. 자리를 늘려 다시 묻는다.
+        limit, problem = MAX_ANSWER_TOKENS * 2, "unreadable"
+    if problem:
+        # 지시해도 드물게 다른 언어나 지어낸 큐가 섞이고 글이 끊긴다. 한 번만 다시 묻는다.
+        logger.warning("Chat answer check failed (%s). Asking again.", problem)
+        result, answer = ask(limit)
         if problem := problem_of(answer, language, context):
-            # 지시해도 드물게 다른 언어나 지어낸 큐가 섞이고 글이 끊긴다. 한 번만 다시 묻는다.
-            logger.warning("Chat answer check failed (%s). Asking again.", problem)
-            try:
-                again, text = ask()
-            except ApiError:
-                text = ""  # 다시 묻지 못하면 처음 답변을 쓴다.
-            if text:
-                result, answer = again, text
+            logger.warning("Chat answer check failed twice (%s). Not shown.", problem)
+            answer = ""
     if not answer:
         return {"answer": NO_EVIDENCE, "sources": [], "code": "NO_EVIDENCE"}
     given = {item.id: item for item in (*main, *candidates, *extra)}
     used = result.get("used")
     used = [given[item] for item in dict.fromkeys(filter(text_of, used)) if item in given] \
         if isinstance(used, list) else []
-    if not used:
-        # AI가 근거를 적지 않아도 답변에 이름이 나온 동작은 링크를 보여 준다.
-        used = [item for item in given.values() if item.kind == "exercise" and item.title in answer]
     response = {"answer": say_missing_headrest(answer, language), "sources": [source_of(item) for item in used]}
     if links := motion_items(used):
         response["motionLinks"] = links

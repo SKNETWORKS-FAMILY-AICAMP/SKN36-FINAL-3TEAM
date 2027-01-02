@@ -15,6 +15,7 @@ ALLOWED_TEXTS = {
     "Chat search embedding unavailable (%s)",
     "Chat manuals are not loaded. Run load_manuals.",
     "Chat answer check failed (%s). Asking again.",
+    "Chat answer check failed twice (%s). Not shown.",
     "Content catalog unavailable (%s)",
     "Deletion code refused: EMAIL_ALLOWED_RECIPIENTS does not have the address.",
     "Deletion code was not sent: %s",
