@@ -32,6 +32,53 @@ class Faq(models.Model):
         ]
 
 
+class ManualRevision(models.Model):
+    """교재 PDF에서 한 번 추출한 결과와 승인 상태. 사용 중인 판본을 그대로 두고 새 판본을 준비한다.
+
+    상태는 contents/manual_revisions.py로만 바꾼다.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft"          # 추출만 했고 아직 준비하지 않음
+        PREPARING = "preparing"  # 임베딩과 Neo4j 저장 중이거나 멈춤. 다시 시작할 수 있다.
+        VERIFIED = "verified"    # 두 DB의 일치까지 확인해 전환만 남음
+        ACTIVE = "active"        # 회원에게 보이는 판본
+        RETIRED = "retired"      # 이전 판본. 되돌릴 때 다시 준비한다.
+
+    manual = models.CharField(max_length=10, choices=[("mat", "Mat"), ("reformer", "Reformer")])
+    edition = models.CharField(max_length=100)
+    source_sha256 = models.CharField(max_length=64)
+    content_sha256 = models.CharField(max_length=64)
+    documents = models.JSONField()
+    status = models.CharField(max_length=10, choices=Status, default=Status.DRAFT)
+    # 이 값이 지금 쓰는 모델과 같을 때만 저장된 임베딩을 다시 쓴다.
+    embedding_model = models.CharField(max_length=200, blank=True)
+    # 회원 공개와 외부 AI 사용은 따로 승인한다. 빈칸이면 승인 전이다.
+    member_approved_at = models.DateTimeField(null=True, blank=True)
+    external_ai_approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "contents_manual_revision"
+        ordering = ["-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["manual", "source_sha256", "content_sha256"], name="manual_revision_unique_content"),
+            models.UniqueConstraint(
+                fields=["manual"], condition=Q(status="active"), name="manual_revision_one_active"),
+            models.UniqueConstraint(
+                fields=["manual"], condition=Q(status__in=["preparing", "verified"]), name="manual_revision_one_next"),
+            models.CheckConstraint(
+                condition=~Q(status__in=["verified", "active"]) | (Q(verified_at__isnull=False) & ~Q(embedding_model="")),
+                name="manual_revision_verified"),
+            models.CheckConstraint(
+                condition=~Q(status__in=["active", "retired"]) | Q(activated_at__isnull=False),
+                name="manual_revision_activated"),
+        ]
+
+
 class ManualDocument(models.Model):
     """교재의 동작 하나나 공통 안내 하나. 챗봇 답변에는 항상 full_text 전체를 쓴다."""
 
