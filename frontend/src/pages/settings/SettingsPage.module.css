@@ -1,39 +1,26 @@
 .page {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 35rem;
-  margin: 0 auto;
-}
-
-.page h2 {
-  margin-top: var(--space-3);
-  font-size: 1.1875rem;
-}
-
-.card,
-.links a,
-.links button {
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.card {
-  padding: var(--space-4);
+  gap: 1.375rem;
 }
 
 .profile {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  padding: 1.25rem;
+  border-radius: var(--radius-xl);
+  background: var(--color-accent-card);
   overflow-wrap: anywhere;
 }
 
 .profile strong {
-  font-size: 1.0625rem;
+  font-size: 1.375rem;
+  font-weight: 800;
 }
 
-.profile p,
+.profile p {
+  font-size: var(--text-sm);
+}
+
 .consent p {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -43,59 +30,111 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
+  width: 4.75rem;
+  height: 4.75rem;
   border-radius: var(--radius-full);
-  background: var(--color-selected);
-  color: var(--color-button);
+  background: var(--color-surface);
 }
 
-.language {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
-  padding-block: var(--space-2);
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-sand);
+  color: var(--color-button);
 }
 
 .consent {
   display: grid;
   gap: var(--space-1);
+  padding: 0 0 var(--space-4) 3.25rem;
 }
 
 .consent button {
   margin-top: var(--space-2);
 }
 
-.links {
-  display: grid;
-  gap: var(--space-3);
-  margin: var(--space-4) 0 0;
-  padding: 0;
+.list {
+  margin: 0;
+  padding-block: var(--space-1);
   list-style: none;
 }
 
-.links a,
-.links button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.list a,
+.list li > button {
+  display: block;
   width: 100%;
-  min-height: 3.3125rem;
-  padding: 0 var(--space-4);
-  color: var(--color-button);
+  padding: 0;
+  border: 0;
+  background: none;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 
-.links span {
-  flex: 1;
-  color: var(--color-text);
-  font-weight: 600;
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding-block: var(--space-1);
+  color: var(--color-text-muted);
+  line-height: 1.4;
 }
 
-.links .danger {
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+.label strong,
+.label small {
+  display: block;
+}
+
+.label strong {
+  color: var(--color-text);
+}
+
+.label small {
+  font-size: 0.8125rem;
+}
+
+.list :is(a, button, summary, label):hover .label strong {
+  color: var(--color-button);
+}
+
+.list summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.list summary::-webkit-details-marker {
+  display: none;
+}
+
+.list details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.leave {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  min-height: var(--touch-size);
+  margin-top: auto;
   color: var(--color-error);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.leave:hover {
+  text-decoration: underline;
 }

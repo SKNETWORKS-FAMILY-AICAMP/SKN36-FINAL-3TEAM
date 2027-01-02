@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
+import Brand from '../../src/components/Brand'
 import Button from '../../src/components/Button'
-import Icon from '../../src/components/Icon'
 import Notice from '../../src/components/Notice'
 import TextField from '../../src/components/TextField'
 import { getErrorCode } from '../../src/services/api/client'
@@ -56,26 +56,28 @@ export default function OtpPage() {
 
   return (
     <main className={styles.login}>
-      <span className={styles.icon}><Icon name="lock" size={32} /></span>
-      <h1>OTP 확인</h1>
-      <p className={styles.description}>OTP 앱에 나온 6자리 코드를 입력해 주세요.</p>
+      <div className={`${styles.box} card`}>
+        <div className={styles.brand}><Brand /></div>
+        <h1>OTP 확인</h1>
+        <p className={styles.description}>OTP 앱에 나온 6자리 코드를 입력해 주세요.</p>
 
-      <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
-        <TextField
-          label="OTP 인증 코드"
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          error={fieldError}
-        />
-        {error && <Notice kind="alert">{error}</Notice>}
-        <Button type="submit" loading={busy === 'submit'} disabled={busy !== null}>관리자 로그인</Button>
-        <Button variant="secondary" loading={busy === 'back'} disabled={busy !== null} onClick={() => void handleBack()}>
-          처음부터 다시
-        </Button>
-      </form>
-      <p className={styles.note}>OTP를 잃어버렸으면 서버 담당에게 문의해 주세요.</p>
+        <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
+          <TextField
+            label="OTP 인증 코드"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            error={fieldError}
+          />
+          {error && <Notice kind="alert">{error}</Notice>}
+          <Button type="submit" loading={busy === 'submit'} disabled={busy !== null}>관리자 로그인</Button>
+          <Button variant="secondary" loading={busy === 'back'} disabled={busy !== null} onClick={() => void handleBack()}>
+            처음부터 다시
+          </Button>
+        </form>
+        <p className={styles.note}>OTP를 잃어버렸으면 서버 담당에게 문의해 주세요.</p>
+      </div>
     </main>
   )
 }

@@ -1,8 +1,10 @@
-import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import nav from '../../src/app/MemberLayout.module.css'
 import Brand from '../../src/components/Brand'
 import Icon, { type IconName } from '../../src/components/Icon'
+import KeepScroll from '../../src/components/KeepScroll'
 import Notice from '../../src/components/Notice'
+import SkipLink from '../../src/components/SkipLink'
 import { useSignOut } from '../../src/components/useSignOut'
 import { useAdmin } from '../session/context'
 import { getErrorText } from '../text'
@@ -24,10 +26,9 @@ export default function AdminLayout() {
 
   return (
     <div className={`${nav.layout} ${nav.withMenu}`}>
-      <a className={nav.skip} href="#main">본문으로 건너뛰기</a>
+      <SkipLink className={nav.skip}>본문으로 건너뛰기</SkipLink>
       <nav className={nav.nav} aria-label="관리자 메뉴">
-        <div className={nav.railBrand}><Brand short /></div>
-        <div className={nav.sideBrand}><Brand /></div>
+        <div className={nav.brand}><Brand /></div>
         <ul>
           {menu.map(({ to, label, icon }) => (
             <li key={to}>
@@ -49,13 +50,11 @@ export default function AdminLayout() {
           <button type="button" disabled={signingOut} onClick={startSignOut}>로그아웃</button>
         </header>
         <main id="main" className={nav.main} tabIndex={-1}>
-          <div className={styles.page}>
-            {errorCode && <Notice kind="alert">{getErrorText(errorCode)}</Notice>}
-            <Outlet />
-          </div>
+          {errorCode && <Notice kind="alert">{getErrorText(errorCode)}</Notice>}
+          <Outlet />
         </main>
       </div>
-      <ScrollRestoration />
+      <KeepScroll />
     </div>
   )
 }

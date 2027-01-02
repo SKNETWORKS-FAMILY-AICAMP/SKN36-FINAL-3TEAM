@@ -49,53 +49,60 @@ export default function FaqPage() {
         <Button disabled={saving} onClick={() => select(null)}>새 FAQ</Button>
       </div>
       <SectionTabs section="contents" />
-      {list.status === 'loading' && <LoadingView />}
-      {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
-      {list.status === 'ready' && (
-        list.data.items.length === 0 ? <MessageView kind="empty" title="등록된 FAQ가 없어요" /> : (
-          <ul className={styles.list}>
-            {list.data.items.map((faq) => (
-              <li key={faq.id}>
-                <button
-                  type="button"
-                  aria-current={editing?.id === faq.id || undefined}
-                  disabled={saving}
-                  onClick={() => select(faq)}
-                >
-                  <strong>{faq.question_en}</strong>
-                  <span>표시 순서 {faq.sort_order}</span>
-                  {missingLanguages(faq).map(([language, label]) => (
-                    <span key={language} className={styles.badge} data-alert="true">{label} 번역 없음</span>
-                  ))}
-                </button>
-              </li>
+      <div className={styles.split}>
+        <div>
+          {list.status === 'loading' && <LoadingView />}
+          {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
+          {list.status === 'ready' && (
+            list.data.items.length === 0 ? <MessageView kind="empty" title="등록된 FAQ가 없어요" /> : (
+              <ul className={styles.list}>
+                {list.data.items.map((faq) => (
+                  <li key={faq.id}>
+                    <button
+                      type="button"
+                      className="card"
+                      aria-current={editing?.id === faq.id || undefined}
+                      disabled={saving}
+                      onClick={() => select(faq)}
+                    >
+                      <strong>{faq.question_en}</strong>
+                      <span>표시 순서 {faq.sort_order}</span>
+                      {missingLanguages(faq).map(([language, label]) => (
+                        <span key={language} className={styles.badge} data-alert="true">{label} 번역 없음</span>
+                      ))}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+        </div>
+        <div>
+          <form key={version} className={styles.form} onChange={markDirty} onSubmit={submit}>
+            <h2 ref={headingRef} tabIndex={-1}>{editing ? 'FAQ 수정' : 'FAQ 등록'}</h2>
+            {languages.map(([language, label]) => (
+              <fieldset key={language} className="card" disabled={saving}>
+                <legend>{label}{language === 'en' ? ' (필수)' : ''}</legend>
+                <label>{label} 질문
+                  <input name={`question_${language}`} required={language === 'en'} maxLength={300}
+                    defaultValue={editing?.[`question_${language}`]} />
+                </label>
+                <label>{label} 답변
+                  <textarea name={`answer_${language}`} required={language === 'en'} rows={3}
+                    defaultValue={editing?.[`answer_${language}`]} />
+                </label>
+              </fieldset>
             ))}
-          </ul>
-        )
-      )}
-      <form key={version} className={styles.form} onChange={markDirty} onSubmit={submit}>
-        <h2 ref={headingRef} tabIndex={-1}>{editing ? 'FAQ 수정' : 'FAQ 등록'}</h2>
-        {languages.map(([language, label]) => (
-          <fieldset key={language} disabled={saving}>
-            <legend>{label}{language === 'en' ? ' (필수)' : ''}</legend>
-            <label>{label} 질문
-              <input name={`question_${language}`} required={language === 'en'} maxLength={300}
-                defaultValue={editing?.[`question_${language}`]} />
+            <label>표시 순서
+              <input type="number" name="sort_order" required min={-2147483648}
+                max={2147483647} defaultValue={editing?.sort_order ?? 0} disabled={saving} />
             </label>
-            <label>{label} 답변
-              <textarea name={`answer_${language}`} required={language === 'en'} rows={3}
-                defaultValue={editing?.[`answer_${language}`]} />
-            </label>
-          </fieldset>
-        ))}
-        <label>표시 순서
-          <input type="number" name="sort_order" required min={-2147483648}
-            max={2147483647} defaultValue={editing?.sort_order ?? 0} disabled={saving} />
-        </label>
-        <Button type="submit" disabled={saving}>{saving ? '저장 중…' : '저장'}</Button>
-      </form>
-      {status && <p role="status">{status}</p>}
-      {error && <Notice kind="alert">{error}</Notice>}
+            <Button type="submit" disabled={saving}>{saving ? '저장 중…' : '저장'}</Button>
+          </form>
+          {status && <p role="status">{status}</p>}
+          {error && <Notice kind="alert">{error}</Notice>}
+        </div>
+      </div>
       {dialog}
     </>
   )

@@ -1,60 +1,52 @@
-/* 모바일: 첫 줄에 이름과 프로필, 둘째 줄에 검색 */
+/* 좌우 여백은 본문과 맞추도록 MemberLayout이 정합니다. */
 .bar {
   position: sticky;
   top: 0;
   z-index: 6;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  gap: var(--space-3);
+  min-height: 4.75rem;
+  width: 100%;
+  margin: 0 auto;
+  padding-block: var(--space-3);
+  background: var(--color-background);
 }
 
 .search {
-  grid-row: 2;
-  grid-column: 1 / -1;
-  max-width: 45rem;
-}
-
-.backTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  flex: 1;
   min-width: 0;
-  font-size: var(--text-lg);
-  font-weight: 700;
 }
 
-.back,
-.avatar {
-  display: grid;
-  place-items: center;
-  width: var(--touch-size);
-  height: var(--touch-size);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  cursor: pointer;
-}
-
-.back {
-  margin-left: calc(-1 * var(--space-3));
+.title {
+  min-width: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
 .account {
   position: relative;
-  justify-self: end;
+  flex: none;
 }
 
-.subPage {
-  padding-bottom: var(--space-2);
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.avatar:hover {
+  background: var(--color-selected);
 }
 
 @media (max-width: 599px) {
-  .subPage .brand,
   .subPage .search,
   .subPage .account {
     display: none;
@@ -62,18 +54,19 @@
 }
 
 @media (min-width: 600px) {
+  .subPage .title {
+    flex: 0 1 auto;
+    max-width: 40%;
+  }
+
   .bar {
-    padding: var(--space-3) var(--space-6);
+    padding-block: var(--space-5) var(--space-3);
   }
+}
 
-  .search {
-    grid-row: 1;
-    grid-column: 1;
-  }
-
-  .brand,
-  .bar:not(.noMenu) .backTitle,
-  .backTitle span {
+/* 좁은 태블릿에서는 검색칸에 글을 쓸 자리를 남깁니다. */
+@media (min-width: 600px) and (max-width: 767px) {
+  .title:has(~ .search) {
     display: none;
   }
 }
@@ -84,8 +77,7 @@
   right: 0;
   width: 13rem;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-popover);
 }
@@ -96,8 +88,9 @@
   align-items: center;
   min-height: var(--touch-size);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--color-text);
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -116,11 +109,7 @@
 
 .menu a:hover,
 .menu button:hover {
-  background: var(--color-background);
-}
-
-.menu label {
-  padding: 0 var(--space-3);
+  background: var(--color-selected);
 }
 
 .menu select {

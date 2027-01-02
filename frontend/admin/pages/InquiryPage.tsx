@@ -11,6 +11,7 @@ import { formatDateTime, getErrorText } from '../text'
 import BackButton from './BackButton'
 import DetailState from './DetailState'
 import styles from './InquiriesPage.module.css'
+import MemberLink from './MemberLink'
 import { useDetail } from './useDetail'
 
 export default function InquiryPage() {
@@ -22,7 +23,8 @@ export default function InquiryPage() {
   return (
     <>
       <BackButton listPath="/inquiries" />
-      <h1 className={styles.title}>문의 상세</h1>
+      {/* 없는 문의이면 DetailState의 안내가 제목입니다. */}
+      {detail.status !== 'notFound' && <h1 className={styles.title}>문의 상세</h1>}
       {detail.status === 'ready'
         ? <InquiryReply key={inquiryId} inquiry={detail.data} reload={detail.reload} />
         : <DetailState detail={detail} listPath="/inquiries" name="문의" />}
@@ -66,14 +68,14 @@ function InquiryReply({ inquiry, reload }: { inquiry: AdminInquiry; reload: () =
 
   return (
     <div className={styles.detail}>
-      <section className={styles.card} aria-labelledby="inquiry-heading">
+      <section className={`${styles.section} card`} aria-labelledby="inquiry-heading">
         <h2 id="inquiry-heading">문의 #{inquiry.id}</h2>
         <p className={styles.meta}>
-          회원 번호 {inquiry.userId} · <time dateTime={inquiry.createdAt}>{formatDateTime(inquiry.createdAt)}</time>
+          회원 번호 <MemberLink userId={inquiry.userId} /> · <time dateTime={inquiry.createdAt}>{formatDateTime(inquiry.createdAt)}</time>
         </p>
         <p className="user-text">{inquiry.body}</p>
       </section>
-      <section className={styles.card} aria-labelledby="reply-heading">
+      <section className={`${styles.section} card`} aria-labelledby="reply-heading">
         <h2 id="reply-heading">{saved.answer ? '답변 완료' : '답변 등록'}</h2>
         {saved.answer ? (
           <>

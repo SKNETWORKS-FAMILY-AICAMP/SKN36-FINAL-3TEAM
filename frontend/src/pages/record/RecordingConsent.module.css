@@ -1,44 +1,35 @@
 .consent {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 32rem;
-  margin: 0 auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.consent h2 {
-  font-size: 1.5rem;
-  text-align: center;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  justify-self: center;
-  width: 4.75rem;
-  height: 4.75rem;
-  border-radius: var(--radius-full);
-  background: var(--color-selected);
-  color: var(--color-button);
-}
-
-.description {
-  color: var(--color-text-muted);
+.scene {
   text-align: center;
 }
 
 .summaries {
   display: grid;
-  gap: var(--space-3);
-  margin: var(--space-3) 0 var(--space-2);
-  padding: 0;
+  gap: var(--space-4);
+  margin: var(--space-1) 0;
   list-style: none;
 }
 
 .summaries li {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
 }
 
 .summaries p {
@@ -49,23 +40,24 @@
 .read {
   display: flex;
   align-items: center;
-  justify-self: start;
+  align-self: flex-start;
   gap: var(--space-1);
   min-height: var(--touch-size);
   padding: 0;
   border: 0;
   background: none;
   color: var(--color-button);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.version {
+.version,
+.note {
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: 0.8125rem;
 }
 
-.agree {
-  width: 100%;
-  margin-top: var(--space-3);
+.note {
+  margin-top: auto;
+  font-weight: 700;
 }

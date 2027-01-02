@@ -19,6 +19,7 @@ import {
 import type { Deletion } from '../types'
 import BackButton from './BackButton'
 import DetailState from './DetailState'
+import MemberLink from './MemberLink'
 import styles from './Members.module.css'
 import { useDetail } from './useDetail'
 
@@ -112,26 +113,26 @@ function DeletionDetail({ first }: { first: Deletion }) {
   }
 
   const rows = [
-    ['회원 번호', deletion.userId],
+    ['회원 번호', <MemberLink key="member" userId={deletion.userId} />],
     ['상태', deletionStatusText[status]],
     ['요청한 때', formatDateTime(deletion.requestedAt)],
     ['삭제를 시작할 수 있는 때', formatDateTime(deletion.scheduledAt)],
     ['삭제를 시작한 때', formatDateTime(deletion.startedAt)],
     ['내부 삭제를 마친 때', formatDateTime(deletion.completedAt)],
-  ]
+  ] as const
 
   return (
     <>
       <BackButton listPath="/deletions" />
       <h1 className={styles.name}>{getMemberName(deletion)}</h1>
-      <dl className={styles.details}>
+      <dl className={`${styles.details} card`}>
         {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
 
       {deletion.items.length > 0 && (
         <section className={styles.items}>
           <h2>항목별 처리 결과</h2>
-          <ul>
+          <ul className="card">
             {deletion.items.map(({ item, status: itemStatus, tryCount, processedAt }) => (
               <li key={item}>
                 <strong>{itemText[item]}</strong>

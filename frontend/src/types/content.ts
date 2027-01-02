@@ -20,3 +20,6 @@ export type MotionDetail = Motion & {
     pageEnd: number
   }
 }
+
+/** 초급에는 문장, 중급에는 키워드를 보여 줍니다. 영어를 그대로 씁니다. */
+export type CueHint = { sentence: string; keywords: string[] }

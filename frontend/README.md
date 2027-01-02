@@ -23,8 +23,9 @@
 
 1. `src/pages`에 화면을 만들고 `src/app/router.tsx`에서 `PreparingPage` 대신 넣습니다.
 2. 색상·간격은 `tokens.css`의 변수를 씁니다. 관리자 웹도 같은 변수를 쓰므로, 바꾸면 두 웹을 모두 확인합니다.
-3. RingRing 캐릭터는 `src/components/RingRing`을 씁니다. 화면마다 맞는 `motion`은 `RingRing.tsx`의 이름을 봅니다.
-4. 문구는 `en.json`, `ko.json`, `zh.json`에 같은 이름으로 넣습니다. 하나라도 빠지면 빌드가 실패합니다.
+3. RingRing 캐릭터는 회원 화면에만 넣고, 발밑 그림자가 있는 `RingRingScene`이나 색 카드인 `RingRingCard`(`src/components/RingRingScene.tsx`)를 씁니다. 화면마다 맞는 `motion`은 `RingRing.tsx`의 이름을 봅니다.
+4. 흰 카드는 `card`, 좁은 본문은 `narrow` 클래스(`global.css`)를 씁니다. `narrow`는 태블릿과 웹에서 `--page-zoom`(`tokens.css`)만큼 커집니다.
+5. 문구는 `en.json`, `ko.json`, `zh.json`에 같은 이름으로 넣습니다. 하나라도 빠지면 빌드가 실패합니다.
 
 `npm run dev`로 실행하고 `/dev`를 열면 화면 주소와 공통 컴포넌트를 한곳에서 볼 수 있습니다. 개발할 때만 열립니다.
 
@@ -54,7 +55,7 @@
 | 마이페이지, 연습 기록 | 있음 | Mock | 확인함 |
 | 보관한 녹음 재생 | 있음 | Mock | 확인함. 내 컴퓨터에 저장한 합성 녹음으로만 |
 | 녹음 제출, 분석 상태, 다시 분석 | 개발용 `/dev`에만 있음 | Mock | 서버 있음. 로컬 테스트 DB의 테스트 회원만 가능 |
-| 녹음, 피드백 화면 | 없음("준비 중") | 없음 | 없음 |
+| 큐잉 연습(녹음, 확인, 분석, 피드백) 화면 | 있음. 마이크는 켜지 않고 시간만 잼 | Mock. 결과는 예시라고 표시하고, 기록의 피드백 링크도 Mock에만 있음 | 녹음과 STT·AI 평가를 연결하기 전이라 제출하지 않음 |
 | 동작 목록, 검색, 상세 | 있음 | Mock | 서버 있음. Neo4j가 없으면 로컬에서 시험용 동작 1개 |
 | FAQ, 문의 | 있음 | Mock | 확인함 |
 | 관리자 로그인과 OTP | 있음 | Mock | 확인함 |

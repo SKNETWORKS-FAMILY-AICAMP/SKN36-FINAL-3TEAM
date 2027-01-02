@@ -7,25 +7,20 @@
 .search > svg {
   position: absolute;
   top: 50%;
-  left: var(--space-3);
+  left: 1.125rem;
   transform: translateY(-50%);
   pointer-events: none;
 }
 
 .search input {
   width: 100%;
-  min-height: var(--touch-size);
-  padding: 0 var(--touch-size) 0 2.75rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--color-field);
+  min-height: 3.25rem;
+  padding: 0 var(--touch-size) 0 3rem;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
   color: var(--color-text);
   text-overflow: ellipsis;
-}
-
-.outlined input {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface);
 }
 
 .search input::placeholder {
@@ -47,7 +42,7 @@
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: none;
   cursor: pointer;
 }

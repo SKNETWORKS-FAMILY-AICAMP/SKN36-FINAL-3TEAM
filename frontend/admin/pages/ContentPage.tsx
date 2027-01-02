@@ -160,96 +160,103 @@ export default function ContentPage() {
         <Button disabled={saving} onClick={() => select(null)}>새 콘텐츠</Button>
       </div>
       <SectionTabs section="contents" />
-      {list.status === 'loading' && <LoadingView />}
-      {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
-      {list.status === 'ready' && (
-        <>
-          {list.data.items.length === 0 && <MessageView kind="empty" title="등록된 콘텐츠가 없어요" />}
-          <ul className={styles.list}>
-            {list.data.items.map((content) => (
-              <li key={content.motionId}>
-                <button
-                  type="button"
-                  aria-current={editing?.motionId === content.motionId || undefined}
-                  disabled={saving}
-                  onClick={() => select(content)}
-                >
-                  <strong>{content.name}</strong>
-                  <span>{content.motionId} · {apparatusText[content.apparatus]}</span>
-                  <span className={styles.badge} data-on={content.published}>
-                    {content.published ? '공개' : '비공개'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Pager {...list.data} onMove={setPage} />
-        </>
-      )}
-      <form key={version} className={styles.form} onChange={markDirty} onSubmit={submit}>
-        <h2 ref={headingRef} tabIndex={-1}>{editing ? '콘텐츠 수정' : '콘텐츠 등록'}</h2>
-        <fieldset disabled={saving}>
-          <legend>동작 정보</legend>
-          <label>동작 ID
-            <input name="motionId" maxLength={64} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-              readOnly={editing !== null} defaultValue={editing?.motionId} />
-          </label>
-          <label>동작 이름
-            <input name="name" maxLength={200} required defaultValue={editing?.name} />
-          </label>
-          <label>기구
-            <select name="apparatus" defaultValue={editing?.apparatus ?? 'mat'}>
-              {Object.entries(apparatusText).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-        </fieldset>
-        <label className={styles.checkbox}>
-          <input type="checkbox" name="published" disabled={saving} defaultChecked={editing?.published} />
-          회원 목록과 검색에 공개
-        </label>
-        <fieldset disabled={saving}>
-          <legend>교재·큐잉·영상</legend>
-          <label>교재명
-            <input name="textbookTitle" maxLength={200} defaultValue={editing?.textbookTitle} />
-          </label>
-          <label>교재 판본
-            <input name="textbookEdition" maxLength={100} defaultValue={editing?.textbookEdition} />
-          </label>
-          <label>시작 쪽수
-            <input type="number" name="sourcePageStart" min={1} max={Number.MAX_SAFE_INTEGER}
-              defaultValue={editing?.sourcePageStart ?? ''} />
-          </label>
-          <label>끝 쪽수
-            <input type="number" name="sourcePageEnd" min={1} max={Number.MAX_SAFE_INTEGER}
-              defaultValue={editing?.sourcePageEnd ?? ''} />
-          </label>
-          <label className={styles.checkbox}>
-            <input type="checkbox" name="sourcePublished" defaultChecked={editing?.sourcePublished} />
-            공개 동작 상세에 교재 출처 표시
-          </label>
-          <label>큐잉 문구
-            <textarea name="cueing" rows={4} maxLength={5000} defaultValue={editing?.cueing} />
-          </label>
-          <label>영상 URL
-            <input type="url" name="videoUrl" maxLength={500} defaultValue={editing?.videoUrl} />
-          </label>
-          <label>영어 자막 URL (WebVTT)
-            <input type="url" name="captionsUrl" maxLength={500} defaultValue={editing?.captionsUrl} />
-          </label>
-          <label>영어 스크립트
-            <textarea name="englishScript" rows={4} maxLength={10000} defaultValue={editing?.englishScript} />
-          </label>
-          <label className={styles.checkbox}>
-            <input type="checkbox" name="videoPublished" defaultChecked={editing?.videoPublished} />
-            공개 동작에 영상·자막·스크립트 표시
-          </label>
-        </fieldset>
-        <Button type="submit" disabled={saving || list.status !== 'ready'}>
-          {saving ? '저장 중…' : '저장'}
-        </Button>
-      </form>
-      {status && <p role="status">{status}</p>}
-      {error && <Notice kind="alert">{error}</Notice>}
+      <div className={styles.split}>
+        <div>
+          {list.status === 'loading' && <LoadingView />}
+          {list.status === 'error' && <LoadError code={list.code} onRetry={list.reload} />}
+          {list.status === 'ready' && (
+            <>
+              {list.data.items.length === 0 && <MessageView kind="empty" title="등록된 콘텐츠가 없어요" />}
+              <ul className={styles.list}>
+                {list.data.items.map((content) => (
+                  <li key={content.motionId}>
+                    <button
+                      type="button"
+                      className="card"
+                      aria-current={editing?.motionId === content.motionId || undefined}
+                      disabled={saving}
+                      onClick={() => select(content)}
+                    >
+                      <strong>{content.name}</strong>
+                      <span>{content.motionId} · {apparatusText[content.apparatus]}</span>
+                      <span className={styles.badge} data-on={content.published}>
+                        {content.published ? '공개' : '비공개'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Pager {...list.data} onMove={setPage} />
+            </>
+          )}
+        </div>
+        <div>
+          <form key={version} className={styles.form} onChange={markDirty} onSubmit={submit}>
+            <h2 ref={headingRef} tabIndex={-1}>{editing ? '콘텐츠 수정' : '콘텐츠 등록'}</h2>
+            <fieldset className="card" disabled={saving}>
+              <legend>동작 정보</legend>
+              <label>동작 ID
+                <input name="motionId" maxLength={64} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                  readOnly={editing !== null} defaultValue={editing?.motionId} />
+              </label>
+              <label>동작 이름
+                <input name="name" maxLength={200} required defaultValue={editing?.name} />
+              </label>
+              <label>기구
+                <select name="apparatus" defaultValue={editing?.apparatus ?? 'mat'}>
+                  {Object.entries(apparatusText).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            </fieldset>
+            <label className={styles.checkbox}>
+              <input type="checkbox" name="published" disabled={saving} defaultChecked={editing?.published} />
+              회원 목록과 검색에 공개
+            </label>
+            <fieldset className="card" disabled={saving}>
+              <legend>교재·큐잉·영상</legend>
+              <label>교재명
+                <input name="textbookTitle" maxLength={200} defaultValue={editing?.textbookTitle} />
+              </label>
+              <label>교재 판본
+                <input name="textbookEdition" maxLength={100} defaultValue={editing?.textbookEdition} />
+              </label>
+              <label>시작 쪽수
+                <input type="number" name="sourcePageStart" min={1} max={Number.MAX_SAFE_INTEGER}
+                  defaultValue={editing?.sourcePageStart ?? ''} />
+              </label>
+              <label>끝 쪽수
+                <input type="number" name="sourcePageEnd" min={1} max={Number.MAX_SAFE_INTEGER}
+                  defaultValue={editing?.sourcePageEnd ?? ''} />
+              </label>
+              <label className={styles.checkbox}>
+                <input type="checkbox" name="sourcePublished" defaultChecked={editing?.sourcePublished} />
+                공개 동작 상세에 교재 출처 표시
+              </label>
+              <label>큐잉 문구
+                <textarea name="cueing" rows={4} maxLength={5000} defaultValue={editing?.cueing} />
+              </label>
+              <label>영상 URL
+                <input type="url" name="videoUrl" maxLength={500} defaultValue={editing?.videoUrl} />
+              </label>
+              <label>영어 자막 URL (WebVTT)
+                <input type="url" name="captionsUrl" maxLength={500} defaultValue={editing?.captionsUrl} />
+              </label>
+              <label>영어 스크립트
+                <textarea name="englishScript" rows={4} maxLength={10000} defaultValue={editing?.englishScript} />
+              </label>
+              <label className={styles.checkbox}>
+                <input type="checkbox" name="videoPublished" defaultChecked={editing?.videoPublished} />
+                공개 동작에 영상·자막·스크립트 표시
+              </label>
+            </fieldset>
+            <Button type="submit" disabled={saving || list.status !== 'ready'}>
+              {saving ? '저장 중…' : '저장'}
+            </Button>
+          </form>
+          {status && <p role="status">{status}</p>}
+          {error && <Notice kind="alert">{error}</Notice>}
+        </div>
+      </div>
       {dialog}
     </>
   )

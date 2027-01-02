@@ -1,71 +1,64 @@
-.columns {
-  display: grid;
-  gap: var(--space-5);
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.375rem;
 }
 
-.columns h2 {
-  margin-top: var(--space-3);
-  font-size: 1.4375rem;
+.start {
+  margin-top: auto;
 }
 
-.picture {
-  display: block;
-  width: 100%;
-  height: 9.5rem;
-  border-radius: 1rem;
-  object-fit: cover;
-}
-
-.description {
+.motion,
+.guide small {
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 .choices {
   display: grid;
-  align-content: start;
-  gap: var(--space-4);
-}
-
-.choices fieldset {
-  display: grid;
-  gap: var(--space-2);
+  gap: 1.125rem;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.choices legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font-weight: 700;
-}
-
 .choices label {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 4rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  gap: var(--space-4);
+  padding: 1.25rem;
+  border: 3px solid transparent;
   line-height: 1.4;
   cursor: pointer;
 }
 
+.choices label:hover {
+  border-color: var(--color-secondary);
+}
+
 .choices label:has(:checked) {
-  border-color: var(--color-button);
+  border-color: var(--color-primary);
   background: var(--color-selected);
 }
 
+.choices label:has(:focus-visible) {
+  outline: 3px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+/* 고른 카드는 진한 테두리와 배경색으로 구분하고, 라디오 버튼은 카드 전체에 투명하게 덮습니다. */
 .choices input {
-  flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--color-button);
+  opacity: 0;
+  cursor: pointer;
 }
 
 .choices strong,
@@ -73,34 +66,74 @@
   display: block;
 }
 
+.choices strong {
+  font-size: 1.1875rem;
+}
+
 .choices small {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
+/* 단계만큼 막대를 채웁니다. */
+.badge {
+  display: grid;
+  flex: none;
+  place-content: center;
+  gap: 0.125rem;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-md);
+  background: var(--color-secondary);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.badge span {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.1875rem;
+  height: 1.625rem;
+}
+
+.badge[data-level='2'] {
+  background: var(--color-button);
+  color: var(--color-surface);
+}
+
+.badge[data-level='3'] {
+  background: var(--color-level-3);
+  color: var(--color-surface);
+}
+
+.badge i {
+  width: 0.4375rem;
+  height: 40%;
+  border-radius: 0.1875rem;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.badge i:nth-child(2) {
+  height: 65%;
+}
+
+.badge i:nth-child(3) {
+  height: 90%;
+}
+
+.badge i:first-child,
+.badge:not([data-level='1']) i:nth-child(2),
+.badge[data-level='3'] i {
+  opacity: 1;
+}
+
 .guide {
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-4) 1.25rem;
   border-radius: var(--radius-lg);
-  background: var(--color-accent-soft);
-}
-
-.guide p {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.start {
-  width: 100%;
-}
-
-@media (min-width: 768px) {
-  .columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: var(--space-4);
-  }
-
-  .picture {
-    height: auto;
-    aspect-ratio: 7 / 3;
-  }
+  background: var(--color-sand);
 }

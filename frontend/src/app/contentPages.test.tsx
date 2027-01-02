@@ -35,7 +35,7 @@ it('목록은 고른 기구의 동작만 보여 주고 상세와 연습으로 �
   fireEvent.click(screen.getByRole('button', { name: 'Reformer' }))
   fireEvent.click(await screen.findByRole('link', { name: /Footwork \(Parallel Heels\)/ }))
   await waitForPath('/content/reformer-001')
-  fireEvent.click(await screen.findByRole('link', { name: 'Practice ›' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Practise this movement' }))
   await waitForPath('/practice/record/reformer-001')
   expect(await screen.findAllByRole('radio')).toHaveLength(3)
 })
@@ -81,7 +81,7 @@ it('목록을 받지 못하면 다시 시도할 수 있고, 동작이 없으면 
 it('볼 수 없는 동작은 안내하고 목록으로 돌아갈 수 있다', async () => {
   await openPage('/content/private-001')
   await screen.findByRole('heading', { name: 'This movement is not available' })
-  expect(screen.queryByRole('link', { name: 'Practice ›' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Practise this movement' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'See all movements' }))
   await waitForPath('/content')
 })
@@ -94,7 +94,7 @@ it('예전 영상 주소는 영상이 있는 상세로 보낸다', async () => {
 
 it('검색 결과가 없으면 콘텐츠 목록으로, 오류가 나면 다시 시도할 수 있다', async () => {
   await openPage('/search?q=no-matching-motion')
-  await screen.findByText('Search by the English name of a movement.')
+  await screen.findByText('No results for “no-matching-motion”')
   fireEvent.click(screen.getByRole('button', { name: 'See all movements' }))
   await waitForPath('/content')
 
@@ -139,7 +139,7 @@ it('공백만 있거나 너무 긴 검색어는 서버에 보내지 않는다', 
   await act(() => router.navigate(`/search?q=${'a'.repeat(201)}`))
   await screen.findByText('Search terms can be up to 200 characters.')
   await act(() => router.navigate('/search?q=+++'))
-  await screen.findByText('Search by the English name of a movement.')
+  await screen.findByText('Check the spelling, or search by the English name of a movement.')
   expect(search).not.toHaveBeenCalled()
 })
 

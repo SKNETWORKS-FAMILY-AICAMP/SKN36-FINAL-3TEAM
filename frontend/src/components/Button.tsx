@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import styles from './Button.module.css'
 
 type ButtonProps = ComponentProps<'button'> & {
-  variant?: 'primary' | 'secondary' | 'danger'
+  variant?: 'primary' | 'secondary' | 'danger' | 'dangerOutline'
   /** true면 버튼을 다시 누를 수 없고, 처리 중임을 표시합니다. */
   loading?: boolean
 }

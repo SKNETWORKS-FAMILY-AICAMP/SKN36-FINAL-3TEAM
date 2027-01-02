@@ -1,0 +1,21 @@
+.ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--color-surface) 78%, transparent 80%),
+    conic-gradient(var(--color-primary) calc(var(--score) * 1%), var(--color-secondary) 0);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.large {
+  width: min(4.75rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  font-size: 1.125rem;
+}

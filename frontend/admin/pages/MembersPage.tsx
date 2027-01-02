@@ -3,13 +3,14 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import Button from '../../src/components/Button'
 import LoadError from '../../src/components/LoadError'
 import Pager from '../../src/components/Pager'
-import { LoadingView, MessageView } from '../../src/components/StatusView'
+import { LoadingView } from '../../src/components/StatusView'
 import { formatScore } from '../../src/components/format'
 import { getMembers, type MemberFilter } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { useAdmin } from '../session/context'
 import { deletionStatusText, getMemberName, memberTypeText } from '../text'
 import type { MemberType } from '../types'
+import EmptyPage from './EmptyPage'
 import styles from './Members.module.css'
 import SectionTabs from './SectionTabs'
 import { useAdminLoad } from './useAdminLoad'
@@ -48,11 +49,11 @@ export default function MembersPage() {
     if (members.status === 'loading') return <LoadingView />
     if (members.status === 'error') return <LoadError code={members.code} onRetry={members.reload} />
     const { items, total, pageSize } = members.data
-    if (items.length === 0) return <MessageView kind="empty" title="조건에 맞는 회원이 없어요" />
+    if (items.length === 0) return <EmptyPage total={total} title="조건에 맞는 회원이 없어요" onFirst={() => move({ page: 1 })} />
     return (
       <>
         <p className={styles.total}>{total}명</p>
-        <ul className={styles.cards}>
+        <ul className={`${styles.cards} card`}>
           {items.map((member) => (
             <li key={member.userId}>
               <Link to={`/members/${encodeURIComponent(member.userId)}`}>{getMemberName(member)}</Link>

@@ -6,6 +6,8 @@ import ConsentDocumentModal from '../../components/ConsentDocumentModal'
 import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
+import PageTitle from '../../components/PageTitle'
+import RingRingScene from '../../components/RingRingScene'
 import { LoadingView } from '../../components/StatusView'
 import { useConsentSubmit } from '../../components/useConsentSubmit'
 import { useErrorMessage } from '../../components/useErrorMessage'
@@ -16,7 +18,7 @@ import type { ConsentDocument } from '../../types/session'
 import styles from './RecordingConsent.module.css'
 
 /** 첫 녹음 전, 문구가 바뀌었을 때, 철회한 뒤에 보여 줍니다. 동의하면 녹음 단계가 열립니다. */
-export default function RecordingConsent() {
+export default function RecordingConsent({ onCancel }: { onCancel: () => void }) {
   const { i18n } = useTranslation()
   const [versionChanged, setVersionChanged] = useState(false)
   const load = useCallback(async () => {
@@ -33,6 +35,7 @@ export default function RecordingConsent() {
     <ConsentCard
       document={consent.data}
       versionChanged={versionChanged}
+      onCancel={onCancel}
       onVersionChanged={() => {
         setVersionChanged(true)
         consent.reload()
@@ -45,10 +48,11 @@ type ConsentCardProps = {
   document: ConsentDocument
   /** 읽는 사이에 문구가 바뀌어 다시 보여 주는 경우 */
   versionChanged: boolean
+  onCancel: () => void
   onVersionChanged: () => void
 }
 
-function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCardProps) {
+function ConsentCard({ document, versionChanged, onCancel, onVersionChanged }: ConsentCardProps) {
   const { t, i18n } = useTranslation()
   const toMessage = useErrorMessage()
   const { signIn } = useSession()
@@ -69,29 +73,30 @@ function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCard
 
   // TODO(PENDING): 요약 문구는 임시. 녹음·외부 AI 동의 문구가 승인되면 맞춰서 수정
   const summaries = [
-    { title: t('record.recording'), description: t('record.recordingDescription') },
-    { title: t('record.ai'), description: t('record.aiDescription') },
-    { title: t('record.choices'), description: t('record.choicesDescription') },
-  ]
+    { icon: 'mic', title: t('record.recording'), description: t('record.recordingDescription') },
+    { icon: 'globe', title: t('record.ai'), description: t('record.aiDescription') },
+  ] as const
 
   return (
     <div className={styles.consent}>
-      <span className={styles.icon}><Icon name="mic" size={34} /></span>
-      <h2>{t('record.consentTitle')}</h2>
-      <p className={styles.description}>{t('record.consentDescription')}</p>
+      <div className={styles.scene}><RingRingScene motion="still" size={160} /></div>
+      <PageTitle>{t('record.consentTitle')}</PageTitle>
+      <p>{t('record.consentDescription')}</p>
 
-      <ul className={styles.summaries}>
-        {summaries.map(({ title, description }) => (
+      <ul className={`${styles.summaries} card`}>
+        {summaries.map(({ icon, title, description }) => (
           <li key={title}>
-            <strong>{title}</strong>
-            <p>{description}</p>
+            <span className={styles.icon}><Icon name={icon} size={20} /></span>
+            <div>
+              <strong>{title}</strong>
+              <p>{description}</p>
+            </div>
           </li>
         ))}
       </ul>
 
       <button type="button" className={styles.read} onClick={() => setOpen(true)}>
         {t('record.read')}
-        <Icon name="chevron" size={20} />
       </button>
       <Checkbox
         label={t('record.agree')}
@@ -107,9 +112,11 @@ function ConsentCard({ document, versionChanged, onVersionChanged }: ConsentCard
       {(errorCode || versionChanged) && (
         <Notice kind="alert">{errorCode ? toMessage(errorCode) : t('terms.changed')}</Notice>
       )}
-      <Button className={styles.agree} disabled={!agreed} loading={submitting} onClick={() => void submit()}>
+      <p className={styles.note}>{t('record.choicesDescription')}</p>
+      <Button disabled={!agreed} loading={submitting} onClick={() => void submit()}>
         {t('record.agreeAction')}
       </Button>
+      <Button variant="secondary" disabled={submitting} onClick={onCancel}>{t('record.notNow')}</Button>
 
       <ConsentDocumentModal
         open={open}

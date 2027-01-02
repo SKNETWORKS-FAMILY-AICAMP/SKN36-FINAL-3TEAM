@@ -8,9 +8,11 @@ export type RouteInfo = {
   titleKey: ParseKeys
   /** 켜 둘 메뉴 */
   section?: 'my' | 'content' | 'practice'
-  /** 상위 화면 주소. 적으면 모바일 상단에 검색 대신 뒤로 가기와 화면 이름을 표시 */
+  /** 상위 화면 주소. 적으면 상단에 뒤로 가기를 표시 */
   back?: string
-  /** 하단 탭·사이드 메뉴·상단 검색을 숨김 */
+  /** 뒤로 가기 옆에 쓰는 이름 (화면 시안 기준). 동작 이름처럼 바뀌는 글은 useHeaderTitle로 정합니다. */
+  headerKey?: ParseKeys
+  /** 하단 탭·사이드 메뉴·상단 검색과 프로필을 숨김 */
   hideMenu?: boolean
   /** 챗봇 버튼을 숨김. 대화 내용은 남아 있음 */
   hideChatbot?: boolean

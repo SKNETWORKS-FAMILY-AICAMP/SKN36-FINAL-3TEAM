@@ -1,12 +1,35 @@
 .back {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--touch-size);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-button);
-  font-weight: 600;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-button-hover);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.back:hover:not(:disabled) {
+  background: var(--color-selected);
+}
+
+.back:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (min-width: 600px) {
+  .wide {
+    min-height: 3rem;
+    padding: 0 1.125rem 0 var(--space-3);
+    border: 2px solid var(--color-button);
+    font-size: var(--text-md);
+    font-weight: 800;
+  }
 }

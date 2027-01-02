@@ -1,7 +1,5 @@
 .page {
-  display: grid;
   gap: var(--space-3);
-  max-width: 45rem;
 }
 
 .form {
@@ -10,14 +8,14 @@
 }
 
 .form label {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .form textarea {
   width: 100%;
   min-height: 8.75rem;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-input);
+  border: 2px solid var(--color-border-input);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   resize: vertical;
@@ -35,6 +33,7 @@
 
 .heading {
   margin-top: var(--space-4);
+  font-size: 1.125rem;
 }
 
 .list {
@@ -48,10 +47,6 @@
 .list > li {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
 }
 
 .meta {
@@ -82,7 +77,7 @@
   gap: var(--space-1);
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-accent-soft);
+  background: var(--color-sand);
 }
 
 .answer strong {

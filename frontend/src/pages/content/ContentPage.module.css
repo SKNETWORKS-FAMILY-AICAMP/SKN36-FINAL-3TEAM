@@ -1,25 +1,56 @@
 .detail {
-  max-width: 42rem;
+  gap: 1.375rem;
 }
 
+/* 영상이 없으면 동작 그림을 시안의 사진 자리에 보여 줍니다. */
 .detail img,
 .detail video {
   display: block;
   width: 100%;
-  margin-block: 1rem;
-  border-radius: 1rem;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-xl);
+  background: var(--color-secondary);
 }
 
-.detail a {
-  display: inline-block;
-  padding: 0.75rem 1.25rem;
-  border: 1px solid currentColor;
-  border-radius: 0.5rem;
-  color: inherit;
-  font-weight: 600;
+.detail img {
+  height: 12.5rem;
+  object-fit: cover;
+  object-position: bottom;
+}
+
+.detail video {
+  aspect-ratio: 16 / 9;
+}
+
+.source {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.detail h2 {
+  font-size: 1.0625rem;
 }
 
 .script {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  margin-top: var(--space-2);
+}
+
+.detail > a {
+  margin-top: auto;
+  color: var(--color-surface);
+  text-decoration: none;
+}
+
+/* 시안에서 태블릿 목록 끝에만 나옵니다. */
+.tablet {
+  display: none;
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+  .tablet {
+    display: block;
+    margin-top: var(--space-6);
+    text-align: center;
+  }
 }

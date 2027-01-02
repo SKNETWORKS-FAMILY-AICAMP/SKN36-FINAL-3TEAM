@@ -1,0 +1,94 @@
+.review {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.review h1 {
+  max-width: 9em;
+  line-height: 1.2;
+}
+
+.review h1:focus {
+  outline: none;
+}
+
+.scene {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  justify-items: center;
+}
+
+.player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-secondary);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.play:hover:enabled {
+  background: var(--color-accent);
+}
+
+.play:disabled {
+  background: var(--color-disabled);
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.1875rem;
+  overflow: hidden;
+}
+
+.bars i {
+  flex: 1;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+}
+
+.bars[data-playing='true'] i {
+  background: var(--color-primary);
+}
+
+.again {
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-height: var(--touch-size);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-button-hover);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.choices p {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}

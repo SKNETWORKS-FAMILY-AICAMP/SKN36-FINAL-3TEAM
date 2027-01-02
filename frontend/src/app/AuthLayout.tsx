@@ -1,25 +1,33 @@
-import { Outlet, ScrollRestoration } from 'react-router'
-import studio from '../assets/studio.svg'
+import { useTranslation } from 'react-i18next'
+import { Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
+import BackTextButton from '../components/BackTextButton'
 import LanguageSelect from '../components/LanguageSelect'
 import styles from './AuthLayout.module.css'
 import { useDocumentTitle } from './useRouteInfo'
 
-// TODO(TEMP): assets/studio.svg는 임시 그림. 사용이 허락된 기구 사진을 받으면 교체
-/** 시작·로그인 화면. 태블릿과 웹에서는 왼쪽에 그림을 둡니다. */
+/** 시작·로그인 화면. 둘 다 언어를 고를 수 있고, 로그인 화면은 시작 화면으로 돌아갈 수 있습니다. */
 export default function AuthLayout() {
+  const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const isStart = pathname === '/'
   useDocumentTitle()
 
   return (
     <div className={styles.layout}>
-      <img className={styles.picture} src={studio} alt="" />
-      <div className={styles.side}>
-        <header className={styles.header}>
-          <LanguageSelect />
-        </header>
-        <main className={styles.main}>
-          <Outlet />
-        </main>
-      </div>
+      <header className={isStart ? styles.startHeader : styles.header}>
+        {isStart
+          ? <LanguageSelect asButtons />
+          : (
+            <>
+              <BackTextButton onClick={() => void navigate('/')}>{t('action.back')}</BackTextButton>
+              <LanguageSelect />
+            </>
+          )}
+      </header>
+      <main className={styles.main}>
+        <Outlet />
+      </main>
       <ScrollRestoration />
     </div>
   )

@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { formatScore } from '../../components/format'
 import type { Motion } from '../../types/content'
 import type { AttemptSummary } from '../../types/practice'
 
@@ -11,10 +10,13 @@ export function useAttemptText(motions: Motion[] | null) {
     name: motions
       ? (motions.find(({ motionId }) => motionId === attempt.motionId)?.name ?? t('history.unknownMotion'))
       : attempt.motionId, // 이름을 받지 못했으면 동작 ID로 구분합니다.
-    detail: [t(`level.${attempt.level}`), !attempt.saveOriginal && t('history.feedbackOnly')]
+    // 끝난 연습의 점수는 AttemptBadge가 보여 줍니다.
+    detail: [
+      t(`level.${attempt.level}`),
+      attempt.status !== 'completed' && t(`history.${attempt.status}`),
+      !attempt.saveOriginal && t('history.feedbackOnly'),
+    ]
       .filter(Boolean)
-      .join(' · '),
-    result:
-      attempt.status === 'completed' ? formatScore(attempt.overallScore) : t(`history.${attempt.status}`),
+      .join(', '),
   })
 }

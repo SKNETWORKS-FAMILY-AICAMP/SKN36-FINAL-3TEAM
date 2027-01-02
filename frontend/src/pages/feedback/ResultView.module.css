@@ -1,0 +1,146 @@
+/* 모바일 한 줄, 태블릿은 점수와 문장을 가로로, 웹은 점수·문장과 항목·버튼을 두 칸으로 */
+.result {
+  margin-top: var(--space-4);
+}
+
+.result,
+.column {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.score {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--color-accent-card);
+  text-align: center;
+}
+
+.score h2 {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.score strong {
+  display: block;
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+
+.score small {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.cue {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.recording {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.correction {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-sand);
+}
+
+.correction small {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.correction p {
+  color: var(--color-button-hover);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.criteria {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  list-style: none;
+}
+
+.criteria li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-md);
+}
+
+.criteria li > span {
+  width: 3.375rem;
+  height: 3.375rem;
+}
+
+.criteria li > div {
+  min-width: 0;
+}
+
+.criteria p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+  .score {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+
+  .score h2 {
+    font-size: var(--text-xl);
+  }
+
+  .cue:has(> :nth-child(2)) {
+    grid-template-columns: 1fr 1.4fr;
+    align-items: center;
+  }
+
+  .criteria li {
+    padding-inline: var(--space-3);
+  }
+
+  .criteria li:nth-child(even) {
+    background: var(--color-selected);
+  }
+
+  .actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .again {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .result {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .column {
+    gap: var(--space-5);
+  }
+}

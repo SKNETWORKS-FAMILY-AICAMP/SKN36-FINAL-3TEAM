@@ -5,6 +5,7 @@ import ConsentDocumentModal from '../../components/ConsentDocumentModal'
 import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
+import { RingRingCard } from '../../components/RingRingScene'
 import { LoadingView } from '../../components/StatusView'
 import { useConsentSubmit } from '../../components/useConsentSubmit'
 import { useErrorMessage } from '../../components/useErrorMessage'
@@ -86,7 +87,9 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
 
   return (
     <div className={styles.form}>
-      <h1>{t('page.terms')}</h1>
+      <RingRingCard motion="still" tone="soft" size={150}>
+        <h1>{t('terms.header')}</h1>
+      </RingRingCard>
       <p className={styles.description}>{t('terms.description')}</p>
 
       <ul className={styles.documents}>
@@ -107,23 +110,23 @@ function DocumentForm({ required, versionChanged, onAgree, onVersionChanged }: D
                 aria-label={t('terms.openLabel', { title })}
                 onClick={() => setOpenKind(kind)}
               >
-                <span>
+                <span className={styles.icon}><Icon name={kind === 'terms' ? 'document' : 'lock'} size={22} /></span>
+                <span className={styles.title}>
                   <strong>{title}</strong>
-                  <small>{t('terms.required')} · {t('terms.open')}</small>
+                  <small>{t('terms.required')}</small>
                 </span>
-                <Icon name="chevron" size={22} />
+                <span className={styles.open}>{t('terms.open')}</span>
               </button>
             </li>
           )
         })}
       </ul>
 
-      <Notice>{t('terms.note')}</Notice>
-
       <div className={styles.bottom}>
         {(errorCode || versionChanged) && (
           <Notice kind="alert">{errorCode ? toMessage(errorCode) : t('terms.changed')}</Notice>
         )}
+        <p className={styles.note}>{t('terms.note')}</p>
         <Button
           disabled={checked.length !== required.length}
           loading={submitting}

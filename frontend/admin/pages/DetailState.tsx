@@ -18,6 +18,7 @@ export default function DetailState({ detail, listPath, name }: DetailStateProps
   return (
     <MessageView
       kind="empty"
+      heading="h1"
       title={`${name} 정보를 찾을 수 없어요`}
       action={<Button onClick={() => void navigate(listPath)}>목록으로</Button>}
     />

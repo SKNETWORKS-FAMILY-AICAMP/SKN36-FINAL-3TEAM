@@ -1,5 +1,5 @@
-import type { Motion, MotionDetail } from '../../types/content'
-import { getErrorCode, request } from './client'
+import type { CueHint, Motion, MotionDetail } from '../../types/content'
+import { getErrorCode, request, useMock } from './client'
 
 // TODO(TEMP): 콘텐츠 API가 없는 동안 쓰는 테스트 동작. 확정된 동작 ID가 아님
 // .env.development.local에 VITE_USE_TEST_MOTION=true를 적은 컴퓨터에서만 보이고, 운영 빌드에는 들어가지 않습니다.
@@ -41,4 +41,15 @@ export function searchMotions(query: string): Promise<Motion[]> {
 
 export function getMotion(motionId: string): Promise<MotionDetail> {
   return request<MotionDetail>('GET', `/contents/${encodeURIComponent(motionId)}`)
+}
+
+/**
+ * 난이도별 예시 문장과 키워드. 준비되지 않았으면 null
+ * TODO(INTEGRATION): 회원용 콘텐츠 API가 큐잉 문장을 보내면 연결. 지금은 보내지 않아 Mock의 시안 예시만 있음
+ */
+export async function getCueHint(motionId: string): Promise<CueHint | null> {
+  // DEV를 여기에도 적어야 예시 문장이 운영 빌드에 들어가지 않습니다.
+  if (!import.meta.env.DEV || !useMock) return null
+  const { mockCueHints } = await import('../../mocks/practice')
+  return mockCueHints[motionId] ?? null
 }

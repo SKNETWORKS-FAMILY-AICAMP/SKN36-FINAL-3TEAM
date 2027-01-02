@@ -6,9 +6,11 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'id'> & {
   label: string
   hint?: string
   error?: string
+  /** 어느 칸이 틀렸는지 알 수 없을 때, 글 없이 테두리만 바꿉니다. */
+  invalid?: boolean
 }
 
-export default function TextField({ label, hint, error, ...props }: TextFieldProps) {
+export default function TextField({ label, hint, error, invalid = false, ...props }: TextFieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
@@ -20,7 +22,7 @@ export default function TextField({ label, hint, error, ...props }: TextFieldPro
       <input
         {...props}
         id={id}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error || invalid ? true : undefined}
         aria-describedby={describedBy || undefined}
       />
       {hint && <p id={hintId} className={styles.hint}>{hint}</p>}

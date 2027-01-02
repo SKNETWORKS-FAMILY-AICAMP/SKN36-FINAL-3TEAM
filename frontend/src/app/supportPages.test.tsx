@@ -35,7 +35,18 @@ it('도움말에서 질문을 보고 1:1 문의로 갈 수 있다', async () => 
   updateMockState(member)
   await openPage('/help')
   await screen.findByText('Where can I find my practice history?')
-  fireEvent.click(screen.getByRole('link', { name: '1:1 inquiries' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send an inquiry' }))
+  await waitForPath('/my/inquiries')
+})
+
+it('도움말에 내 최근 문의 2건과 답변을 보여 주고, 더 있으면 전체 보기로 간다', async () => {
+  updateMockState({
+    ...member,
+    inquiries: { student: [inquiry(3), inquiry(2), inquiry(1)] },
+  })
+  await openPage('/help')
+  await waitFor(() => expect(screen.getAllByText(/^Question /)).toHaveLength(2))
+  fireEvent.click(screen.getByRole('link', { name: 'See all' }))
   await waitForPath('/my/inquiries')
 })
 
@@ -63,7 +74,7 @@ it('연결이 끊기면 이유를 알리고 쓴 글을 남긴다', async () => {
   expect(screen.getByText('14 / 2000 characters')).toBeTruthy()
   await screen.findByText('No inquiries yet')
   updateMockState({ failure: 'network' })
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send an inquiry' }))
   await screen.findByText('Could not connect. Check your internet connection and try again.')
   expect(field.value).toBe('Draft question')
 })
@@ -71,7 +82,7 @@ it('연결이 끊기면 이유를 알리고 쓴 글을 남긴다', async () => {
 it('쓰던 글이 있으면 메뉴, 뒤로 가기, 새로고침 전에 묻고, 등록한 뒤에는 묻지 않는다', async () => {
   updateMockState(member)
   await openPage('/help')
-  fireEvent.click(await screen.findByRole('link', { name: '1:1 inquiries' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Send an inquiry' }))
   const field = await writeDraft()
   expect(asksOnReload()).toBe(true)
 
@@ -89,7 +100,7 @@ it('쓰던 글이 있으면 메뉴, 뒤로 가기, 새로고침 전에 묻고, �
 
   await openPage('/my/inquiries')
   await writeDraft()
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send an inquiry' }))
   await screen.findByText('Inquiry sent. You can read the reply here.')
   await waitFor(() => expect(asksOnReload()).toBe(false))
   fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
@@ -113,7 +124,7 @@ it('이용 중에 로그인이 끝나면 묻지 않고 첫 화면으로 보낸�
   await openPage('/my/inquiries')
   await writeDraft()
   updateMockState({ account: null })
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send an inquiry' }))
   await waitForPath('/')
   await screen.findByText(/You have been signed out/)
   expect(isAsking()).toBe(false)
@@ -127,7 +138,7 @@ it('문의를 보내는 중에 나가려고 하면 묻고, 등록되면 결과�
   vi.spyOn(await import('../services/api/support'), 'sendInquiry').mockReturnValue(new Promise((resolve) => {
     finish = () => resolve({ id: '1', body: 'Draft question', createdAt: '2026-12-29T00:00:00Z', answer: null })
   }))
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send an inquiry' }))
   fireEvent.click(screen.getByRole('link', { name: 'Practice' }))
   await screen.findByText('Still saving')
   await act(async () => finish())
@@ -155,17 +166,18 @@ it('상단 메뉴의 로그아웃은 처리하는 동안 한 번만 요청하고
   expect(button.disabled).toBe(false)
 })
 
-it('버튼이 비활성화되기 전에 겹쳐 눌러도 로그아웃은 한 번만 요청한다', async () => {
+it('설정의 로그아웃을 겹쳐 눌러도 한 번만 요청한다', async () => {
   updateMockState(member)
   await openPage('/settings')
   const auth = await import('../services/api/auth')
   let finish = () => {}
   const logout = vi.spyOn(auth, 'logout').mockReturnValue(new Promise((resolve) => (finish = resolve)))
-  fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
-  const buttons = screen.getAllByRole<HTMLButtonElement>('button', { name: 'Sign out' })
-  expect(buttons).toHaveLength(2)
-  // 한 번의 act 안에서는 화면이 다시 그려지지 않아 두 버튼 모두 아직 눌립니다.
-  act(() => [...buttons, ...buttons].forEach((button) => button.click()))
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name: /^Sign out/ })
+  // 한 번의 act 안에서는 화면이 다시 그려지지 않아 아직 눌립니다.
+  act(() => {
+    button.click()
+    button.click()
+  })
   expect(logout).toHaveBeenCalledTimes(1)
   await act(async () => finish())
   await waitForPath('/')

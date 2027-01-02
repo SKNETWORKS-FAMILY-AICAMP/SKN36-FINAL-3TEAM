@@ -1,4 +1,4 @@
-/* 599px 이하에서는 화면 전체를 쓰고, 그보다 넓으면 버튼 위에 작은 창으로 엽니다. */
+/* 모든 화면에서 버튼 위에 작은 창으로 엽니다. 뒤쪽 화면은 그대로 보입니다. */
 .launcher {
   position: fixed;
   right: var(--space-4);
@@ -6,27 +6,54 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
+  width: 4rem;
+  height: 4rem;
   padding: 0;
-  border: 0;
+  border: 2px solid var(--color-accent);
   border-radius: var(--radius-full);
-  background: var(--color-button);
-  color: var(--color-surface);
+  background: var(--color-surface);
   box-shadow: var(--shadow-popover);
   cursor: pointer;
 }
 
 .launcher:hover {
-  background: var(--color-button-hover);
+  border-color: var(--color-primary);
+}
+
+.mark {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50% 50% 50% 0.25rem;
+  background: var(--color-button);
+  color: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 800;
 }
 
 .panel {
   position: fixed;
-  inset: var(--visible-top, 0px) 0 auto;
-  height: var(--visible-height, 100dvh);
+  right: var(--space-4);
+  bottom: calc(6rem + var(--bottom-nav-height, 0px));
   z-index: 10;
+  width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  height: min(28rem, calc(var(--visible-height, 100dvh) - 7rem - var(--bottom-nav-height, 0px)));
+  container-type: size;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   background: var(--color-background);
+  box-shadow: var(--shadow-popover);
+}
+
+/* 키보드가 열리면 챗봇 버튼은 키보드 뒤에 있으므로 그 자리까지 씁니다. */
+.panel[data-keyboard] {
+  bottom: calc(var(--covered-bottom) + var(--space-2));
+  height: min(34rem, calc(var(--visible-height) - 1rem));
 }
 
 .panel:not([hidden]) {
@@ -42,10 +69,8 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: space-between;
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
 
 .close {
@@ -53,7 +78,7 @@
   place-items: center;
   width: var(--touch-size);
   height: var(--touch-size);
-  margin-left: calc(-1 * var(--space-3));
+  margin-right: calc(-1 * var(--space-3));
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
@@ -61,27 +86,17 @@
   cursor: pointer;
 }
 
-.closeIcon {
-  display: none;
-}
-
-.backIcon {
-  display: grid;
-}
-
 .manuals {
   display: flex;
   flex: none;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  padding: 0 var(--space-4) var(--space-2);
 }
 
 .manuals button {
   flex: 1;
   min-height: var(--touch-size);
-  border: 1px solid var(--color-button);
+  border: 2px solid var(--color-secondary);
   border-radius: var(--radius-full);
   background: var(--color-surface);
   color: inherit;
@@ -90,6 +105,7 @@
 }
 
 .manuals button[aria-pressed='true'] {
+  border-color: var(--color-button);
   background: var(--color-button);
   color: var(--color-surface);
   font-weight: 600;
@@ -110,6 +126,21 @@
   overscroll-behavior: contain;
 }
 
+.welcome {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  margin-block: auto;
+}
+
+.welcome p {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-weight: 600;
+}
+
 .hint {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -124,9 +155,8 @@
   justify-self: end;
   max-width: 85%;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
-  background: var(--color-button);
-  color: var(--color-surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0.25rem var(--radius-lg);
+  background: var(--color-secondary);
 }
 
 .answer {
@@ -134,19 +164,15 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0.25rem;
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .speaker {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.speaker svg {
-  color: var(--color-button);
 }
 
 .sources {
@@ -174,7 +200,7 @@
 .choices button {
   min-height: var(--touch-size);
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-button);
+  border: 2px solid var(--color-secondary);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: inherit;
@@ -184,8 +210,8 @@
   cursor: pointer;
 }
 
-.choices button:hover {
-  background: var(--color-background);
+.choices button:hover:enabled {
+  border-color: var(--color-primary);
 }
 
 .choices button:disabled {
@@ -200,15 +226,15 @@
   gap: var(--space-2);
   min-height: var(--touch-size);
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-button);
   border-radius: var(--radius-md);
+  background: var(--color-sand);
   font-weight: 600;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
 .motion:hover {
-  background: var(--color-background);
+  background: var(--color-selected);
 }
 
 .motion svg {
@@ -217,8 +243,7 @@
 
 .composer {
   flex: none;
-  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-3) var(--space-4) var(--space-3);
 }
 
 .inputBox {
@@ -226,8 +251,8 @@
   align-items: flex-end;
   gap: var(--space-2);
   padding: var(--space-1);
-  border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-lg);
+  border: 2px solid var(--color-border-input);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 
@@ -280,35 +305,46 @@
 
 @media (min-width: 600px) {
   .panel {
-    inset: auto var(--space-4) calc(5rem + var(--bottom-nav-height, 0px)) auto;
     width: 24rem;
-    height: min(34rem, calc(var(--visible-height, 100dvh) - 6rem));
-    overflow: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-popover);
   }
 
-  /* 키보드가 열리면 챗봇 버튼은 키보드 뒤에 있으므로 그 자리까지 씁니다. */
-  .panel[data-keyboard] {
-    bottom: calc(var(--covered-bottom) + var(--space-2));
-    height: min(34rem, calc(var(--visible-height) - 1rem));
+  .panel:not([data-keyboard]) {
+    height: min(34rem, calc(var(--visible-height, 100dvh) - 7rem));
   }
+}
 
+/* 휴대폰을 눕혀 키보드를 열면 창이 아주 낮아집니다. 대화가 보이도록 제목 자리에 교재 버튼을 두고,
+   입력칸은 한 줄로 줄입니다. 글자 수는 100자를 넘었을 때만 보여 줍니다. */
+@container (max-height: 20rem) {
   .header {
-    justify-content: space-between;
+    justify-content: flex-end;
+    padding-block: 0;
   }
 
-  .close {
-    order: 1;
-    margin: 0 calc(-1 * var(--space-3)) 0 0;
+  .header h2,
+  .count:not(.overLimit) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .closeIcon {
-    display: grid;
+  .manuals {
+    position: absolute;
+    inset: 0 4rem auto var(--space-4);
+    padding: 0;
   }
 
-  .backIcon {
-    display: none;
+  .conversation {
+    padding-block: var(--space-2) var(--space-1);
+  }
+
+  .composer {
+    padding-block: var(--space-1);
+  }
+
+  .inputBox textarea {
+    max-height: var(--touch-size);
   }
 }

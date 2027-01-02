@@ -1,0 +1,14 @@
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: var(--radius-full);
+  background: var(--color-sand);
+}
+
+.icon[data-failed='true'] {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}

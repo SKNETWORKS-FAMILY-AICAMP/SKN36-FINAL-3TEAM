@@ -45,19 +45,14 @@
     "deletionPending": "账户注销处理中",
     "help": "帮助与问答",
     "notFound": "找不到该页面",
-    "error": "出现问题"
+    "error": "出现问题",
+    "profile": "个人资料"
   },
   "start": {
-    "description": "借助 AI 反馈练习英语口令。",
+    "description": "用英语说出您的口令。\nRingRing 和您一起检查。",
     "action": "开始使用",
     "expired": "您已退出登录，请重新登录。",
-    "deletionRequested": "已收到您的注销申请。如需取消，请重新登录。",
-    "learn": "学习",
-    "learnDescription": "教材与专家视频",
-    "practise": "练习",
-    "practiseDescription": "录制自己的英语口令",
-    "improve": "提升",
-    "improveDescription": "查看个性化反馈"
+    "deletionRequested": "已收到您的注销申请。如需取消，请重新登录。"
   },
   "login": {
     "id": "ID",
@@ -70,17 +65,18 @@
     "google": "使用 Google 继续",
     "googleError": "Google 登录未完成，请重试。",
     "googleUnverified": "您的 Google 账号邮箱尚未验证。请先在 Google 完成验证，然后重试。",
-    "googleExternal": "目前无法使用此邮箱注册。请使用 Gmail 或 Google Workspace 账号，或联系 United Pilates。"
+    "googleExternal": "目前无法使用此邮箱注册。请使用 Gmail 或 Google Workspace 账号，或联系 United Pilates。",
+    "welcome": "欢迎回来"
   },
   "terms": {
     "header": "开始之前",
-    "description": "请先阅读文件再同意。两项必选内容都需要同意。",
+    "description": "请阅读两份文件，然后同意。",
     "terms": "使用条款",
     "privacy": "隐私声明",
     "required": "必选",
-    "open": "打开阅读",
+    "open": "打开",
     "openLabel": "打开{{title}}",
-    "note": "录音和外部 AI 处理的同意将在首次录音前单独征求。",
+    "note": "首次录音前，我们会另外征求录音和外部 AI 处理的同意。",
     "submit": "同意并继续",
     "agree": "同意",
     "changed": "文件内容已更新，请重新阅读。"
@@ -88,7 +84,6 @@
   "settings": {
     "upMember": "UP 会员",
     "googleMember": "Google 会员",
-    "preferences": "偏好设置",
     "valid": "同意状态：已同意",
     "none": "同意状态：尚未同意",
     "withdrawn": "同意状态：已撤回",
@@ -99,11 +94,15 @@
     "version": "版本：{{version}}",
     "withdraw": "撤回同意",
     "withdrawTitle": "要撤回录音与 AI 处理的同意吗？",
-    "withdrawDescription": "重新同意之前，您无法录音或获取 AI 反馈。正在进行的分析将会停止。"
+    "withdrawDescription": "重新同意之前，您无法录音或获取 AI 反馈。正在进行的分析将会停止。",
+    "account": "账户",
+    "consentDetail": "版本和日期，撤回",
+    "historyDetail": "分数和已保存的录音",
+    "helpDetail": "常见问题，一对一咨询",
+    "signOutDetail": "结束本次登录"
   },
   "deletion": {
-    "back": "返回首页",
-    "heading": "申请注销之前",
+    "heading": "要注销账户吗？",
     "policy": "您的账户和相关数据将按照已批准的删除政策处理。",
     "account": "账户信息",
     "recordings": "已保存的录音",
@@ -128,7 +127,8 @@
     "waiting": "正在等待删除。",
     "pending": "无法使用其他页面。开始删除之前可以取消。",
     "cancel": "取消注销",
-    "started": "删除已经开始，无法取消。"
+    "started": "删除已经开始，无法取消。",
+    "keep": "保留我的账户"
   },
   "error": {
     "required": "请填写此项。",
@@ -144,7 +144,10 @@
     "advanced": "高级",
     "beginnerHint": "示范句子",
     "intermediateHint": "仅关键词",
-    "advancedHint": "无提示"
+    "advancedHint": "无提示",
+    "beginnerDetail": "显示完整的示范句子。",
+    "intermediateDetail": "只显示关键词。",
+    "advancedDetail": "没有任何提示。"
   },
   "criterion": {
     "completeness": "口令完整度",
@@ -161,7 +164,6 @@
     "morning": "早上好，{{name}}",
     "afternoon": "下午好，{{name}}",
     "evening": "晚上好，{{name}}",
-    "greetingDescription": "准备好练习英语口令了吗？",
     "resume": "继续练习",
     "resumeAction": "继续",
     "resumeUnavailable": "无法加载动作信息，请稍后再试。",
@@ -169,7 +171,6 @@
     "firstDescription": "选择动作并录制您的英语口令。",
     "firstAction": "选择动作",
     "score": "我的分数",
-    "scoreNote": "AI 综合分数",
     "latest": "最近",
     "average": "近 5 次平均",
     "best": "最高",
@@ -183,8 +184,6 @@
     "seeAll": "查看全部"
   },
   "history": {
-    "heading": "全部练习",
-    "description": "按练习时间从新到旧显示。",
     "feedbackOnly": "仅反馈",
     "queued": "等待中",
     "processing": "分析中",
@@ -194,23 +193,22 @@
     "stop": "停止 {{name}} 的录音",
     "playError": "无法播放录音，请重试。",
     "emptyTitle": "还没有练习记录",
-    "emptyDescription": "录制第一段口令后会显示在这里。",
+    "emptyDescription": "完成第一次录音后，分数会显示在这里。",
     "more": "显示更多",
     "unknownMotion": "无法查看的动作",
-    "feedbackDescription": "选择一条记录查看转写和反馈。"
+    "cheer": "加油！",
+    "scoreError": "无法加载分数",
+    "noScore": "还没有分数"
   },
   "practice": {
     "choose": "选择动作",
-    "select": "选择此动作",
-    "empty": "没有可显示的动作"
+    "empty": "没有可显示的动作",
+    "today": "今天练习哪句口令？"
   },
   "record": {
     "whole": "完整动作",
     "chooseLevel": "选择难度",
-    "guide": "口令提示",
-    "beginnerGuide": "录音时会显示示范句子。",
-    "intermediateGuide": "录音时只显示关键词。",
-    "advancedGuide": "录音时没有提示。",
+    "guide": "录音时显示的内容",
     "start": "开始录音",
     "notFound": "无法查看此动作",
     "notFoundDescription": "请选择其他动作练习。",
@@ -220,17 +218,83 @@
     "recordingDescription": "我们会处理您的英语口令音频，以生成转写和反馈。",
     "ai": "外部 AI 处理",
     "aiDescription": "说明中写明处理目的、AI 供应商、处理地点和保存期限。",
-    "choices": "您的选择",
     "choicesDescription": "您可以在设置中撤回同意。录音后再选择是否保存音频。",
     "read": "阅读完整说明",
     "agree": "我已阅读并同意",
     "version": "同意文本版本：{{version}}",
-    "agreeAction": "同意并开始"
+    "agreeAction": "同意并开始",
+    "noHint": "没有提示，请用自己的话说。",
+    "hintPreparing": "尚未准备好。",
+    "notRecording": "预览画面：目前还不会录下您的声音。",
+    "time": "录音时间",
+    "begin": "录音",
+    "pause": "暂停",
+    "resume": "继续录音",
+    "readyStatus": "点击按钮开始，最长 {{seconds}} 秒",
+    "recordingStatus": "正在录音，最长 {{seconds}} 秒",
+    "pausedStatus": "已暂停",
+    "discard": "放弃",
+    "finish": "完成",
+    "keep": "保留",
+    "discardQuestion": "要放弃这段录音吗？",
+    "reviewTitle": "发送前先听一遍",
+    "reviewBubble": "不错！要听一遍吗？",
+    "timeUp": "已到 {{seconds}} 秒，录音结束。",
+    "playPreview": "播放我的录音",
+    "stopPreview": "停止播放我的录音",
+    "recordAgain": "重新录音",
+    "saveAndFeedback": "保存并获取反馈",
+    "saveHint": "音频会与转写和反馈一起保存。",
+    "feedbackOnly": "仅获取反馈",
+    "feedbackOnlyHint": "分析结束后会删除音频。",
+    "sending": "正在发送录音…",
+    "FILE_TOO_LARGE": "录音文件过大，请重新录音。",
+    "AUDIO_TOO_LONG": "录音超过 120 秒，请在 120 秒内重新录音。",
+    "INVALID_AUDIO": "无法读取录音，请重新录音。",
+    "notNow": "暂不录音",
+    "sameChoice": "我们无法确认录音是否已送达。请用相同的方式再次发送，不会重复保存。如需更改方式，请重新录音。"
+  },
+  "feedback": {
+    "notEvaluated": "示例结果：这不是 AI 对您口令的评价。",
+    "notFound": "找不到这次练习",
+    "notFoundDescription": "请在练习记录中选择其他记录。",
+    "analyzing": "正在检查您的口令…",
+    "transcribing": "转写录音内容",
+    "scoring": "为五个方面评分",
+    "analyzingHint": "您可以离开此页面，结果会显示在练习记录中。",
+    "unclearBubble": "抱歉，再说一次好吗？",
+    "unclear": "有关键词没听清",
+    "closer": "把手机拿近一点",
+    "closerDescription": "大约一掌的距离。",
+    "quiet": "找个安静的地方",
+    "quietDescription": "请暂时关掉音乐。",
+    "noScore": "暂无分数。",
+    "expires": "这段录音将于悉尼时间 {{time}} 删除。",
+    "noScoreSaved": "没有保存分数。",
+    "canRetry": "可以重新分析同一段录音。",
+    "analyzeAgain": "重新分析",
+    "in_progress": "正在分析，请稍候。",
+    "account_deletion": "无法重新分析这次练习。",
+    "consent_withdrawn": "您已撤回录音同意。请重新同意后再录音。",
+    "recording_expired": "录音已删除，请重新录音。",
+    "limit_reached": "重新分析次数已用完，请重新录音。",
+    "consent_outdated": "同意文本已更新，请先同意新文本。",
+    "cannotRetry": "无法重新分析这次练习。",
+    "aiScore": "AI 评分",
+    "high": "太棒了，{{name}}！",
+    "mid": "开头不错，{{name}}！",
+    "low": "再试一次吧，{{name}}！",
+    "myRecording": "您说的口令",
+    "trySaying": "试着这样说",
+    "related": "相关教材和视频",
+    "practiseAgain": "再次练习",
+    "other": "选择其他动作",
+    "closed": "您可以在练习记录中查看以往练习并播放已保存的录音。"
   },
   "help": {
     "empty": "暂无常见问题",
     "faq": "常见问题",
-    "more": "没有找到答案？"
+    "heading": "需要什么帮助？"
   },
   "content": {
     "source": "教材出处",
@@ -240,15 +304,17 @@
     "videoUnavailable": "此动作暂无视频。",
     "videoError": "无法播放该视频。",
     "captionsError": "无法加载英语字幕。",
-    "view": "查看动作",
-    "seeAll": "查看全部动作"
+    "seeAll": "查看全部动作",
+    "loadError": "无法加载动作",
+    "practise": "练习这个动作"
   },
   "search": {
     "resultFor": "“{{query}}”的搜索结果",
-    "noResults": "未找到搜索结果。",
-    "hint": "请输入动作的英文名称进行搜索。",
+    "noResults": "没有“{{query}}”的搜索结果",
+    "hint": "请检查拼写，或输入动作的英文名称进行搜索。",
     "tooLong": "搜索词最多 {{max}} 个字符。",
-    "clear": "清除搜索词"
+    "clear": "清除搜索词",
+    "movements": "动作"
   },
   "chat": {
     "open": "向 AI 提问",
@@ -301,7 +367,11 @@
     "leave": "离开",
     "savingTitle": "正在保存",
     "savingDescription": "现在离开将无法确认是否保存成功。如果保存失败，您填写的内容也会丢失。",
-    "wait": "继续等待"
+    "wait": "继续等待",
+    "recordingTitle": "要离开录音吗？",
+    "recordingDescription": "这段录音将会丢失。",
+    "recordingStay": "留下",
+    "sendingDescription": "现在离开将无法确认录音是否已发送，请稍后在练习记录中查看。"
   },
   "pager": {
     "label": "分页",
