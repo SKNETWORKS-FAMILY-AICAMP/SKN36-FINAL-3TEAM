@@ -453,7 +453,7 @@ PDF와 JSON은 `data/`에 보관하고 Git 커밋과 공개 이슈·PR에서는 
    uv run --locked python backend/manage.py load_manuals --mat "data/mat/파일.pdf" --reformer "data/reformer/파일.pdf"
    ```
 
-3. Ollama(`bge-m3:latest`)를 켜고 같은 명령 끝에 `--apply`를 붙여 저장합니다. 다시 실행하면 바뀐 글만 임베딩합니다.
+3. Ollama(`bge-m3:latest`)와 Neo4j를 켜고 아래의 [교재 판본 저장과 전환](#교재-판본-저장과-전환) 순서로 저장합니다. `load_manuals`는 확인만 하고 저장하지 않습니다.
 4. `backend/.env`에 `MEMBER_CHAT_RETRIEVAL=True`와 `OPENAI_API_KEY`를 적고 Django를 다시 켭니다. 기본 모델은 `gpt-6-luna`이며 `OPENAI_CHAT_MODEL`로 바꿀 수 있습니다. 키는 GitHub, 채팅, 화면 캡처에 남기지 않습니다.
 
 ### 저장하기 전에 바뀐 것 확인
@@ -466,7 +466,6 @@ uv run --locked python backend/manage.py compare_manuals --mat "data/mat/파일.
 
 - `--ids`는 승인된 동작 ID 기준표입니다. 엑셀에서 **CSV UTF-8(쉼표로 분리)** 로 저장하고 `data/`에만 둡니다.
 - DB 없이 기준표와만 비교하려면 `--no-db`를 붙입니다. 이때는 내용 비교와 동작 교체 확인을 하지 않습니다.
-- **`[저장 금지]`가 나오면 `load_manuals`로 저장하지 않습니다.** `load_manuals`는 동작 ID, 본문 참조 번호, 공통 안내를 교재 순서와 고정된 쪽으로 정해서, 순서가 바뀐 개정판에서는 다른 동작을 가리킵니다.
 
 | 기준표의 칸 | 내용 |
 |---|---|
@@ -488,6 +487,39 @@ uv run --locked python backend/manage.py compare_manuals --mat "data/mat/파일.
 | `[승인 대기 표시]`, `[검토 중인 문구]` | 교재에 남아 있는 표시의 쪽수와 동작 ID | 회원에게 공개하거나 외부 AI에 보내기 전에 확인 |
 
 사람이 정할 것이 남으면 명령이 오류로 끝납니다. 소제목 같은 구조가 다르거나 예전 스프링 예시가 있는 교재는 비교하지 않고 멈춥니다.
+
+### 교재 판본 저장과 전환
+
+`manual_revision`은 교재를 한 번 읽어 PostgreSQL(교재 글, 검색, 임베딩)과 Neo4j(챕터, 순서, 쪽수)에 함께 준비하고, 두 DB가 맞는지 확인한 뒤 전환합니다. 준비하는 동안에는 지금 쓰는 교재가 그대로 보입니다. Neo4j와 Ollama를 켜고 실행합니다.
+
+```powershell
+uv run --locked python backend/manage.py manual_revision register mat "data/mat/파일.pdf" --ids "data/motion_ids.csv" --edition "교재에 적힌 판본 이름"
+uv run --locked python backend/manage.py manual_revision list
+uv run --locked python backend/manage.py manual_revision prepare 1
+uv run --locked python backend/manage.py manual_revision activate 1
+```
+
+끝의 `1`은 `register`와 `list`가 알려 주는 판본 번호입니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `register` | `compare_manuals`와 같은 확인을 통과한 교재만 초안으로 저장. 같은 교재는 다시 만들지 않음 |
+| `prepare` | 필요한 글만 임베딩하고 Neo4j에 챕터와 순서를 저장한 뒤 두 DB를 대조 |
+| `activate` | 준비한 판본으로 전환. 바뀐 동작만 저장 |
+| `approve member`, `approve external-ai` | 기관이 승인한 사실을 따로 기록. 취소는 `--cancel` |
+| `reembed` | 임베딩 모델이 바뀌었을 때 사용 중인 판본을 다시 임베딩. 다 만든 뒤 한 번에 바꿈 |
+| `stop` | 준비를 그만둠 |
+
+- **실패하거나 중간에 꺼지면 같은 명령을 다시 실행합니다.** 만들어 둔 임베딩은 다시 쓰고, 지금 쓰는 교재는 바뀌지 않습니다. 같은 교재의 작업은 한 번에 하나만 실행됩니다.
+- **이전 판본으로 되돌리기**: `list`에서 `retired` 판본의 번호를 찾아 `prepare`, `activate`를 차례로 실행합니다. 임베딩을 보관하고 있어 새로 만들지 않습니다.
+- **챗봇은 찾은 교재 글을 OpenAI로 보냅니다.** 그래서 `approve external-ai`를 기록한 판본만 챗봇 검색에 들어갑니다. 승인을 취소하면 바로 빠지고, 그 교재의 질문에는 503으로 답합니다. 이미 챗봇이 쓰는 교재가 있으면 승인 전 판본으로는 전환하지 않습니다. 교재를 챗봇에서 빼려는 것이면 `--remove-from-chat`을 붙입니다. 회원 공개를 승인한 판본은 이때도 회원 공개 승인 전 판본으로 바꾸지 않습니다.
+- `approve member`는 기록만 합니다. 회원 화면에 교재 글을 보여 주는 기능을 만들 때 이 값을 확인해야 합니다.
+- Neo4j의 동작 이름, 영상, 큐잉, 공개 상태는 바꾸지 않습니다. 새 동작은 비공개로 추가합니다. 처음 연결할 때 이름이 교재와 다르면 멈추며, 관리자가 이름만 바꾼 같은 동작이면 `prepare 1 --same-motion mat-003`처럼 적습니다.
+- 교재를 저장하는 길은 이 명령 하나입니다. `load_manuals --apply`는 판본 확인과 승인을 거치지 않아 막았습니다. 예전에 그렇게 저장한 교재는 그대로 남고, `list`에 `[확인]`으로 표시됩니다.
+- 임베딩 모델의 파일이 바뀌면 글이 같아도 다시 임베딩합니다. 준비하는 도중에 바뀌면 그때 만들던 글은 저장하지 않고 멈춥니다. 준비한 뒤에 바뀌면 전환하지 않습니다.
+- 챗봇은 질문을 지금 켜진 모델로 임베딩합니다. **Ollama에서 모델을 새로 받았으면 `list`를 실행하고, `[확인]`이 나온 판본에 `reembed`를 실행합니다.** 챗봇이 이 차이를 스스로 확인하는 기능은 아직 없습니다.
+
+Neo4j 쿼리 테스트는 빈 시험용 Neo4j가 있을 때만 실행됩니다. `NEO4J_TEST_URI`와 `NEO4J_TEST_PASSWORD`를 정하고 `manage.py test contents.test_manual_load`를 실행합니다.
 
 ### 청킹 전략 비교
 

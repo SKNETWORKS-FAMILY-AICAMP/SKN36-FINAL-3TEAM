@@ -4,9 +4,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
 
-from contents.manual_revisions import (
-    RevisionError, activate, can_reuse_embeddings, mark_verified, start_preparing, stop_preparing,
-)
+from contents.manual_revisions import RevisionError, activate, mark_verified, start_preparing, stop_preparing
 from contents.models import ManualDocument, ManualRevision
 
 Status = ManualRevision.Status
@@ -85,19 +83,19 @@ class SwitchTests(TestCase):
         self.assert_state(Status.ACTIVE, Status.PREPARING, "old text")
         mark_verified(self.new.pk, MODEL)
         self.assert_state(Status.ACTIVE, Status.VERIFIED, "old text")
-        activate(self.new.pk, lambda revision: self.save_document("new text"))
+        activate(self.new.pk, lambda revision, current: self.save_document("new text"))
         self.assert_state(Status.RETIRED, Status.ACTIVE, "new text")
 
     def test_unverified_revision_cannot_be_used(self):
         for prepare in (lambda: None, lambda: start_preparing(self.new.pk)):
             prepare()
             with self.assertRaises(RevisionError):
-                activate(self.new.pk, lambda revision: self.fail("확인하지 않은 판본을 적용했다"))
+                activate(self.new.pk, lambda revision, current: self.fail("확인하지 않은 판본을 적용했다"))
         with self.assertRaises(RevisionError):
             mark_verified(self.new.pk, "")
 
     def test_failed_switch_keeps_old_revision_and_can_retry(self):
-        def fail(revision):
+        def fail(revision, current):
             self.save_document("half")
             raise OSError
 
@@ -105,7 +103,7 @@ class SwitchTests(TestCase):
         with self.assertRaises(OSError):
             activate(self.new.pk, fail)
         self.assert_state(Status.ACTIVE, Status.VERIFIED, "old text")
-        activate(self.new.pk, lambda revision: self.save_document("new text"))
+        activate(self.new.pk, lambda revision, current: self.save_document("new text"))
         self.assert_state(Status.RETIRED, Status.ACTIVE, "new text")
 
     def test_stopped_preparation_can_restart_or_be_dropped(self):
@@ -126,10 +124,10 @@ class SwitchTests(TestCase):
 
     def test_previous_revision_can_be_restored(self):
         self.prepare(self.new)
-        activate(self.new.pk, lambda revision: self.save_document("new text"))
+        activate(self.new.pk, lambda revision, current: self.save_document("new text"))
         self.prepare(self.old)
         self.assert_state(Status.VERIFIED, Status.ACTIVE, "new text")
-        activate(self.old.pk, lambda revision: self.save_document("old text"))
+        activate(self.old.pk, lambda revision, current: self.save_document("old text"))
         self.assert_state(Status.ACTIVE, Status.RETIRED, "old text")
 
     def test_approved_revision_is_not_replaced_by_unapproved_one(self):
@@ -137,12 +135,6 @@ class SwitchTests(TestCase):
         for name, label in (("member_approved_at", "회원 공개"), ("external_ai_approved_at", "외부 AI")):
             ManualRevision.objects.filter(pk=self.old.pk).update(**{name: timezone.now()})
             with self.subTest(name=name), self.assertRaisesMessage(RevisionError, label):
-                activate(self.new.pk, lambda revision: None)
+                activate(self.new.pk, lambda revision, current: None)
             ManualRevision.objects.filter(pk=self.new.pk).update(**{name: timezone.now()})
-        activate(self.new.pk, lambda revision: None)
-
-    def test_embeddings_are_reused_only_for_same_model(self):
-        self.assertTrue(can_reuse_embeddings("mat", MODEL))
-        for manual, model in (("mat", "bge-m3@sha256:bbb"), ("mat", ""), ("reformer", MODEL)):
-            with self.subTest(manual=manual, model=model):
-                self.assertFalse(can_reuse_embeddings(manual, model))
+        activate(self.new.pk, lambda revision, current: None)

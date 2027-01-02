@@ -28,7 +28,7 @@ def load(*manuals, embed=fake_embed, apply=True):
     pages = {"mat": mat_pages(), "reformer": reformer_pages()}
     output = io.StringIO()
     command = "contents.management.commands.load_manuals"
-    with patch.dict("contents.manual_parser.MANUALS", BOOKS), \
+    with patch.dict("contents.manual_parser.MANUALS", BOOKS), patch(f"{command}.CAN_SAVE", True), \
             patch(f"{command}.read_pdf", side_effect=lambda path: pages[path.name]), \
             patch(f"{command}.Path.is_file", return_value=True), patch(f"{command}.file_sha256", return_value="0" * 64), \
             patch(f"{command}.embed_texts", side_effect=embed) as embedder:

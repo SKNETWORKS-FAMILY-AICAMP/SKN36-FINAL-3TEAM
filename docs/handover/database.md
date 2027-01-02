@@ -30,7 +30,8 @@ erDiagram
 | `practice_recording` | 녹음 파일의 위치와 만료 시각. 파일은 DB에 없음 | 위와 같음 |
 | `practice_evaluationresult` | 점수, 항목별 이유, 고친 문장 | 위와 같음 |
 | `contents_faq` | FAQ. 영어 필수, 한국어·중국어는 선택 | `backend/contents/models.py` |
-| `contents_manual_revision` | 교재 판본. 추출 결과, 상태, 임베딩 모델, 회원 공개와 외부 AI 승인 시각. 아직 적재에 연결하지 않음 | `backend/contents/models.py` |
+| `contents_manual_revision` | 교재 판본. 추출 결과, 상태, 임베딩 모델, 회원 공개와 외부 AI 승인 시각. 저장하고 바꾸는 코드는 `backend/contents/manual_load.py` | `backend/contents/models.py` |
+| `contents_manual_embedding` | 교재 글의 임베딩 보관함. 모델과 버전, 글의 해시로 찾음. 글은 없음 | 위와 같음 |
 | `contents_inquiry` | 문의와 답변. 앱은 `inquiries` | `backend/inquiries/models.py` |
 | `django_session`, `usersessions_usersession` | 로그인 세션, 회원별 세션 목록 | Django, allauth |
 | `socialaccount_*`, `account_*` | Google 연결 정보와 이메일 | allauth |
@@ -150,6 +151,6 @@ dependencies = [
 ### AWS에 적용할 때
 
 - 빈 DB에는 `sudo up-deploy dev --migrate`로 다른 마이그레이션과 함께 적용됩니다.
-- `contents.0003`은 빈 테이블과 한글 설명만 추가합니다. 설명을 SQL로 넣어서 배포 도구가 `--reviewed`를 요구합니다.
+- `contents.0003`, `0004`는 빈 테이블과 한글 설명만 추가합니다. 설명을 SQL로 넣어서 배포 도구가 `--reviewed`를 요구합니다.
 - 이미 쓰는 DB에 `accounts.0011`을 적용할 때는 `--migrate --reviewed`가 필요하고 서버가 잠시 멈춥니다. 데이터와 구조를 바꾸지 않지만, 배포 도구는 SQL의 내용을 구분하지 않고 모두 확인하게 합니다.
 - 테이블의 주인인 `pilates_migrate`만 주석을 바꿀 수 있습니다. 이전 코드도 그대로 동작합니다.

@@ -47,7 +47,7 @@ accounts_user                       회원, 관리자
 - Google 로그인, 세션 테이블은 도구가 자동으로 만듭니다.
 - 수강생 코드, 결제는 만들지 않습니다. (✅)
 - 챗봇 교재는 pgvector를 켠 PostgreSQL의 `contents_manual_document`(내용), `contents_search_chunk`(검색용 글과 임베딩), `contents_document_alias`(이름), `contents_exercise_muscle`(근육), `contents_exercise_link`(동작 관계)에 저장합니다. (✅ `backend/contents/models.py`)
-- 교재의 판본과 승인 상태는 `contents_manual_revision`에 저장합니다. 회원 공개와 외부 AI 사용은 따로 승인하고, 사용 중인 판본을 둔 채 새 판본을 준비해 확인이 끝나면 전환합니다. (✅ `backend/contents/models.py`, 적재 연결은 아직 없음)
+- 교재의 판본과 승인 상태는 `contents_manual_revision`에 저장합니다. 회원 공개와 외부 AI 사용은 따로 승인하고, 사용 중인 판본을 둔 채 새 판본을 준비해 확인이 끝나면 전환합니다. 외부 AI 사용을 승인하지 않은 판본은 챗봇 검색 테이블에 넣지 않습니다. 임베딩은 `contents_manual_embedding`에 모델과 버전별로 보관합니다. (✅ `backend/contents/manual_load.py`)
 
 ## 2. 공통 규칙
 
