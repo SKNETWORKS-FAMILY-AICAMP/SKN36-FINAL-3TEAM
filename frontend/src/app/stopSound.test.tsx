@@ -77,8 +77,8 @@ it('이 탭에서 로그아웃하면 멈추고 다른 탭에도 알린다', asyn
   const heard = vi.fn()
   const tab = new BroadcastChannel('session')
   tab.onmessage = heard
-  fireEvent.click(document.querySelector('[aria-controls="account-menu"]')!)
-  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Sign out/ }))
   await waitForPath('/')
   expect(sound).toMatchObject({ playing: false, src: '' })
   await waitFor(() => expect(heard).toHaveBeenCalled())

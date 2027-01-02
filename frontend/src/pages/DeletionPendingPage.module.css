@@ -1,36 +1,35 @@
 .page {
-  max-width: 28rem;
-  margin: 0 auto;
+  --side: max(1.5rem, calc((100% - var(--auth-width) / var(--page-zoom)) / 2));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.375rem;
+  padding: 1.25rem var(--side) 2.5rem;
+  zoom: var(--page-zoom);
 }
 
-.content {
+.page > button:not(:first-child),
+.status {
+  width: 100%;
+}
+
+.status {
   display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-6);
+  gap: var(--space-4);
+  justify-items: center;
+  margin-block: auto;
   color: var(--color-text-muted);
   text-align: center;
 }
 
-.content h1 {
+.status h1 {
   color: var(--color-text);
+  font-size: 1.5rem;
 }
 
-.content button {
-  margin-top: var(--space-3);
-}
-
-.date {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  justify-self: center;
-  width: 4.75rem;
-  height: 4.75rem;
-  border-radius: var(--radius-full);
-  background: var(--color-error-bg);
-  color: var(--color-error);
+@media (max-width: 599px) {
+  .page {
+    --side: 1.75rem;
+  }
 }

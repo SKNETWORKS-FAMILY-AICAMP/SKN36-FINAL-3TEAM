@@ -12,15 +12,49 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* DeletionPendingPage의 로그아웃 버튼과 높이와 폭을 맞춥니다. */
+.pendingHeader {
+  --side: max(1.5rem, calc((100% - var(--auth-width) / var(--page-zoom)) / 2));
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 1.25rem var(--side) 0;
+  pointer-events: none;
+  zoom: var(--page-zoom);
+}
+
+.pendingHeader > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 599px) {
+  .pendingHeader {
+    --side: 1.75rem;
+  }
+}
+
 .main {
   flex: 1;
   width: 100%;
-  max-width: 72rem;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-5) var(--space-4) var(--space-7);
 }
 
+/* 버튼을 화면 아래에 두는 화면이라 남는 높이를 모두 씁니다. */
+.pending {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 @media (min-width: 600px) {
+  .pendingHeader {
+    min-height: 4.25rem;
+  }
+
   .header {
     padding: var(--space-4) var(--space-6);
   }

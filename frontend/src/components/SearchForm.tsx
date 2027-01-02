@@ -5,7 +5,7 @@ import { MAX_QUERY_LENGTH } from '../services/api/content'
 import Icon from './Icon'
 import styles from './SearchForm.module.css'
 
-export default function SearchForm({ outlined = false }: { outlined?: boolean }) {
+export default function SearchForm() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -29,7 +29,7 @@ export default function SearchForm({ outlined = false }: { outlined?: boolean })
       key={query}
       action="/search"
       role="search"
-      className={`${styles.search} ${outlined ? styles.outlined : ''}`}
+      className={styles.search}
       onSubmit={blockBlank}
     >
       <Icon name="search" size={20} />

@@ -33,7 +33,7 @@ export default function MemberPage() {
     <>
       <BackButton listPath="/members" />
       <h1 className={styles.name}>{getMemberName(data)}</h1>
-      <dl className={styles.details}>
+      <dl className={`${styles.details} card`}>
         {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
     </>

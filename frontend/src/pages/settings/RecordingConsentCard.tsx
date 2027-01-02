@@ -55,11 +55,11 @@ export default function RecordingConsentCard() {
   }
 
   if (consent.status === 'loading') {
-    return <div className={`${styles.card} ${styles.consent}`} role="status"><p>{t('status.loading')}</p></div>
+    return <div className={styles.consent} role="status"><p>{t('status.loading')}</p></div>
   }
   if (consent.status === 'error') {
     return (
-      <div className={`${styles.card} ${styles.consent}`}>
+      <div className={styles.consent}>
         <Notice kind="alert">{t(getLoadErrorKey(consent.code))}</Notice>
         <Button variant="secondary" onClick={consent.reload}>{t('action.retry')}</Button>
       </div>
@@ -68,7 +68,7 @@ export default function RecordingConsentCard() {
 
   const { valid, agreedAt, agreedVersion, withdrawnAt } = consent.data
   return (
-    <div className={`${styles.card} ${styles.consent}`}>
+    <div className={styles.consent}>
       <strong>{t(getStatusKey(consent.data))}</strong>
       {agreedAt && <p>{t('settings.agreedAt', { date: formatDate(agreedAt) })}</p>}
       {withdrawnAt && <p>{t('settings.withdrawnAt', { date: formatDate(withdrawnAt) })}</p>}

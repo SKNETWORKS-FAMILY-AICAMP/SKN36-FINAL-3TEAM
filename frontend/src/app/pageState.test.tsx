@@ -24,7 +24,7 @@ it('1:1 문의를 등록하면 새로고침 후에도 내 목록에 표시한다
   updateMockState({ account: 'up', agreed })
   await openPage('/my/inquiries')
   const field = await screen.findByRole('textbox', { name: 'Message' })
-  const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send inquiry' })
+  const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send an inquiry' })
   fireEvent.change(field, { target: { value: '   ' } })
   expect(send.disabled).toBe(true)
   fireEvent.change(field, { target: { value: 'My test inquiry' } })
@@ -181,7 +181,7 @@ it('콘텐츠 API가 없거나 오류가 나도 마이페이지와 연습 기록
     expect(screen.getByText('Best')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
     await act(() => router.navigate('/my/history'))
-    await screen.findByRole('heading', { name: 'All practices' })
+    await screen.findByRole('heading', { name: 'Practice history' })
     expect(screen.getAllByText(/^(mat|reformer)-00\d$/)).toHaveLength(20)
     expect(screen.queryByRole('alert')).toBeNull()
   }
@@ -215,7 +215,7 @@ it('연습 화면은 등록된 동작이 있는 기구를 먼저 보여 주고, 
   await screen.findByText('No movements to show')
   expect(pressedApparatus()).toBe('Mat')
   await act(() => router.navigate('/practice/record/reformer-001'))
-  await screen.findByRole('heading', { name: 'Footwork' })
+  await screen.findByText('Footwork, whole movement')
   await act(() => router.navigate(-1))
   await screen.findByText('No movements to show')
   expect(pressedApparatus()).toBe('Mat')
@@ -276,7 +276,7 @@ it('마이페이지와 연습 기록을 오갈 때 동작 목록을 1분 동안 
   await act(() => router.navigate('/my'))
   await screen.findByText('Best')
   await act(() => router.navigate('/my/history'))
-  await screen.findByRole('heading', { name: 'All practices' })
+  await screen.findByRole('heading', { name: 'Practice history' })
   expect(load).toHaveBeenCalledTimes(1)
 
   now.mockReturnValue(start + 61 * 1000)
@@ -296,7 +296,7 @@ it('동작 목록을 받지 못하면 남기지 않고 다음 화면에서 다�
   await act(() => router.navigate('/my'))
   await screen.findByText(/couldn't load this movement/)
   await act(() => router.navigate('/my/history'))
-  await screen.findByRole('heading', { name: 'All practices' })
+  await screen.findByRole('heading', { name: 'Practice history' })
   expect(load).toHaveBeenCalledTimes(2)
   await waitFor(() => expect(screen.queryByText(/^(mat|reformer)-00\d$/)).toBeNull())
 })
@@ -309,7 +309,7 @@ it('동작 목록이 남아 있어도 로그인이 끝나면 회원 화면을 �
   updateMockState({ account: null })
   await act(() => router.navigate('/my/history'))
   await waitForPath('/')
-  expect(screen.queryByRole('heading', { name: 'All practices' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Practice history' })).toBeNull()
 })
 
 it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 안내한다', async () => {
@@ -322,6 +322,45 @@ it('회원 기록을 불러오지 못하면 준비 중이 아니라 오류로 �
   )
   await act(() => router.navigate('/my'))
   await screen.findByRole('alert')
+})
+
+it('연습 기록의 점수 요약은 조회 실패와 점수가 없는 경우를 구분하고, 실패하면 다시 불러온다', async () => {
+  updateMockState({ account: 'up', agreed, hasPractice: true })
+  await openPage('/practice')
+  const { ApiError } = await import('../services/api/client')
+  const { router } = await import('./router')
+  const practice = await import('../services/api/practice')
+  const ready = await practice.getDashboard()
+  const load = vi.spyOn(practice, 'getDashboard')
+  load.mockRejectedValueOnce(new ApiError('SERVER_ERROR', 500))
+  load.mockResolvedValueOnce({ ...ready, latestScore: null, recentFiveAverage: null, highestScore: null })
+
+  await act(() => router.navigate('/my/history'))
+  expect((await screen.findByRole('alert')).textContent).toContain("couldn't load your scores")
+  await screen.findByRole('heading', { name: 'Practice history' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText('No scores yet')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('사이드 메뉴에서 현재 페이지는 한 곳에만 표시한다', async () => {
+  updateMockState({ account: 'up', agreed })
+  await openPage('/my')
+  const { router } = await import('./router')
+  for (const [path, name] of [
+    ['/my', 'My page'],
+    ['/my/history', 'Practice history'],
+    ['/settings', 'Settings'],
+    ['/help', 'Help & Q&A'],
+    ['/content', 'Contents'],
+  ]) {
+    await act(() => router.navigate(path))
+    await waitFor(() => {
+      const current = document.querySelectorAll('nav [aria-current="page"]')
+      expect([...current].map((link) => link.textContent)).toEqual([name])
+    })
+  }
 })
 
 it('Google 가입이 거절된 까닭을 세 언어로 안내하고, 모르는 값은 무시한다', async () => {
@@ -353,7 +392,7 @@ it('키워드 검색 결과에서 상세로 이동하며 일치 결과가 없으
   await waitForPath('/content/reformer-001')
 
   await openPage('/search?q=no-matching-motion')
-  await screen.findByText('No results found.')
+  await screen.findByText('No results for “no-matching-motion”')
 })
 
 it('도움말에서 FAQ 질문을 펼쳐 답변을 확인한다', async () => {
@@ -366,14 +405,14 @@ it('도움말에서 FAQ 질문을 펼쳐 답변을 확인한다', async () => {
 it('콘텐츠 출처 유무와 관계없이 같은 동작의 연습 링크를 표시한다', async () => {
   updateMockState({ account: 'up', agreed })
   await openPage('/content/reformer-001')
-  const practice = await screen.findByRole('link', { name: /^Practice ›$/ })
+  const practice = await screen.findByRole('link', { name: 'Practise this movement' })
   expect(practice.getAttribute('href')).toBe('/practice/record/reformer-001')
   expect(screen.queryByText(/Synthetic Reformer Manual/)).toBeNull()
 
   vi.stubEnv('VITE_CONTENT_DEMO_SOURCE', 'true')
   await openPage('/content/reformer-001')
-  await screen.findByText('Textbook source: Synthetic Reformer Manual · Demo v1 · Page(s) 3–4')
-  const withSource = await screen.findByRole('link', { name: /^Practice ›$/ })
+  await screen.findByText('Reformer · Textbook source: Synthetic Reformer Manual · Demo v1 · Page(s) 3–4')
+  const withSource = await screen.findByRole('link', { name: 'Practise this movement' })
   expect(withSource.getAttribute('href')).toBe('/practice/record/reformer-001')
 })
 
@@ -392,7 +431,7 @@ it('영상 상세에서 자막과 영어 스크립트를 제공하고 재생 오
   expect(await screen.findByText('English captions could not be loaded.')).toBeTruthy()
   fireEvent.error(video)
   expect(await screen.findByText('This video could not be played.')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Practice ›' }).getAttribute('href')).toBe('/practice/record/reformer-001')
+  expect(screen.getByRole('link', { name: 'Practise this movement' }).getAttribute('href')).toBe('/practice/record/reformer-001')
 
   await openPage('/content/mat-001')
   expect(await screen.findByText('There is no video for this movement yet.')).toBeTruthy()

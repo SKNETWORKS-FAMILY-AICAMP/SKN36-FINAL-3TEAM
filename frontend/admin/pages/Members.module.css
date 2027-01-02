@@ -1,19 +1,28 @@
+.back {
+  margin-bottom: var(--space-3);
+}
+
 .tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-3) 0 var(--space-4);
+  margin: var(--space-4) 0 var(--space-5);
 }
 
 .tabs a {
   display: grid;
   place-items: center;
   min-height: var(--touch-size);
-  border: 1px solid var(--color-button);
-  border-radius: var(--radius-md);
+  padding: 0 1.25rem;
+  border-radius: var(--radius-full);
   background: var(--color-surface);
-  font-weight: 600;
+  color: var(--color-text);
+  font-weight: 700;
   text-decoration: none;
+}
+
+.tabs a:hover {
+  background: var(--color-selected);
 }
 
 .tabs a[aria-current='page'] {
@@ -33,9 +42,9 @@
 
 .search input,
 .filter select {
-  min-height: 3rem;
+  min-height: 3.25rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-input);
+  border: 2px solid var(--color-border-input);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
@@ -50,7 +59,7 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .total {
@@ -59,12 +68,10 @@
   font-size: var(--text-sm);
 }
 
+/* 모바일은 한 건씩 쌓고, 넓은 화면은 표처럼 한 줄에 맞춥니다. */
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: var(--space-3);
   margin: 0;
-  padding: 0;
+  padding-block: var(--space-1);
   list-style: none;
 }
 
@@ -73,12 +80,13 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  padding: var(--space-4) 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+.cards li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .cards a {
@@ -89,12 +97,26 @@
   text-decoration: none;
 }
 
-/* 카드 전체를 누를 수 있게 합니다. */
+.cards li:hover a {
+  color: var(--color-button);
+}
+
+/* 한 줄 전체를 누를 수 있게 합니다. */
 .cards a::after {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   content: '';
+}
+
+@media (min-width: 768px) {
+  .cards li {
+    grid-template-columns: minmax(0, 1.6fr);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-4);
+    align-items: center;
+  }
 }
 
 .badge {
@@ -110,12 +132,23 @@
   overflow-wrap: anywhere;
 }
 
+/* 줄 간격은 그대로 두고 누르는 넓이만 넓힙니다. */
+.memberLink {
+  display: inline-block;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+}
+
+/* 이름과 값이 너무 멀어지지 않게 합니다. */
+.details,
+.items,
+.actions {
+  max-width: 48rem;
+}
+
 .details {
   margin: var(--space-4) 0 0;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  padding-block: var(--space-1);
 }
 
 .details > div {
@@ -150,21 +183,20 @@
 }
 
 .items ul {
-  display: grid;
-  gap: var(--space-2);
   margin: var(--space-3) 0 0;
-  padding: 0;
+  padding-block: var(--space-1);
   list-style: none;
+}
+
+.items li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .items li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  padding: var(--space-3) 0;
 }
 
 .items small {

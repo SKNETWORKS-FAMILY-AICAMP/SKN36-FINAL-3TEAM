@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import Button from '../../components/Button'
 import LoadError from '../../components/LoadError'
-import PageTitle from '../../components/PageTitle'
+import RingRingScene from '../../components/RingRingScene'
 import { LoadingView, MessageView } from '../../components/StatusView'
 import { getMotions } from '../../services/api/content'
 import { useLoad } from '../../services/useLoad'
@@ -32,13 +32,15 @@ export default function RecordPage() {
 
   function renderContent() {
     if (motions.status === 'loading') return <LoadingView />
-    if (motions.status === 'error') return <LoadError preparing code={motions.code} onRetry={motions.reload} />
+    if (motions.status === 'error') return <LoadError preparing code={motions.code} onRetry={motions.reload} picture={<RingRingScene motion="contentsError" />} />
 
     const motion = motions.data.find((item) => item.motionId === motionId)
     if (!motion) {
       return (
         <MessageView
           kind="empty"
+          heading="h1"
+          picture={<RingRingScene motion="noResult" />}
           title={t('record.notFound')}
           description={t('record.notFoundDescription')}
           action={<Button onClick={() => void navigate('/practice')}>{t('my.firstAction')}</Button>}
@@ -53,28 +55,27 @@ export default function RecordPage() {
           onChange={(next) => {
             // 주소가 바뀌기를 기다리지 않고 바로 표시합니다.
             setLevel(next)
-            setSearchParams({ level: next }, { replace: true })
+            setSearchParams({ level: next }, { replace: true, preventScrollReset: true })
           }}
           onStart={() => setSearchParams({ level, step: 'record' })}
         />
       )
     }
-    if (state.status !== 'member' || !state.info.recordingConsentValid) return <RecordingConsent />
+    if (state.status !== 'member' || !state.info.recordingConsentValid) return <RecordingConsent onCancel={() => setSearchParams({ level }, { replace: true })} />
 
     // TODO(INTEGRATION): 녹음·검토 기능이 만들어지면 여기에 연결하고 motion과 level 전달
     return (
       <MessageView
         kind="empty"
+        heading="h1"
+        picture={<RingRingScene />}
         title={t('status.preparingTitle')}
-        description={`${motion.name} · ${t(`level.${level}`)}`}
+        description={`${motion.name}, ${t(`level.${level}`)}`}
       />
     )
   }
 
   return (
-    <>
-      <PageTitle>{t('page.record')}</PageTitle>
-      {renderContent()}
-    </>
+    <div className="narrow">{renderContent()}</div>
   )
 }

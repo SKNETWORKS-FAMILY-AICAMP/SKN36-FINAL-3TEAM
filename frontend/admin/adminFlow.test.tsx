@@ -885,3 +885,35 @@ it('값이 없는(null) 글자 항목은 고치지 않았으면 보내지 않는
   await screen.findByText('콘텐츠를 저장했어요.')
   expect(sentChanges().at(-1)).toEqual({ name: 'Mine' })
 })
+
+it('문의에서 그 회원의 상세로 갔다가 보던 문의로 돌아온다', async () => {
+  await signIn()
+  press(screen.getByRole('link', { name: /^문의$/ }))
+  press(await screen.findByRole('link', { name: '문의 #1' }))
+  press(await screen.findByRole('link', { name: '3' }))
+  await screen.findByRole('heading', { name: 'member3@example.com' })
+  expect(window.location.pathname).toBe('/members/3')
+  expect(screen.queryByRole('button', { name: '목록으로' })).toBeNull()
+  await pressButton('이전 화면으로')
+  await screen.findByText('연습 기록은 어디서 확인할 수 있나요?')
+  expect(window.location.pathname).toBe('/inquiries/1')
+})
+
+it('없는 번호의 상세를 열면 안내를 화면 제목 하나로 보여 준다', async () => {
+  await signIn()
+  for (const path of ['/members/none', '/deletions/none', '/inquiries/99']) {
+    await openPage(path)
+    await screen.findByRole('heading', { level: 1, name: /정보를 찾을 수 없어요$/ })
+    expect(document.querySelectorAll('h1')).toHaveLength(1)
+  }
+})
+
+it('보던 쪽의 항목이 모두 없어졌으면 비었다고 하지 않고 첫 쪽으로 가게 한다', async () => {
+  await signIn()
+  await openPage('/deletions?status=received&page=2')
+  await screen.findByText('이 쪽에는 남은 항목이 없어요')
+  expect(screen.queryByText('탈퇴 요청이 없어요')).toBeNull()
+  await pressButton('첫 쪽으로')
+  await screen.findByRole('link', { name: 'member3@example.com' })
+  expect(window.location.search).toBe('?status=received&page=1')
+})

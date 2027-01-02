@@ -28,7 +28,7 @@ export default function OverviewPage() {
         <p>시드니 기준 <time dateTime={date}>{date}</time></p>
         <dl className={styles.metrics}>
           {metrics.map(([label, value, unit, link]) => (
-            <div key={label}>
+            <div key={label} className="card">
               <dt>{label}</dt>
               <dd>{value.toLocaleString('ko-KR')}{unit}</dd>
               {link && <dd className={styles.link}><Link to={link.to}>{link.text}<Icon name="chevron" size={18} /></Link></dd>}

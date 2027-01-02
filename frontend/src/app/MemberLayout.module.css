@@ -24,19 +24,65 @@
 }
 
 .content {
+  --page-side: clamp(1.25rem, 7.2vw, 1.75rem);
+  --narrow-width: 46rem;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 100dvh;
   padding-bottom: var(--bottom-nav-height);
 }
 
+.content > header,
 .main {
-  max-width: 72rem;
+  width: 100%;
+  max-width: calc(var(--page-width) + 2 * var(--page-side));
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) 6rem;
+  padding-inline: var(--page-side);
+}
+
+/* 남는 높이를 채워서, 화면이 버튼을 맨 아래에 둘 수 있게 합니다. */
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-block: var(--space-3) 6.5rem;
+}
+
+/* 좁은 본문은 시안처럼 태블릿과 웹에서 글자와 버튼까지 함께 키우고, 뒤로 가기나 검색도 본문에 맞춥니다. */
+.main > :global(.narrow) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  max-width: var(--narrow-width);
+  zoom: var(--page-zoom);
+}
+
+/* 녹음 화면은 시안에서도 키우지 않습니다. 한 화면에 모두 들어와야 합니다. */
+.content:has(:global(.actual-size)) {
+  --page-zoom: 1;
+  --narrow-width: 41rem;
+}
+
+/* 분석 중과 회원 탈퇴는 로그인 화면과 같은 폭입니다. */
+.content:has(:global(.form-width)) {
+  --narrow-width: calc(var(--auth-width) / var(--page-zoom));
+}
+
+.content:has(:global(.narrow)) > header {
+  max-width: calc(var(--narrow-width) + 2 * var(--page-side) / var(--page-zoom));
+  padding-inline: calc(var(--page-side) / var(--page-zoom));
+  zoom: var(--page-zoom);
 }
 
 /* 키보드로 옮겨 갈 때 상단 막대, 하단 탭, 챗봇 버튼에 가려지지 않는 곳까지 스크롤합니다. */
 .main :is(a, button, input, select, textarea) {
   scroll-margin-block: 8rem calc(var(--bottom-nav-height) + 6rem);
+}
+
+/* 챗봇 버튼이 없는 화면은 버튼 자리를 비우지 않습니다. */
+.layout:has(> .chatbot[hidden]) .main {
+  padding-bottom: 2.5rem;
 }
 
 .main:focus {
@@ -53,8 +99,8 @@
   background: var(--color-surface);
 }
 
-.railBrand,
-.sideBrand {
+.brand,
+.nav .links {
   display: none;
 }
 
@@ -80,7 +126,7 @@
   height: 100%;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
@@ -98,12 +144,12 @@
   border-radius: var(--radius-full);
 }
 
-.nav a[aria-current='page'] {
+.nav a[aria-current] {
   color: var(--color-button-hover);
 }
 
-.nav a[aria-current='page'] .navIcon {
-  background: var(--color-selected);
+.nav a[aria-current] .navIcon {
+  background: var(--color-secondary);
 }
 
 /* 글을 쓰는 동안 키보드 위에서 입력칸과 버튼을 가리지 않게 챗봇 버튼을 숨깁니다. Tab으로 옮겨 가면 다시 보입니다. */
@@ -111,13 +157,6 @@
   .layout:has(> .content :is(textarea, input:not([type='checkbox'], [type='radio'])):focus) > .chatbot > button {
     opacity: 0;
     pointer-events: none;
-  }
-}
-
-/* 챗봇이 화면을 덮은 동안에는 뒤쪽 화면으로 초점이 가지 않게 합니다. */
-@media (max-width: 599px) {
-  .layout:has(> .chatbot:not([hidden]) > section:not([hidden])) > :not(.chatbot) {
-    visibility: hidden;
   }
 }
 
@@ -138,10 +177,15 @@
     border-right: 1px solid var(--color-border);
   }
 
-  .railBrand {
-    display: flex;
-    justify-content: center;
+  .brand {
+    display: block;
     margin-bottom: var(--space-5);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .brand > span {
+    flex-direction: column;
   }
 
   .nav ul {
@@ -159,16 +203,29 @@
     border-radius: var(--radius-md);
   }
 
-  .nav a[aria-current='page'] {
+  .nav a[aria-current] {
     background: var(--color-selected);
   }
 
-  .nav a[aria-current='page'] .navIcon {
+  .nav a[aria-current] .navIcon {
     background: none;
   }
 
-  .main {
-    padding-inline: var(--space-6);
+  .content {
+    --page-side: var(--space-6);
+  }
+
+  .content:has(:global(.narrow)) {
+    --page-side: var(--space-5);
+  }
+}
+
+/* 웹의 검색칸은 본문이 넓은 화면에서 같은 크기입니다. */
+@media (min-width: 1024px) {
+  .content:not(:has(:global(.narrow))) > header:has([role='search']) {
+    max-width: calc((var(--page-width) + 2 * var(--page-side)) / var(--page-zoom));
+    padding-inline: calc(var(--page-side) / var(--page-zoom));
+    zoom: var(--page-zoom);
   }
 }
 
@@ -178,21 +235,31 @@
   }
 
   .nav {
+    display: flex;
+    flex-direction: column;
     padding: var(--space-5) var(--space-4);
   }
 
-  .railBrand {
-    display: none;
+  .brand {
+    margin-bottom: var(--space-6);
+    font-size: var(--text-md);
+    text-align: start;
   }
 
-  .sideBrand {
-    display: block;
-    margin-bottom: var(--space-6);
-    padding-left: var(--space-2);
+  .brand > span {
+    flex-direction: row;
   }
 
   .nav ul {
     gap: var(--space-1);
+  }
+
+  .nav .links {
+    display: flex;
+    gap: 0;
+    margin-top: auto;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
   }
 
   .nav a {
@@ -204,12 +271,23 @@
     font-size: var(--text-md);
   }
 
+  .nav .links a {
+    min-height: var(--touch-size);
+    font-size: var(--text-sm);
+  }
+
   .navIcon {
     width: auto;
     height: auto;
   }
 
-  .nav a:hover {
-    background: var(--color-background);
+  /* 아래쪽 링크가 보이는 웹에서는 지금 화면의 링크만 강조합니다. */
+  .nav a[aria-current='true'] {
+    background: none;
+    color: var(--color-text-muted);
+  }
+
+  .nav a:hover:not([aria-current='page']) {
+    background: var(--color-sand);
   }
 }

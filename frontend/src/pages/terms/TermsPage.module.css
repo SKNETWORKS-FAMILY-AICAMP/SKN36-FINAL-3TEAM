@@ -1,38 +1,21 @@
 .page {
+  --side: max(1.5rem, calc((100% - var(--auth-width) / var(--page-zoom)) / 2));
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: calc(100dvh / var(--page-zoom));
+  padding: 1rem var(--side) 2.5rem;
+  zoom: var(--page-zoom);
 }
 
 .header {
   display: flex;
-  align-items: center;
-  min-height: 3.875rem;
-  padding: 0 var(--space-1);
-  background: var(--color-surface);
-  font-size: 1.1875rem;
-  font-weight: 700;
-}
-
-.header button {
-  display: grid;
-  place-items: center;
-  width: var(--touch-size);
-  height: var(--touch-size);
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
 }
 
 .main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  width: 100%;
-  max-width: 35rem;
-  margin: 0 auto;
-  padding: var(--space-5) 1.25rem var(--space-6);
+  padding-top: var(--space-4);
 }
 
 .leave {
@@ -45,8 +28,25 @@
   font-size: var(--text-sm);
 }
 
+@media (max-width: 599px) {
+  .page {
+    --side: 1.75rem;
+  }
+}
+
+/* 태블릿과 웹은 분홍 카드가 화면 맨 위에 붙고, 뒤로 가기가 카드 안에 놓입니다. */
 @media (min-width: 600px) {
+  .page {
+    padding-block: 0 3rem;
+  }
+
+  .header {
+    position: absolute;
+    z-index: 1;
+    padding-top: 1.5rem;
+  }
+
   .main {
-    flex: none;
+    padding-top: 0;
   }
 }

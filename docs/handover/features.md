@@ -89,7 +89,7 @@
 |---|---|
 | `backend/practice/records.py` | 점수, 활동, 목록 계산. 쪽 나누기는 관리자 목록과 함께 `config/api.py`의 `make_page()` 사용 |
 | `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView`(재생 주소), `RecordingView`(소리) |
-| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 피드백 화면을 만들 때까지 기록에 링크를 두지 않으며, `feedback.ts`에서 켬 |
+| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 피드백 화면을 만들 때까지 기록에 링크를 두지 않으며, `feedback/path.ts`에서 켬 |
 | `frontend/src/session/stopSound.ts` | 소리 멈추기, 다른 탭에 알리기. **녹음을 재생하는 화면을 새로 만들면 `onStopSound`를 연결** |
 
 기준: [database.md](../policies/database.md) 6장
@@ -220,6 +220,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 - 회원 API가 보내는 것은 동작 ID, 이름, 기구입니다. 상세에서는 영상을 공개로 설정한 동작만 영상 주소, 자막 주소, 영어 스크립트도 보냅니다. 동작과 교재 출처를 모두 공개한 경우 회원 상세에 교재명·판본·쪽수를 제공합니다. 출처 공개 설정이 없으면 기본 비공개입니다.
 - 콘텐츠 목록과 연습 화면은 등록된 동작이 있는 기구를 먼저 보여 줍니다. 회원이 고른 기구는 주소의 `apparatus`에 남아 우선합니다.
 - 콘텐츠 목록은 전체 동작을 받은 뒤 화면에서 기구별로 거르고 12개씩 나눕니다. 쪽 번호는 주소의 `page`에 남습니다.
+- 상세나 연습에 다녀와서 뒤로 가면 보던 위치로 돌아갑니다. 목록을 다 불러온 뒤에 옮기며, 회원과 관리자 화면 모두 `frontend/src/components/KeepScroll.tsx`가 맡습니다. 새로고침한 뒤와 "더 보기"로 늘린 연습 기록에서는 되돌리지 않습니다.
 - 없거나 비공개인 동작의 주소를 열면 안내와 콘텐츠 목록 버튼을 보여 줍니다.
 - 검색은 동작 이름과 ID만 비교하므로 영어 이름으로 찾아야 합니다. 화면은 공백만 있는 검색을 막고, 검색어를 서버와 같은 200자까지 받습니다.
 - `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`가 모두 비어 있으면 로컬에서는 시험용 동작 1개가 나오고, 배포 서버에서는 503입니다. 일부만 있으면 어디서나 503입니다. `.env.example`에는 앞의 두 값이 적혀 있어, 그대로 복사하면 로컬도 503입니다.
@@ -241,6 +242,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 
 - 회원이 쓰던 문의가 있으면 메뉴 이동, 뒤로 가기, 새로고침, 로그아웃 전에 묻습니다. `frontend/src/components/useLeaveGuard.tsx`를 씁니다. 쓰던 글을 저장하지는 않으므로 로그인이 끝나면 사라집니다.
 - 고른 언어의 질문이나 답변이 비어 있으면 영어로 보여 줍니다.
+- 관리자의 문의 상세와 탈퇴 요청 상세에서 회원 번호를 누르면 그 회원의 상세로 갑니다.
 - 문의 하나에 답변은 한 번만 등록할 수 있습니다. 이미 답변했으면 409입니다.
 - FAQ를 지우는 API는 없습니다.
 - 관리자의 콘텐츠와 FAQ 화면은 `frontend/admin/pages/useEditor.ts`를 같이 씁니다. 고친 내용이 있거나 저장하는 중이면 나가기 전에 묻고, 저장이 끝나면 확인 창을 닫아 결과를 보여 줍니다. 중복 저장 방지, 저장 결과와 오류 표시, 목록 갱신도 여기서 처리하고, 입력 조건과 오류 문구는 각 화면이 정합니다.

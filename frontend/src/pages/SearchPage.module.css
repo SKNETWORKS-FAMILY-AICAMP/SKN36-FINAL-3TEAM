@@ -1,5 +1,19 @@
+.page {
+  gap: 1.375rem;
+}
+
+.page > h2 {
+  font-size: 1.0625rem;
+}
+
+.scene {
+  margin-top: auto;
+  padding-top: var(--space-5);
+  text-align: center;
+}
+
 @media (min-width: 600px) {
-  .mobileSearch {
+  .search {
     display: none;
   }
 }

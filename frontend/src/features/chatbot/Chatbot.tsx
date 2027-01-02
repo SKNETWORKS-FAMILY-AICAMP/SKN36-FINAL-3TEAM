@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import Button from '../../components/Button'
 import Icon from '../../components/Icon'
 import Notice from '../../components/Notice'
+import { RingRingFace } from '../../components/RingRing/RingRing'
+import RingRingScene from '../../components/RingRingScene'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { askQuestion, MAX_QUESTION_LENGTH, type ChatAnswer, type ChatContext, type Manual, type MotionLink } from '../../services/api/chat'
 import { getErrorCode } from '../../services/api/client'
@@ -79,12 +81,16 @@ function MotionLinks({ motions, onOpen }: { motions: MotionLink[]; onOpen: () =>
   )
 }
 
-/** 모바일에서는 챗봇이 화면 전체를 덮습니다. Chatbot.module.css와 같은 기준 */
-function isFullScreen() {
+/** 모바일에서는 작은 창도 화면을 많이 가립니다. */
+function isMobile() {
   return window.matchMedia('(max-width: 599px)').matches
 }
 
-export default function Chatbot() {
+/** 키보드가 열리는 입력칸 */
+const textFields = "textarea, input:not([type='checkbox'], [type='radio'])"
+
+/** screenKey: 화면을 옮길 때마다 바뀌는 값 */
+export default function Chatbot({ screenKey }: { screenKey?: string }) {
   const { t } = useTranslation()
   const getErrorMessage = useErrorMessage()
   const [isOpen, setIsOpen] = useState(false)
@@ -116,20 +122,31 @@ export default function Chatbot() {
     if (!isOpen) return
 
     const launcher = launcherRef.current
+    const panel = panelRef.current
     // 모바일에서는 열자마자 키보드가 화면을 가리지 않도록 입력칸 대신 창에 둡니다.
-    const target = isFullScreen() ? panelRef.current : inputRef.current
+    const target = isMobile() ? panel : inputRef.current
     target?.focus({ preventScroll: true })
 
-    // 뒤로 가기로 화면이 바뀌면, 화면을 덮고 있는 챗봇을 닫아 바뀐 화면을 보여 줍니다.
-    function handleBack() {
-      if (isFullScreen()) setIsOpen(false)
+    // 키보드를 쓰는 기기에서 뒤쪽 화면의 입력칸을 누르면, 키보드 위에 뜬 창이 그 칸을 가리지 않게 닫습니다.
+    function handleFocus({ target }: FocusEvent) {
+      const isOtherField = target instanceof Element && target.matches(textFields) && !panel?.contains(target)
+      if (isOtherField && window.matchMedia('(max-width: 599px), (pointer: coarse)').matches) setIsOpen(false)
     }
-    window.addEventListener('popstate', handleBack)
+    document.addEventListener('focusin', handleFocus)
     return () => {
-      window.removeEventListener('popstate', handleBack)
-      launcher?.focus({ preventScroll: true })
+      document.removeEventListener('focusin', handleFocus)
+      // 다른 입력칸으로 옮겨 가서 닫혔으면 초점을 가져오지 않습니다.
+      const { activeElement } = document
+      if (!activeElement?.matches(textFields) || panel?.contains(activeElement)) launcher?.focus({ preventScroll: true })
     }
   }, [isOpen])
+
+  // 뒤로 가기나 뒤쪽의 메뉴로 화면이 바뀌면, 화면을 가리는 챗봇을 닫아 바뀐 화면을 보여 줍니다.
+  const [lastScreenKey, setLastScreenKey] = useState(screenKey)
+  if (screenKey !== lastScreenKey) {
+    setLastScreenKey(screenKey)
+    if (isMobile()) setIsOpen(false)
+  }
 
   useVisibleArea(panelRef, isOpen)
 
@@ -159,7 +176,7 @@ export default function Chatbot() {
   }
 
   function handleLinkClick() {
-    if (isFullScreen()) setIsOpen(false)
+    if (isMobile()) setIsOpen(false)
   }
 
   return (
@@ -173,7 +190,8 @@ export default function Chatbot() {
         aria-controls="ringring-chat-panel"
         onClick={() => setIsOpen((wasOpen) => !wasOpen)}
       >
-        <Icon name="bot" />
+        <RingRingFace size={46} />
+        <span className={styles.mark} aria-hidden="true">?</span>
       </button>
 
       <section
@@ -188,11 +206,10 @@ export default function Chatbot() {
         }}
       >
         <div className={styles.header}>
-          <button className={styles.close} type="button" aria-label={t('action.close')} onClick={() => setIsOpen(false)}>
-            <span className={styles.backIcon}><Icon name="back" /></span>
-            <span className={styles.closeIcon}><Icon name="close" /></span>
-          </button>
           <h2 id="ringring-chat-title">RingRing AI</h2>
+          <button className={styles.close} type="button" aria-label={t('action.close')} onClick={() => setIsOpen(false)}>
+            <Icon name="close" />
+          </button>
         </div>
 
         <div className={styles.manuals} role="group" aria-label={t('chat.manual')}>
@@ -205,7 +222,12 @@ export default function Chatbot() {
         </div>
 
         <div ref={conversationRef} className={styles.conversation} role="log" aria-label={t('chat.conversation')} tabIndex={0}>
-          {messages.length === 0 && !isSending && <p className={styles.hint}>{t(manual ? 'chat.hint' : 'chat.chooseManual')}</p>}
+          {messages.length === 0 && !isSending && (
+            <div className={styles.welcome}>
+              <RingRingScene motion="chat" size={96} />
+              <p>{t(manual ? 'chat.hint' : 'chat.chooseManual')}</p>
+            </div>
+          )}
           {messages.map(({ question, sent, manual: asked, answer, sources, motionLinks, guide, choices, total }, index) => (
             <article key={index} className={styles.message}>
               <p className={`${styles.question} user-text`}>
@@ -213,7 +235,7 @@ export default function Chatbot() {
                 {question}
               </p>
               <div className={styles.answer}>
-                <strong className={styles.speaker}><Icon name="bot" size={20} />RingRing AI</strong>
+                <strong className={styles.speaker}><RingRingFace size={24} />RingRing AI</strong>
                 <p className="user-text">{guide
                   ? t(`chat.${guide === 'motionList' && total === motionLinks.length ? 'motionListAll' : guide}`, { shown: motionLinks.length, total })
                   : answer}</p>

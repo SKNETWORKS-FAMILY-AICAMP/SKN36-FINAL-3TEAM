@@ -1,47 +1,108 @@
-@media (min-width: 600px) {
-  .heading {
-    margin-top: var(--space-4);
-  }
+.page {
+  gap: 1.375rem;
 }
 
-.description {
-  color: var(--color-text-muted);
+.scores {
+  margin: 0;
   font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.scores dd {
+  margin: 0;
+}
+
+.scores dd:first-of-type {
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.scores dt:last-of-type,
+.scores dd:last-of-type {
+  display: inline-block;
+  margin-right: var(--space-1);
+}
+
+.scoreError {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  font-size: var(--text-sm);
+}
+
+.scoreError strong {
+  display: block;
+  font-size: var(--text-md);
+}
+
+/* 기록이 없을 때: 줄표만 있는 점수 카드, 가운데 RingRing, 아래 버튼 */
+.noScores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 1.375rem;
+  border-radius: 1.5rem;
+  background: var(--color-accent-card);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.noScores dd {
+  margin: 0;
+  font-size: 2.5rem;
+  line-height: 1.4;
+}
+
+.emptyView {
+  display: grid;
+  gap: 0.875rem;
+  justify-items: center;
+  margin-block: auto;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.emptyView h2 {
+  color: var(--color-text);
+  font-size: 1.5rem;
 }
 
 .list {
-  display: grid;
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-  padding: 0;
+  margin: 0;
+  padding-block: var(--space-1);
   list-style: none;
 }
 
-/* 링크가 있으면 카드 전체를 누를 수 있게 링크 영역을 넓히고, 재생 버튼은 그 위에 둡니다. */
+/* 줄 전체를 누를 수 있게 링크 영역을 넓히고, 재생 버튼은 그 위에 둡니다. */
 .list li {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 4.75rem;
+  padding: var(--space-2) 0;
 }
 
-.list li:has(a):hover {
-  border-color: var(--color-button);
+.list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.list li:hover a {
+  color: var(--color-button);
 }
 
 .text {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  line-height: 1.4;
 }
 
-.text a,
-.text strong {
+.text :is(a, strong) {
   color: var(--color-text);
   font-size: var(--text-md);
   font-weight: 700;
@@ -51,7 +112,7 @@
 .text a::after {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   content: '';
 }
 
@@ -64,28 +125,10 @@
   outline-offset: 2px;
 }
 
-.side {
-  display: grid;
-  align-content: space-between;
-  justify-items: end;
-  color: var(--color-button);
-}
-
-.result {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.result[data-done='true'] {
-  color: var(--color-button);
-  font-size: 1.1875rem;
-  font-weight: 700;
-}
-
 .actions {
   display: flex;
   align-items: center;
-  min-height: var(--touch-size);
+  color: var(--color-button);
 }
 
 .play {
@@ -124,13 +167,6 @@
 }
 
 .more {
-  display: flex;
+  align-self: center;
   min-width: 12rem;
-  margin: var(--space-4) auto 0;
-}
-
-@media (min-width: 900px) {
-  .list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

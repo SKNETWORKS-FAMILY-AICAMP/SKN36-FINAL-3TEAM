@@ -2,7 +2,7 @@
   "inquiry": {
     "title": "1:1 inquiries",
     "body": "Message",
-    "send": "Send inquiry",
+    "send": "Send an inquiry",
     "invalid": "Enter up to 2,000 characters.",
     "sent": "Inquiry sent. You can read the reply here.",
     "history": "My inquiries",
@@ -42,22 +42,17 @@
     "search": "Search",
     "settings": "Settings",
     "deleteAccount": "Delete account",
-    "deletionPending": "Account deletion in progress",
+    "deletionPending": "Your account is being deleted",
     "help": "Help & Q&A",
     "notFound": "Page not found",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "profile": "Profile"
   },
   "start": {
-    "description": "Practise English cueing with AI feedback.",
+    "description": "Say your cue in English.\nRingRing checks it with you.",
     "action": "Get started",
     "expired": "You have been signed out. Please sign in again.",
-    "deletionRequested": "Your deletion request was received. Sign in again if you want to cancel it.",
-    "learn": "Learn",
-    "learnDescription": "Manuals and expert videos",
-    "practise": "Practise",
-    "practiseDescription": "Record your own English cues",
-    "improve": "Improve",
-    "improveDescription": "Review personalised feedback"
+    "deletionRequested": "Your deletion request was received. Sign in again if you want to cancel it."
   },
   "login": {
     "id": "ID",
@@ -70,17 +65,18 @@
     "google": "Continue with Google",
     "googleError": "Google sign-in was not completed. Please try again.",
     "googleUnverified": "Your Google account's email is not verified. Verify it with Google, then try again.",
-    "googleExternal": "You can't join with this email yet. Use a Gmail or Google Workspace account, or contact United Pilates."
+    "googleExternal": "You can't join with this email yet. Use a Gmail or Google Workspace account, or contact United Pilates.",
+    "welcome": "Welcome back"
   },
   "terms": {
-    "header": "Before you start",
-    "description": "Read each document before agreeing. Both required items must be accepted.",
+    "header": "Before\nyou start",
+    "description": "Read both documents, then agree.",
     "terms": "Terms of use",
     "privacy": "Privacy notice",
     "required": "Required",
-    "open": "Open and read",
+    "open": "Open",
     "openLabel": "Open {{title}}",
-    "note": "Recording and external AI consent will be requested separately before your first recording.",
+    "note": "We ask about recording and external AI before your first recording.",
     "submit": "Agree & continue",
     "agree": "Agree",
     "changed": "The documents have been updated. Please read them again."
@@ -88,7 +84,6 @@
   "settings": {
     "upMember": "UP member",
     "googleMember": "Google member",
-    "preferences": "Preferences",
     "valid": "Consent status: accepted",
     "none": "Consent status: not given yet",
     "withdrawn": "Consent status: withdrawn",
@@ -99,11 +94,15 @@
     "version": "Version: {{version}}",
     "withdraw": "Withdraw consent",
     "withdrawTitle": "Withdraw recording & AI consent?",
-    "withdrawDescription": "You will not be able to record or get AI feedback until you agree again. Any analysis in progress will stop."
+    "withdrawDescription": "You will not be able to record or get AI feedback until you agree again. Any analysis in progress will stop.",
+    "account": "Account",
+    "consentDetail": "Version and date, withdraw",
+    "historyDetail": "Scores and saved audio",
+    "helpDetail": "FAQ, 1:1 inquiries",
+    "signOutDetail": "End this session"
   },
   "deletion": {
-    "back": "Back to start",
-    "heading": "Before you request deletion",
+    "heading": "Delete account?",
     "policy": "Your account and associated data will be handled according to the approved deletion policy.",
     "account": "Account information",
     "recordings": "Saved recordings",
@@ -128,7 +127,8 @@
     "waiting": "Waiting for deletion to start.",
     "pending": "Other pages are not available. You can cancel until deletion starts.",
     "cancel": "Cancel deletion",
-    "started": "Deletion has already started and can no longer be cancelled."
+    "started": "Deletion has already started and can no longer be cancelled.",
+    "keep": "Keep my account"
   },
   "error": {
     "required": "Fill in this field.",
@@ -144,7 +144,10 @@
     "advanced": "Advanced",
     "beginnerHint": "Model sentence",
     "intermediateHint": "Keywords only",
-    "advancedHint": "No hints"
+    "advancedHint": "No hints",
+    "beginnerDetail": "See a full model sentence.",
+    "intermediateDetail": "See keywords only.",
+    "advancedDetail": "No hints at all."
   },
   "criterion": {
     "completeness": "Cueing Completeness",
@@ -161,7 +164,6 @@
     "morning": "Good morning, {{name}}",
     "afternoon": "Good afternoon, {{name}}",
     "evening": "Good evening, {{name}}",
-    "greetingDescription": "Ready to practise your English cueing?",
     "resume": "Continue practice",
     "resumeAction": "Continue",
     "resumeUnavailable": "We couldn't load this movement. Please try again later.",
@@ -169,7 +171,6 @@
     "firstDescription": "Choose a movement and record your English cueing.",
     "firstAction": "Choose a movement",
     "score": "My score",
-    "scoreNote": "AI overall score",
     "latest": "Latest",
     "average": "Last 5 avg.",
     "best": "Best",
@@ -183,8 +184,6 @@
     "seeAll": "See all"
   },
   "history": {
-    "heading": "All practices",
-    "description": "Your practices, newest first.",
     "feedbackOnly": "Feedback only",
     "queued": "Waiting",
     "processing": "Analysing",
@@ -193,24 +192,23 @@
     "play": "Play recording of {{name}}",
     "stop": "Stop recording of {{name}}",
     "playError": "The recording could not be played. Please try again.",
-    "emptyTitle": "No practice records yet",
-    "emptyDescription": "Record your first cueing to see it here.",
+    "emptyTitle": "No practice yet",
+    "emptyDescription": "Your scores show up here after your first recording.",
     "more": "Show more",
     "unknownMotion": "Unavailable movement",
-    "feedbackDescription": "Select a record to review transcript and feedback."
+    "cheer": "You can do it!",
+    "scoreError": "We couldn't load your scores",
+    "noScore": "No scores yet"
   },
   "practice": {
     "choose": "Choose a movement",
-    "select": "Select movement",
-    "empty": "No movements to show"
+    "empty": "No movements to show",
+    "today": "What will you cue today?"
   },
   "record": {
-    "whole": "Whole movement",
+    "whole": "whole movement",
     "chooseLevel": "Choose a level",
-    "guide": "Cueing guide",
-    "beginnerGuide": "A model sentence is shown while you record.",
-    "intermediateGuide": "Only keywords are shown while you record.",
-    "advancedGuide": "You record without any hints.",
+    "guide": "What you will see",
     "start": "Start recording",
     "notFound": "This movement is not available",
     "notFoundDescription": "Choose another movement to practise.",
@@ -220,17 +218,19 @@
     "recordingDescription": "Your English cueing audio is processed to create a transcript and feedback.",
     "ai": "External AI processing",
     "aiDescription": "The notice explains the purpose, the AI provider, where it is processed and how long it is kept.",
-    "choices": "Your choices",
     "choicesDescription": "You may withdraw consent in Settings. Audio saving is selected after recording.",
     "read": "Read the full notice",
     "agree": "I have read and agree",
     "version": "Consent version: {{version}}",
-    "agreeAction": "Agree & start"
+    "agreeAction": "Agree & start",
+    "noHint": "No hints. Say it in your own words.",
+    "hintPreparing": "Not ready yet.",
+    "notNow": "Not now"
   },
   "help": {
     "empty": "No FAQs are available yet",
-    "faq": "Frequently asked",
-    "more": "Still need help?"
+    "faq": "Common questions",
+    "heading": "How can we help?"
   },
   "content": {
     "source": "Textbook source",
@@ -240,15 +240,17 @@
     "videoUnavailable": "There is no video for this movement yet.",
     "videoError": "This video could not be played.",
     "captionsError": "English captions could not be loaded.",
-    "view": "View movement",
-    "seeAll": "See all movements"
+    "seeAll": "See all movements",
+    "loadError": "We couldn’t load the movements",
+    "practise": "Practise this movement"
   },
   "search": {
     "resultFor": "Results for “{{query}}”",
-    "noResults": "No results found.",
-    "hint": "Search by the English name of a movement.",
+    "noResults": "No results for “{{query}}”",
+    "hint": "Check the spelling, or search by the English name of a movement.",
     "tooLong": "Search terms can be up to {{max}} characters.",
-    "clear": "Clear search"
+    "clear": "Clear search",
+    "movements": "Movements"
   },
   "chat": {
     "open": "Ask AI",

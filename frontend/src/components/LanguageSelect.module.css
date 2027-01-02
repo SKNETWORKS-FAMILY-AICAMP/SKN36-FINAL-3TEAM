@@ -2,21 +2,68 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
   color: var(--color-button);
 }
 
 .language select {
   min-height: var(--touch-size);
   border: 0;
-  border-radius: var(--radius-sm);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-button);
   font-weight: 600;
   cursor: pointer;
 }
 
+/* 줄 전체를 누르면 목록이 열리게 select를 투명하게 덮습니다. */
+.custom {
+  position: relative;
+  display: block;
+}
+
+.custom select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.custom:has(:focus-visible) {
+  border-radius: var(--radius-md);
+  outline: 3px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.custom option,
 .language option {
   color: var(--color-text);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.buttons button {
+  min-height: var(--touch-size);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.buttons button:hover,
+.buttons button[aria-pressed='true'] {
+  background: var(--color-surface);
 }
 
 .error {

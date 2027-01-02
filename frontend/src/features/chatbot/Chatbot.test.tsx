@@ -427,3 +427,27 @@ it('목록은 동작 링크와 전체 수로, 상관없는 질문은 할 수 있
   replies[3].resolve(reply(200, { code: 'MEDICAL', answer: 'Server fallback', sources: [] }))
   await screen.findByText('I can’t give advice about pain, injuries or health conditions.', { exact: false })
 })
+
+it('모바일에서 챗봇을 연 채 다른 입력칸으로 가면 닫고, 초점과 쓰던 질문을 유지한다', async () => {
+  updateMockState({ account: 'up', agreed: { terms: 'v1', privacy: 'v1' } })
+  await openPage('/my/inquiries')
+  const open = await screen.findByRole('button', { name: 'Ask AI' })
+  const other = await screen.findByRole('textbox', { name: 'Message' })
+  const media = vi.spyOn(window, 'matchMedia')
+  media.mockReturnValue({ matches: false } as MediaQueryList)
+
+  // 마우스를 쓰는 넓은 화면에서는 함께 쓸 수 있습니다.
+  fireEvent.click(open)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Question' })
+  fireEvent.change(field, { target: { value: 'My draft' } })
+  act(() => other.focus())
+  expect(open.getAttribute('aria-expanded')).toBe('true')
+
+  media.mockReturnValue({ matches: true } as MediaQueryList)
+  act(() => field.focus())
+  expect(open.getAttribute('aria-expanded')).toBe('true')
+  act(() => other.focus())
+  expect(open.getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(other)
+  expect(field.value).toBe('My draft')
+})

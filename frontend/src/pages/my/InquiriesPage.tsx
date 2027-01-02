@@ -6,7 +6,6 @@ import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
 import Pager from '../../components/Pager'
 import { LoadingView, MessageView } from '../../components/StatusView'
-import { formatDateTime } from '../../components/format'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { getErrorCode } from '../../services/api/client'
@@ -14,6 +13,7 @@ import { getInquiries, sendInquiry } from '../../services/api/support'
 import { useLoad } from '../../services/useLoad'
 import type { InquiryList as InquiryListData } from '../../types/support'
 import styles from './InquiriesPage.module.css'
+import InquiryItems from './InquiryItems'
 
 const MAX_LENGTH = 2000
 
@@ -53,9 +53,9 @@ export default function InquiriesPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} narrow`}>
       <PageTitle>{t('inquiry.title')}</PageTitle>
-      <form className={styles.form} onSubmit={submit}>
+      <form className={`${styles.form} card`} onSubmit={submit}>
         <label htmlFor="inquiry-body">{t('inquiry.body')}</label>
         <textarea
           id="inquiry-body"
@@ -93,30 +93,12 @@ export default function InquiriesPage() {
 }
 
 function InquiryList({ page, data, onMove }: { page: number; data: InquiryListData; onMove: (page: number) => void }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   if (data.total === 0) return <MessageView kind="empty" title={t('inquiry.empty')} />
 
   return (
     <>
-      <ul className={styles.list}>
-        {data.items.map(({ id, body, createdAt, answer }) => (
-          <li key={id}>
-            <div className={styles.meta}>
-              <time dateTime={createdAt}>{formatDateTime(createdAt, i18n.language)}</time>
-              <span className={styles.status} data-answered={answer !== null}>
-                {t(answer === null ? 'inquiry.pending' : 'inquiry.answered')}
-              </span>
-            </div>
-            <p className="user-text">{body}</p>
-            {answer !== null && (
-              <div className={styles.answer}>
-                <strong>{t('inquiry.answer')}</strong>
-                <p className="user-text">{answer}</p>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <InquiryItems items={data.items} />
       <Pager {...data} page={page} onMove={onMove} />
     </>
   )

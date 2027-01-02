@@ -14,7 +14,6 @@ export function useVisibleArea(ref: RefObject<HTMLElement | null>, active: boole
       // 손가락으로 확대한 동안에는 보이는 영역이 아니라 원래 크기에 맞춥니다.
       if (!element || !viewport || viewport.scale > 1) return
       const covered = document.documentElement.clientHeight - viewport.height - viewport.offsetTop
-      element.style.setProperty('--visible-top', `${viewport.offsetTop}px`)
       element.style.setProperty('--visible-height', `${viewport.height}px`)
       element.style.setProperty('--covered-bottom', `${Math.max(0, covered)}px`)
       // 주소창이 접히고 펴지는 정도의 변화는 키보드로 보지 않습니다.

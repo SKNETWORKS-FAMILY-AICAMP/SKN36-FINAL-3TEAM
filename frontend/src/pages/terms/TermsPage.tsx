@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useDocumentTitle } from '../../app/useRouteInfo'
-import Icon from '../../components/Icon'
+import BackTextButton from '../../components/BackTextButton'
 import LoadError from '../../components/LoadError'
 import { LoadingView } from '../../components/StatusView'
 import {
@@ -65,9 +65,9 @@ export default function TermsPage() {
       signIn(await completeGoogleSignup(i18n.language, consents))
       setSignup('none')
     } catch (error) {
-      // 가입 대기 시간이 지났으면 Google 로그인부터 다시 합니다.
+      // 가입 대기 시간이 지났으면 이유를 알리고 Google 로그인부터 다시 합니다.
       if (getErrorCode(error) !== 'INVALID_STATE') throw error
-      await navigate('/login', { replace: true })
+      await navigate('/login?error=google', { replace: true })
     }
   }
 
@@ -102,15 +102,12 @@ export default function TermsPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <button
-          type="button"
-          aria-label={t('action.back')}
+        <BackTextButton
           disabled={signup === 'loading'}
           onClick={() => void handleBack().catch(() => setSignup('error'))}
         >
-          <Icon name="back" />
-        </button>
-        <span>{t('terms.header')}</span>
+          {t('action.back')}
+        </BackTextButton>
       </header>
       <main className={styles.main}>{renderContent()}</main>
     </div>

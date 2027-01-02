@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import ContentDetailPage from '../pages/content/ContentDetailPage'
 import ContentsPage from '../pages/content/ContentsPage'
@@ -25,11 +26,10 @@ import MemberLayout from './MemberLayout'
 import PublicLayout from './PublicLayout'
 import type { RouteInfo } from './useRouteInfo'
 
-function page(path: string, info: RouteInfo, element = <PreparingPage />): RouteObject {
+function page(path: string, info: RouteInfo, element: ReactNode): RouteObject {
   return { path, element, handle: info }
 }
 
-// 화면을 만들면 PreparingPage 대신 그 화면을 넣습니다.
 // SessionGate는 회원 상태에 맞지 않는 화면을 열면 맞는 화면으로 보냅니다.
 const routes: RouteObject[] = [
   {
@@ -65,26 +65,27 @@ const routes: RouteObject[] = [
         element: <MemberLayout />,
         children: [
           page('/my', { titleKey: 'nav.my', section: 'my' }, <MyPage />),
-          page('/my/history', { titleKey: 'page.history', section: 'my', back: '/my' }, <HistoryPage />),
+          page('/my/history', { titleKey: 'page.history', headerKey: 'nav.my', section: 'my', back: '/my' }, <HistoryPage />),
           page('/content', { titleKey: 'nav.content', section: 'content' }, <ContentsPage />),
-          page('/content/:motionId', { titleKey: 'page.manual', section: 'content', back: '/content' }, <ContentDetailPage />),
+          page('/content/:motionId', { titleKey: 'page.manual', headerKey: 'nav.content', section: 'content', back: '/content' }, <ContentDetailPage />),
           page('/content/:motionId/video', { titleKey: 'page.manual', section: 'content', back: '/content' }, <Navigate to=".." relative="path" replace />),
           page('/practice', { titleKey: 'nav.practice', section: 'practice' }, <PracticePage />),
           page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }, <RecordPage />),
           // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
-          page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }),
-          page('/search', { titleKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
-          page('/my/inquiries', { titleKey: 'inquiry.title', section: 'my', back: '/settings' }, <InquiriesPage />),
-          page('/settings', { titleKey: 'page.settings', section: 'my', back: '/my' }, <SettingsPage />),
+          page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }, <PreparingPage />),
+          page('/search', { titleKey: 'page.search', headerKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
+          page('/my/inquiries', { titleKey: 'inquiry.title', headerKey: 'page.help', section: 'my', back: '/help' }, <InquiriesPage />),
+          page('/settings', { titleKey: 'page.settings', headerKey: 'page.profile', section: 'my', back: '/my' }, <SettingsPage />),
           page('/settings/delete-account', {
             titleKey: 'page.deleteAccount',
+            headerKey: 'page.settings',
             section: 'my',
             back: '/settings',
             hideMenu: true,
             beforeConsent: true,
             hideChatbot: true,
           }, <DeleteAccountPage />),
-          page('/help', { titleKey: 'page.help', section: 'my', back: '/my' }, <HelpPage />),
+          page('/help', { titleKey: 'page.help', headerKey: 'page.profile', section: 'my', back: '/settings' }, <HelpPage />),
         ],
       },
     ],

@@ -8,8 +8,7 @@
 
 | 위치 | 고칠 것 | 언제 |
 |---|---|---|
-| `src/app/AuthLayout.tsx` | 시작·로그인 그림(`src/assets/studio.svg`)을 실제 기구 사진으로 교체 | 사용이 허락된 사진을 받으면 |
-| `src/components/Brand.tsx` | 글자와 탭 아이콘(`public/favicon.svg`)을 로고로 교체 | 로고가 확정되면 |
+| `src/components/Brand.tsx` | 화면 시안의 임시 로고와 탭 아이콘(`public/favicon.svg`)을 확정된 로고로 교체 | 로고가 확정되면 |
 | `src/styles/tokens.css` | 상태 색상(성공, 주의, 오류) 교체 | 색상이 확정되면 |
 | `src/styles/tokens.css` | 글꼴 교체 | 글꼴이 확정되면 |
 | `src/pages/PreparingPage.tsx` | "준비 중" 화면 삭제 | 모든 화면을 만들면 |
@@ -34,9 +33,9 @@
 | `src/services/api/auth.ts` | 실제 Google 계정으로 로그인과 가입 확인 | Google 클라이언트를 받으면 |
 | `src/services/api/account.ts` | Google 회원의 탈퇴 코드를 실제 이메일로 확인 | AWS에 이메일 스택을 만들면 |
 | `src/app/router.tsx` | 분석 중에 메뉴 숨김 | 분석 상태 API가 확정되고 피드백 화면을 만들면. 지금 API는 개발용 |
-| `src/pages/my/feedback.ts` | 연습 기록에서 피드백 화면으로 연결. 값을 `true`로 바꾸면 링크와 안내 문구가 돌아옴 | 피드백 화면을 만들면 |
+| `src/pages/feedback/path.ts` | 연습 기록에서 피드백 화면으로 연결(`feedbackOpen`) | 피드백 화면을 만들면 |
 | `src/pages/record/RecordPage.tsx` | 녹음·검토 기능 연결. 최대 길이는 `src/types/practice.ts`의 `MAX_RECORDING_SECONDS` 사용 | 녹음·검토 기능이 만들어지면 |
-| `src/pages/record/LevelSelect.tsx` | 난이도에 맞는 예시 문장과 키워드 표시 | 회원용 콘텐츠 API가 큐잉 문장을 보내면. 지금은 보내지 않음 |
+| `src/services/api/content.ts` | 난이도에 맞는 예시 문장과 키워드(`getCueHint`). 지금은 Mock에서 시안의 예시 한 개만 보임 | 회원용 콘텐츠 API가 큐잉 문장을 보내면 |
 
 ## TODO(PENDING) 협의나 기관 승인 필요
 
@@ -59,6 +58,7 @@
 | `vite.admin.config.ts` | 관리자 웹 폴더와 배포 주소 | 팀에서 위치와 주소를 정하면 |
 | `admin/mocks/server.ts` | OTP 실패 횟수와 잠금 시간(지금은 5번, 5분). 5분 대기와 20번 잠금은 서버에만 있음 | 제한 기준이 확정되면 |
 | `admin/pages/DeletionPage.tsx` | 실제 서버에서도 삭제 처리 허용. 서버(`backend/accounts/admin_views.py`)와 함께 바꾸기 | 삭제·보관 기준이 승인되면 |
+| `src/pages/my/MyPage.tsx` | 시안의 "다음 동작" 추천 | 추천 기준과 응답이 정해지면 |
 | `src/pages/my/ActivityGrid.tsx` | 연습한 날의 시작일과 주 경계 | 기준이 확정되면 |
 | `src/pages/my/ResumeCard.tsx` | 이어서 할 동작이 없어졌을 때 처리 | 처리 방법이 확정되면 |
 

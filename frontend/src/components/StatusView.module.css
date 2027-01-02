@@ -8,6 +8,23 @@
   text-align: center;
 }
 
+/* RingRing이 나오는 회원 화면 (화면 시안 기준) */
+.withPicture {
+  flex: 1;
+  padding-inline: 0;
+}
+
+.withPicture > h2,
+.withPicture > h1 {
+  font-size: 1.5rem;
+}
+
+.withPicture > button {
+  width: 100%;
+  max-width: 46rem;
+  margin-top: var(--space-3);
+}
+
 .icon {
   display: grid;
   place-items: center;

@@ -6,6 +6,7 @@ import Checkbox from '../../components/Checkbox'
 import Icon from '../../components/Icon'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
+import RingRingScene from '../../components/RingRingScene'
 import TextField from '../../components/TextField'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { confirmIdentity, requestDeletion, sendDeletionCode } from '../../services/api/account'
@@ -98,16 +99,20 @@ export default function DeleteAccountPage() {
   }
 
   // TODO(PENDING): 삭제 항목과 안내 문구는 임시. 삭제·보관 기준이 승인되면 맞춰서 수정
-  const affected = [t('deletion.account'), t('deletion.recordings'), t('deletion.feedback')]
+  const affected = [
+    { icon: 'user', name: t('deletion.account') },
+    { icon: 'mic', name: t('deletion.recordings') },
+    { icon: 'document', name: t('deletion.feedback') },
+  ] as const
 
   return (
-    <form className={styles.page} noValidate onSubmit={(event) => void handleSubmit(event)}>
-      <PageTitle>{t('page.deleteAccount')}</PageTitle>
-      <h2>{t('deletion.heading')}</h2>
+    <form className={`${styles.page} narrow form-width`} noValidate onSubmit={(event) => void handleSubmit(event)}>
+      <div className={styles.scene}><RingRingScene motion="delete" size={160} /></div>
+      <PageTitle>{t('deletion.heading')}</PageTitle>
       <p className={styles.policy}>{t('deletion.policy')}</p>
-      <ul className={styles.affected}>
-        {affected.map((name) => (
-          <li key={name}><Icon name="document" size={20} />{name}</li>
+      <ul className={`${styles.affected} card`}>
+        {affected.map(({ icon, name }) => (
+          <li key={name}><span className={styles.icon}><Icon name={icon} size={20} /></span>{name}</li>
         ))}
       </ul>
       <Notice>{t('deletion.schedule')}</Notice>
@@ -117,7 +122,7 @@ export default function DeleteAccountPage() {
         onChange={(event) => setUnderstood(event.target.checked)}
       />
 
-      <h3>{t('deletion.identity')}</h3>
+      <h2>{t('deletion.identity')}</h2>
       {isGoogle && (
         <>
           {sentTo && (
@@ -159,10 +164,10 @@ export default function DeleteAccountPage() {
 
       {error && <Notice kind="alert">{error}</Notice>}
       <div className={styles.actions}>
-        <Button variant="secondary" disabled={submitting} onClick={() => void navigate('/settings', { replace: true })}>
-          {t('action.cancel')}
+        <Button disabled={submitting} onClick={() => void navigate('/settings', { replace: true })}>
+          {t('deletion.keep')}
         </Button>
-        <Button type="submit" variant="danger" disabled={!canSubmit} loading={submitting}>
+        <Button type="submit" variant="dangerOutline" disabled={!canSubmit} loading={submitting}>
           {t('deletion.request')}
         </Button>
       </div>

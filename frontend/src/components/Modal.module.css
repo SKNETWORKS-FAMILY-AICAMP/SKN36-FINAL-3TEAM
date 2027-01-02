@@ -3,7 +3,7 @@
   max-height: calc(100dvh - 2rem);
   padding: var(--space-5);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-popover);

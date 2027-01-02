@@ -63,7 +63,7 @@ it('바꾼 언어는 그 회원에게만 저장되고, 로그인 전에 고른 �
   await waitFor(() => expect(readMockState().language).toBe('zh'))
   await signOut('zh')
 
-  chooseLanguage('en')
+  fireEvent.click(screen.getByRole('button', { name: 'English' }))
   await screen.findByText(words.en.start)
   await signIn('korean')
   await screen.findByText(words.ko.my)

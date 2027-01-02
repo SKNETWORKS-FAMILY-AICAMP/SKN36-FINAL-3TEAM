@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
+import Brand from '../../src/components/Brand'
 import Button from '../../src/components/Button'
-import Icon from '../../src/components/Icon'
 import Notice from '../../src/components/Notice'
 import TextField from '../../src/components/TextField'
 import { getErrorCode } from '../../src/services/api/client'
@@ -50,30 +50,31 @@ export default function LoginPage() {
 
   return (
     <main className={styles.login}>
-      <span className={styles.icon}><Icon name="lock" size={32} /></span>
-      <h1>United Pilates AI</h1>
-      <p className={styles.description}>관리자 전용 로그인</p>
-      {state.status === 'guest' && state.notice && !error && <Notice>{noticeText[state.notice]}</Notice>}
+      <div className={`${styles.box} card`}>
+        <div className={styles.brand}><Brand /></div>
+        <h1>관리자 로그인</h1>
+        {state.status === 'guest' && state.notice && !error && <Notice>{noticeText[state.notice]}</Notice>}
 
-      <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
-        <TextField
-          label="이메일"
-          name="email"
-          type="email"
-          autoComplete="username"
-          error={missing.email ? '이메일을 입력해 주세요.' : undefined}
-        />
-        <TextField
-          label="비밀번호"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          error={missing.password ? '비밀번호를 입력해 주세요.' : undefined}
-        />
-        {error && <Notice kind="alert">{error}</Notice>}
-        <Button type="submit" loading={submitting}>다음</Button>
-      </form>
-      <p className={styles.note}>팀 전용 · 관리자 권한 확인 후 접속</p>
+        <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
+          <TextField
+            label="이메일"
+            name="email"
+            type="email"
+            autoComplete="username"
+            error={missing.email ? '이메일을 입력해 주세요.' : undefined}
+          />
+          <TextField
+            label="비밀번호"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            error={missing.password ? '비밀번호를 입력해 주세요.' : undefined}
+          />
+          {error && <Notice kind="alert">{error}</Notice>}
+          <Button type="submit" loading={submitting}>다음</Button>
+        </form>
+        <p className={styles.note}>팀 전용 · 관리자 권한 확인 후 접속</p>
+      </div>
     </main>
   )
 }

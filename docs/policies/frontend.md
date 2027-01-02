@@ -150,6 +150,7 @@ src/
 | `--color-accent` | `#F6C9C6` | 보조 강조 |
 | `--color-background` | `#FAF6F0` | 전체 배경 |
 | `--color-surface` | `#FFFFFF` | 카드 및 콘텐츠 |
+| `--color-sand` | `#F3E9DF` | 안내 카드, 아이콘 배경 |
 | `--color-text` | `#3F363A` | 제목 및 본문 |
 
 - 기본 버튼은 `--color-button`으로 통일합니다. 그 외 글자 색은 실제 화면에서 대비와 가독성을 검토한 뒤 확정합니다.

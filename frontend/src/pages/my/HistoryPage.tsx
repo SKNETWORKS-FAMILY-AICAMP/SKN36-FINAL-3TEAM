@@ -6,19 +6,21 @@ import Icon from '../../components/Icon'
 import LoadError from '../../components/LoadError'
 import Notice from '../../components/Notice'
 import PageTitle from '../../components/PageTitle'
-import { LoadingView, MessageView } from '../../components/StatusView'
-import { useDateFormat } from '../../components/format'
-import { useErrorMessage } from '../../components/useErrorMessage'
+import RingRingScene, { RingRingCard } from '../../components/RingRingScene'
+import { LoadingView } from '../../components/StatusView'
+import { formatScore, useDateFormat } from '../../components/format'
+import { getLoadErrorKey, useErrorMessage } from '../../components/useErrorMessage'
 import { getErrorCode } from '../../services/api/client'
-import { getAttempts } from '../../services/api/practice'
+import { getAttempts, getDashboard } from '../../services/api/practice'
 import { useLoad } from '../../services/useLoad'
 import { onStopSound } from '../../session/stopSound'
 import type { Motion } from '../../types/content'
 import type { AttemptList, AttemptSummary } from '../../types/practice'
+import { feedbackOpen, getFeedbackPath } from '../feedback/path'
+import AttemptBadge from './AttemptBadge'
 import styles from './HistoryPage.module.css'
 import PlayButton from './PlayButton'
 import { useAttemptText } from './attemptText'
-import { feedbackReady, getFeedbackPath } from './feedback'
 import { useMotions } from './useMotions'
 import { useRecordingPlayer } from './useRecordingPlayer'
 
@@ -41,23 +43,67 @@ export default function HistoryPage() {
     if (history.status === 'error') return <LoadError code={history.code} onRetry={history.reload} />
     if (history.data.total === 0) {
       return (
-        <MessageView
-          kind="empty"
-          title={t('history.emptyTitle')}
-          description={t('history.emptyDescription')}
-          action={<Button onClick={() => void navigate('/practice')}>{t('my.firstAction')}</Button>}
-        />
+        <>
+          <dl className={styles.noScores}>
+            <div><dt>{t('my.average')}</dt><dd>{formatScore(null)}</dd></div>
+            <div><dt>{t('my.best')}</dt><dd>{formatScore(null)}</dd></div>
+          </dl>
+          <div className={styles.emptyView}>
+            <RingRingScene motion="cheer" size={190} bubble={t('history.cheer')} />
+            <h2>{t('history.emptyTitle')}</h2>
+            <p>{t('history.emptyDescription')}</p>
+          </div>
+          <Button onClick={() => void navigate('/practice')}>{t('my.firstAction')}</Button>
+        </>
       )
     }
-    return <AttemptCards first={history.data} motions={motions.items} />
+    return (
+      <>
+        <ScoreCard />
+        <AttemptCards first={history.data} motions={motions.items} />
+      </>
+    )
   }
 
   return (
-    <>
+    <div className={`${styles.page} narrow`}>
       <PageTitle>{t('page.history')}</PageTitle>
       {renderContent()}
-    </>
+    </div>
   )
+}
+
+/** 점수 요약. 받지 못해도 아래 기록은 그대로 볼 수 있습니다. */
+function ScoreCard() {
+  const { t } = useTranslation()
+  const dashboard = useLoad(getDashboard)
+
+  function renderScores() {
+    if (dashboard.status === 'loading') return <p role="status">{t('status.loading')}</p>
+    if (dashboard.status === 'error') {
+      return (
+        <div className={styles.scoreError}>
+          <p role="alert">
+            <strong>{t('history.scoreError')}</strong>
+            {t(getLoadErrorKey(dashboard.code))}
+          </p>
+          <Button variant="secondary" onClick={dashboard.reload}>{t('action.retry')}</Button>
+        </div>
+      )
+    }
+    const { recentFiveAverage, highestScore } = dashboard.data
+    if (highestScore === null) return <p><strong>{t('history.noScore')}</strong></p>
+    return (
+      <dl className={styles.scores}>
+        <dt>{t('my.average')}</dt>
+        <dd>{formatScore(recentFiveAverage)}</dd>
+        <dt>{t('my.best')}</dt>
+        <dd>{formatScore(highestScore)}</dd>
+      </dl>
+    )
+  }
+
+  return <RingRingCard motion="history" tone="rose" size={110}>{renderScores()}</RingRingCard>
 }
 
 function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[] | null }) {
@@ -94,38 +140,32 @@ function AttemptCards({ first, motions }: { first: AttemptList; motions: Motion[
 
   return (
     <>
-      <h2 className={styles.heading}>{t('history.heading')}</h2>
-      <p className={styles.description}>{t(feedbackReady ? 'history.feedbackDescription' : 'history.description')}</p>
-
-      <ul className={styles.list}>
+      <ul className={`${styles.list} card`}>
         {attempts.map((attempt) => {
-          const { name, detail, result } = toText(attempt)
+          const { name, detail } = toText(attempt)
           const { attemptId } = attempt
           return (
             <li key={attemptId}>
+              <AttemptBadge {...attempt} />
               <div className={styles.text}>
-                <time dateTime={attempt.createdAt}>{toDate(attempt.createdAt)}</time>
-                {feedbackReady ? <Link to={getFeedbackPath(attemptId)}>{name}</Link> : <strong>{name}</strong>}
-                <small>{detail}</small>
+                {feedbackOpen ? <Link to={getFeedbackPath(attemptId)}>{name}</Link> : <strong>{name}</strong>}
+                <span><time dateTime={attempt.createdAt}>{toDate(attempt.createdAt)}</time>, {detail}</span>
               </div>
-              <div className={styles.side}>
-                <span className={styles.result} data-done={attempt.status === 'completed'}>{result}</span>
-                <span className={styles.actions}>
-                  {attempt.canPlay && (
-                    <PlayButton
-                      name={name}
-                      active={player?.attemptId === attemptId}
-                      loading={player?.attemptId === attemptId && player.loading}
-                      onPlay={() => {
-                        setError(null)
-                        void play(attemptId)
-                      }}
-                      onStop={stop}
-                    />
-                  )}
-                  {feedbackReady && <Icon name="chevron" size={20} />}
-                </span>
-              </div>
+              <span className={styles.actions}>
+                {attempt.canPlay && (
+                  <PlayButton
+                    name={name}
+                    active={player?.attemptId === attemptId}
+                    loading={player?.attemptId === attemptId && player.loading}
+                    onPlay={() => {
+                      setError(null)
+                      void play(attemptId)
+                    }}
+                    onStop={stop}
+                  />
+                )}
+                {feedbackOpen && <Icon name="chevron" size={20} />}
+              </span>
               {error?.attemptId === attemptId && (
                 <div className={styles.error}><Notice kind="alert">{error.message}</Notice></div>
               )}

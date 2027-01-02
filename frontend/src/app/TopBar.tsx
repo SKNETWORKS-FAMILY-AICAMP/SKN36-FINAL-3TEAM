@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { generatePath, Link, useParams } from 'react-router'
-import Brand from '../components/Brand'
+import { generatePath, Link, useLocation, useParams } from 'react-router'
+import BackTextButton from '../components/BackTextButton'
 import Icon from '../components/Icon'
 import LanguageSelect from '../components/LanguageSelect'
 import SearchForm from '../components/SearchForm'
@@ -19,9 +19,7 @@ function BackButton({ parent }: { parent: string }) {
   const params = useParams()
 
   return (
-    <button type="button" className={styles.back} aria-label={t('action.back')} onClick={() => goBack(generatePath(parent, params))}>
-      <Icon name="back" />
-    </button>
+    <BackTextButton onClick={() => goBack(generatePath(parent, params))}>{t('action.back')}</BackTextButton>
   )
 }
 
@@ -79,24 +77,32 @@ function AccountMenu() {
   )
 }
 
-export default function TopBar() {
+/**
+ * 통합검색과 프로필은 늘 위에 있고, 상위 화면이 있으면 앞에 뒤로 가기와 이름이 붙습니다.
+ * 모바일의 하위 화면은 좁아서 뒤로 가기와 이름만 보여 줍니다. title이 있으면 이름 대신 씁니다.
+ */
+export default function TopBar({ title, backOnly }: {
+  title: string
+  /** 녹음과 분석 중처럼 메뉴를 숨긴 화면. 뒤로 가기만 남깁니다. */
+  backOnly: boolean
+}) {
   const { t } = useTranslation()
   const info = useRouteInfo()
+  const { pathname } = useLocation()
 
-  // 뒤로 가기가 있는 화면: 모바일은 뒤로 가기와 이름, 태블릿·웹은 검색
   return (
-    <header className={`${styles.bar} ${info?.back ? styles.subPage : ''} ${info?.hideMenu ? styles.noMenu : ''}`}>
+    <header className={`${styles.bar} ${info?.back ? styles.subPage : ''}`}>
       {info?.back && (
-        <div className={styles.backTitle}>
-          <BackButton parent={info.back} />
-          <span aria-hidden="true">{t(info.titleKey)}</span>
-        </div>
-      )}
-      {!info?.hideMenu && (
         <>
-          <div className={styles.brand}><Brand /></div>
+          <BackButton parent={info.back} />
+          <span className={styles.title}>{title || (info.headerKey && t(info.headerKey))}</span>
+        </>
+      )}
+      {!backOnly && (
+        <>
           <div className={styles.search}><SearchForm /></div>
-          <AccountMenu />
+          {/* key를 바꿔서, 뒤로 가기처럼 메뉴를 누르지 않고 화면을 옮겨도 열린 메뉴를 닫습니다. */}
+          <AccountMenu key={pathname} />
         </>
       )}
     </header>

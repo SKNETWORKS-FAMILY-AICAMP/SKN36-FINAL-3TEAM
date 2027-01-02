@@ -1,51 +1,45 @@
+/* 모바일은 화면 너비, 태블릿과 웹은 가운데 한 줄. 글자와 버튼은 --page-zoom만큼 커집니다. */
 .layout {
-  min-height: 100dvh;
+  --side: max(1.5rem, calc((100% - var(--auth-width) / var(--page-zoom)) / 2));
+  position: relative;
+  min-height: calc(100dvh / var(--page-zoom));
+  zoom: var(--page-zoom);
 }
 
-.picture {
-  display: none;
-}
-
-.side {
+.header,
+.startHeader {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem var(--side) 0;
 }
 
-.header {
-  display: flex;
+/* 언어 버튼은 카드의 오른쪽 위에 놓입니다. */
+.startHeader {
   justify-content: flex-end;
-  padding: var(--space-3) var(--space-4);
 }
 
 .main {
   display: flex;
-  flex: 1;
   flex-direction: column;
+  min-height: inherit;
+}
+
+@media (max-width: 599px) {
+  .layout {
+    --side: 1.75rem;
+  }
+
+  .startHeader {
+    padding: 1.75rem 2.5rem 0;
+  }
 }
 
 @media (min-width: 600px) {
-  .layout {
-    display: grid;
-    grid-template-columns: 44fr 56fr;
-  }
-
-  .picture {
-    display: block;
-    position: sticky;
-    top: 0;
-    width: 100%;
-    height: 100dvh;
-    object-fit: cover;
-  }
-
-  .side {
-    width: 100%;
-    max-width: 26rem;
-    margin: 0 auto;
-  }
-
   .header {
-    padding-top: var(--space-6);
+    padding-top: 1.5rem;
   }
 }

@@ -1,4 +1,4 @@
-import type { Motion } from '../types/content'
+import type { CueHint, Motion } from '../types/content'
 import {
   criterionKeys,
   levels,
@@ -19,6 +19,11 @@ export const mockMotions: Motion[] = [
   { motionId: 'reformer-002', name: 'Hundreds (test only)', apparatus: 'reformer' },
   { motionId: 'reformer-003', name: 'Leg Circles (test only)', apparatus: 'reformer' },
 ]
+
+/** 화면 시안의 예시 문장. 승인된 교재 문장이 아님 */
+export const mockCueHints: Record<string, CueHint> = {
+  'mat-001': { sentence: 'Inhale for five counts, exhale for five counts.', keywords: ['inhale', 'exhale', 'five counts'] },
+}
 
 const TIME_ZONE = 'Australia/Sydney'
 const DAYS = 84

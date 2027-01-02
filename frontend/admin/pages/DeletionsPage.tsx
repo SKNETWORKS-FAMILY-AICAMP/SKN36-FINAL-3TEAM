@@ -2,12 +2,13 @@ import { useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import LoadError from '../../src/components/LoadError'
 import Pager from '../../src/components/Pager'
-import { LoadingView, MessageView } from '../../src/components/StatusView'
+import { LoadingView } from '../../src/components/StatusView'
 import { getDeletions } from '../adminApi'
 import { useTitle } from '../layout/useTitle'
 import { deletionStatusText, formatDateTime, getMemberName } from '../text'
 import type { DeletionStatus } from '../types'
 import styles from './Members.module.css'
+import EmptyPage from './EmptyPage'
 import SectionTabs from './SectionTabs'
 import { readPage } from './readPage'
 import { useAdminLoad } from './useAdminLoad'
@@ -27,11 +28,12 @@ export default function DeletionsPage() {
     if (deletions.status === 'loading') return <LoadingView />
     if (deletions.status === 'error') return <LoadError code={deletions.code} onRetry={deletions.reload} />
     const { items, total, pageSize } = deletions.data
-    if (items.length === 0) return <MessageView kind="empty" title="탈퇴 요청이 없어요" />
+    const move = (next: number) => setParams({ ...(status && { status }), page: String(next) })
+    if (items.length === 0) return <EmptyPage total={total} title="탈퇴 요청이 없어요" onFirst={() => move(1)} />
     return (
       <>
         <p className={styles.total}>{total}건</p>
-        <ul className={styles.cards}>
+        <ul className={`${styles.cards} card`}>
           {items.map((deletion) => (
             <li key={deletion.requestId}>
               <Link to={`/deletions/${encodeURIComponent(deletion.requestId)}`}>{getMemberName(deletion)}</Link>
@@ -47,7 +49,7 @@ export default function DeletionsPage() {
           page={page}
           pageSize={pageSize}
           total={total}
-          onMove={(next) => setParams({ ...(status && { status }), page: String(next) })}
+          onMove={move}
         />
       </>
     )

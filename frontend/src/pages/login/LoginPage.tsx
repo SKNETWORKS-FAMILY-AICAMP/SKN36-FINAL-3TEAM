@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import Button from '../../components/Button'
 import Notice from '../../components/Notice'
+import RingRingScene from '../../components/RingRingScene'
 import TextField from '../../components/TextField'
 import { useErrorMessage } from '../../components/useErrorMessage'
 import { login, startGoogleLogin } from '../../services/api/auth'
@@ -74,16 +75,18 @@ export default function LoginPage() {
     }
   }
 
+  const requiredError = (isMissing: boolean) => (isMissing ? t('error.required') : undefined)
+
   return (
-    <div className={styles.login}>
-      <p className={styles.brand}>{t('page.start')}</p>
-      <h1>{t('page.login')}</h1>
-
-      {state.status === 'guest' && state.notice === 'expired' && !errorCode && (
-        <Notice>{t('start.expired')}</Notice>
-      )}
-
+    <div className={styles.page}>
+      <div className={styles.hero}>
+        <RingRingScene motion={errorCode ? 'loginError' : 'login'} size={170} />
+        <h1>{t('login.welcome')}</h1>
+      </div>
       <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
+        {state.status === 'guest' && state.notice === 'expired' && !errorCode && (
+          <Notice>{t('start.expired')}</Notice>
+        )}
         <TextField
           label={t('login.id')}
           name="username"
@@ -91,7 +94,8 @@ export default function LoginPage() {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          error={missing.username ? t('error.required') : undefined}
+          invalid={errorCode === 'INVALID_CREDENTIALS'}
+          error={requiredError(missing.username)}
         />
         <TextField
           label={t('login.password')}
@@ -99,28 +103,31 @@ export default function LoginPage() {
           type="password"
           placeholder={t('login.passwordPlaceholder')}
           autoComplete="current-password"
-          error={missing.password ? t('error.required') : undefined}
+          invalid={errorCode === 'INVALID_CREDENTIALS'}
+          error={requiredError(missing.password)}
         />
-        <p className={styles.forgot}>{t('login.forgot')}</p>
         {errorCode && (
-          <Notice kind="alert">
+          <p className={styles.error} role="alert">
             {isGoogleError(errorCode) ? t(googleErrors[errorCode]) : toMessage(errorCode)}
-          </Notice>
+          </p>
         )}
-        <Button type="submit" loading={submitting} disabled={openingGoogle}>{t('login.submit')}</Button>
+        <p className={styles.forgot}>{t('login.forgot')}</p>
+        <Button type="submit" className={styles.submit} loading={submitting} disabled={openingGoogle}>
+          {t('login.submit')}
+        </Button>
       </form>
 
-      <p className={styles.divider}>{t('login.or')}</p>
+      <p className={styles.or}>{t('login.or')}</p>
       {/* TODO(LATER): WeChat, WhatsApp, LINE 연동을 시작하면 버튼 추가 */}
       <button
         type="button"
         className={styles.google}
+        aria-label={t('login.google')}
         disabled={submitting || openingGoogle}
         aria-busy={openingGoogle || undefined}
         onClick={() => void handleGoogle()}
       >
         <GoogleIcon />
-        {t('login.google')}
       </button>
     </div>
   )

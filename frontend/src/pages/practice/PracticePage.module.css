@@ -1,3 +1,7 @@
-.heading {
-  font-size: 1.125rem;
+.today {
+  max-width: 11em;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
 }

@@ -1,0 +1,57 @@
+/* 움직일 때 발밑이 비어 보이지 않게 바닥 그림자를 깔아 둡니다. */
+.scene {
+  --floor: var(--color-floor);
+  display: inline-grid;
+  justify-items: center;
+}
+
+.floor {
+  width: 78%;
+  height: 0.875rem;
+  margin-top: -0.5rem;
+  border-radius: 50%;
+  background: var(--floor);
+}
+
+/* 그림자보다 캐릭터가 앞에 옵니다. */
+.scene > :first-child {
+  position: relative;
+  z-index: 1;
+}
+
+/* 말풍선과 그 꼬리 */
+.pinkBubble > div > div,
+.pinkBubble > div > div::after {
+  background: var(--color-selected);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: 1.25rem;
+  border-radius: var(--radius-xl);
+}
+
+.rose {
+  background: var(--color-accent-card);
+}
+
+.rose .scene {
+  --floor: var(--color-floor-rose);
+}
+
+.soft {
+  background: var(--color-selected);
+}
+
+.sand {
+  background: var(--color-sand);
+}
+
+.soft .scene,
+.sand .scene {
+  --floor: var(--color-surface);
+}

@@ -19,6 +19,6 @@ export function useApparatusMotions() {
     motions,
     selected,
     items: motions.status === 'ready' ? motions.data.filter(({ apparatus }) => apparatus === selected) : [],
-    select: (apparatus: Apparatus) => setSearchParams({ apparatus }, { replace: true }),
+    select: (apparatus: Apparatus) => setSearchParams({ apparatus }, { replace: true, preventScrollReset: true }),
   }
 }
