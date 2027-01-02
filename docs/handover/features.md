@@ -89,14 +89,14 @@
 |---|---|
 | `backend/practice/records.py` | 점수, 활동, 목록 계산. 쪽 나누기는 관리자 목록과 함께 `config/api.py`의 `make_page()` 사용 |
 | `backend/practice/views.py` | `DashboardView`, `AttemptsView`, `RecordingUrlView`(재생 주소), `RecordingView`(소리) |
-| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 피드백 화면을 만들 때까지 기록에 링크를 두지 않으며, `feedback/path.ts`에서 켬 |
+| `frontend/src/pages/my` | 마이페이지와 기록 화면. 재생은 `useRecordingPlayer.ts`. 기록을 눌러 피드백 화면으로 가는 링크는 Mock에서만 있음(`feedback/path.ts`의 `feedbackOpen`) |
 | `frontend/src/session/stopSound.ts` | 소리 멈추기, 다른 탭에 알리기. **녹음을 재생하는 화면을 새로 만들면 `onStopSound`를 연결** |
 
 기준: [database.md](../policies/database.md) 6장
 
 ## 녹음 제출과 평가
 
-**개발용입니다.** 테스트 DB의 테스트 회원만 제출할 수 있고 나머지는 404입니다. 평가 결과는 `run_test_evaluation` 명령이 만드는 가짜 값입니다. 녹음 화면과 피드백 화면은 없고, 개발 화면(`/dev`)에서만 시험합니다.
+**개발용입니다.** 테스트 DB의 테스트 회원만 제출할 수 있고 나머지는 404입니다. 평가 결과는 `run_test_evaluation` 명령이 만드는 가짜 값입니다. 큐잉 연습 화면은 시작부터 피드백까지 있지만 **마이크와 평가는 연결하지 않았습니다.** 화면은 시간만 재고 안내 문구를 보여 주며, 배포한 사이트에서는 확인 화면까지만 가고 제출하지 않습니다.
 
 | 설계 | 이유 |
 |---|---|
@@ -121,6 +121,12 @@
 | `backend/practice/bucket_owner.py` | 버킷과 DB가 맞는지 확인 |
 | `clear_recordings`, `check_recording_storage` 명령 | 정리, 실제 S3 확인 |
 | `frontend/src/services/api/practice.ts`, `pages/dev/AttemptPanel.tsx` | API 호출, 개발용 확인 화면 |
+| `frontend/src/pages/record/connected.ts` | 마이크와 평가를 연결했는지 적는 곳. 둘 다 `false` |
+| `frontend/src/pages/record/useRecorder.ts` | 녹음 상태와 시간. 지금은 타이머만 있고, 마이크 녹음으로 바꿀 곳 |
+| `frontend/src/pages/record/useSubmitAttempt.ts` | 제출, 동의가 바뀌었을 때 처리. 결과를 모르면 같은 요청 번호와 같은 저장 선택으로만 다시 보냄 |
+| `frontend/src/pages/record`의 `RecorderView.tsx`, `ReviewView.tsx` | 녹음과 확인 화면. 모양만 맡고 API를 부르지 않음 |
+| `frontend/src/pages/feedback` | 분석 중, 결과, 잘 안 들림, 실패 화면. 상태를 다시 묻는 일은 `useAttempt.ts`. 결과 조회는 시험 회원만 되므로 실제 서버에서는 조회하지 않고 연습 기록으로 안내함. 여는 곳은 `path.ts` |
+| `frontend/src/app/useFocusMode.ts` | 녹음과 분석 중에 메뉴, 검색, 챗봇을 숨김. 상단에 동작 이름을 넣는 `useHeaderTitle`도 있음 |
 
 ```text
 제출 → 동의·형식 확인 → 임시 저장 → queued
@@ -146,7 +152,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 |---|---|
 | `backend/practice/audio.py` | `MAX_MS`. 서버 검증과 `models.py`의 DB 제약이 함께 씀 |
 | `backend/practice/migrations/` | `makemigrations practice`로 새 파일 추가. 빠뜨리면 자동 검사가 실패 |
-| `frontend/src/types/practice.ts` | `MAX_RECORDING_SECONDS`. Mock과 개발 화면이 씀. 녹음 화면을 만들 때도 이 값을 사용 |
+| `frontend/src/types/practice.ts` | `MAX_RECORDING_SECONDS`. Mock, 개발 화면, 녹음 화면이 씀 |
 | 정책 문서 | [backend.md](../policies/backend.md) 7장, [frontend.md](../policies/frontend.md) 7장 등 |
 
 **실제 STT와 AI 평가를 붙일 때**: 고른 STT가 120초 녹음을 한 번에 받는지 먼저 확인합니다. 분석 작업이 `start()`, `send()`, `save_result()`를 차례로 부릅니다. 점수나 상태를 DB에 직접 쓰지 않습니다. 함수의 역할과 상태는 [backend.md](../policies/backend.md) 6장에 있습니다.
@@ -281,4 +287,4 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 
 관리자 운영 현황은 `GET /api/v1/admin/overview`의 PostgreSQL 집계를 표시합니다. 활성 회원과 미답변 문의는 현재 건수이며, 신규 가입과 연습 제출은 시드니 기준 오늘의 건수입니다. AI/API 사용량과 비용은 계측 준비 중입니다. 회원과 문의 목록 API에는 활성 회원이나 미답변만 고르는 조건이 없어 카드에서 전체 목록으로 연결합니다.
 
-"준비 중"으로 나오는 화면은 회원 웹의 영상, 녹음 단계와 피드백입니다. 화면 주소는 `frontend/src/app/router.tsx`, `frontend/admin/router.tsx`에 있습니다.
+"준비 중"으로 나오는 것은 회원 웹의 영상입니다. 화면 주소는 `frontend/src/app/router.tsx`, `frontend/admin/router.tsx`에 있습니다.

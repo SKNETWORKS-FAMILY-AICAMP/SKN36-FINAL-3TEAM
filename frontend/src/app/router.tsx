@@ -5,12 +5,12 @@ import ContentsPage from '../pages/content/ContentsPage'
 import DeletionPendingPage from '../pages/DeletionPendingPage'
 import LoginPage from '../pages/login/LoginPage'
 import HelpPage from '../pages/HelpPage'
+import FeedbackPage from '../pages/feedback/FeedbackPage'
 import HistoryPage from '../pages/my/HistoryPage'
 import MyPage from '../pages/my/MyPage'
 import InquiriesPage from '../pages/my/InquiriesPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import PracticePage from '../pages/practice/PracticePage'
-import PreparingPage from '../pages/PreparingPage'
 import RecordPage from '../pages/record/RecordPage'
 import RouteErrorPage from '../pages/RouteErrorPage'
 import SearchPage from '../pages/SearchPage'
@@ -71,8 +71,7 @@ const routes: RouteObject[] = [
           page('/content/:motionId/video', { titleKey: 'page.manual', section: 'content', back: '/content' }, <Navigate to=".." relative="path" replace />),
           page('/practice', { titleKey: 'nav.practice', section: 'practice' }, <PracticePage />),
           page('/practice/record/:motionId', { titleKey: 'page.record', section: 'practice', back: '/practice', hideChatbot: true }, <RecordPage />),
-          // TODO(INTEGRATION): 분석 상태 API가 만들어지면 분석 중에는 메뉴 숨김
-          page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }, <PreparingPage />),
+          page('/practice/feedback/:attemptId', { titleKey: 'page.feedback', section: 'practice', back: '/practice' }, <FeedbackPage />),
           page('/search', { titleKey: 'page.search', headerKey: 'page.search', section: 'content', back: '/content' }, <SearchPage />),
           page('/my/inquiries', { titleKey: 'inquiry.title', headerKey: 'page.help', section: 'my', back: '/help' }, <InquiriesPage />),
           page('/settings', { titleKey: 'page.settings', headerKey: 'page.profile', section: 'my', back: '/my' }, <SettingsPage />),

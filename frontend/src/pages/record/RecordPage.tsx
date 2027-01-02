@@ -11,6 +11,7 @@ import { useSession } from '../../session/context'
 import { levels } from '../../types/practice'
 import LevelSelect from './LevelSelect'
 import RecordingConsent from './RecordingConsent'
+import RecordingStep from './RecordingStep'
 
 /** 난이도 선택 → 녹음 동의(없을 때만) → 녹음. 주소의 step=record가 녹음 단계입니다. */
 export default function RecordPage() {
@@ -62,17 +63,7 @@ export default function RecordPage() {
       )
     }
     if (state.status !== 'member' || !state.info.recordingConsentValid) return <RecordingConsent onCancel={() => setSearchParams({ level }, { replace: true })} />
-
-    // TODO(INTEGRATION): 녹음·검토 기능이 만들어지면 여기에 연결하고 motion과 level 전달
-    return (
-      <MessageView
-        kind="empty"
-        heading="h1"
-        picture={<RingRingScene />}
-        title={t('status.preparingTitle')}
-        description={`${motion.name}, ${t(`level.${level}`)}`}
-      />
-    )
+    return <RecordingStep motion={motion} level={level} />
   }
 
   return (

@@ -18,7 +18,7 @@ flowchart LR
 
 | 부분 | 기술 | 코드 | 상태 |
 |---|---|---|---|
-| 회원 웹 | React, TypeScript, Vite | `frontend/src` | 구현됨. 일부 화면은 "준비 중" |
+| 회원 웹 | React, TypeScript, Vite | `frontend/src` | 구현됨. 큐잉 연습은 화면만 있고 마이크와 평가는 연결 전 |
 | 관리자 웹 | 위와 같음. 별도 사이트로 빌드 | `frontend/admin` | 구현됨. 운영 현황은 PostgreSQL 집계 사용 |
 | API 서버 | Python 3.13, Django 5.2, Django REST Framework | `backend` | 구현됨 |
 | 회원·기록 DB | PostgreSQL 16 | `backend/*/models.py` | 구현됨 |
