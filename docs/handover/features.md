@@ -264,6 +264,8 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/manual_search.py` | 동작 이름 찾기, 벡터와 키워드 검색, 목록, 비슷한 동작 |
 | `backend/contents/manual_parser.py`, `backend/contents/manual_chunks.py` | 교재 PDF를 동작별로 나누고 청크 A/B/C를 만듦 |
 | `load_manuals`, `compare_chunking` 명령 | 교재 저장, 청킹 전략 비교 |
+| `backend/contents/manual_compare.py`, `compare_manuals` 명령 | 새 교재를 승인된 동작 ID, 저장된 교재와 비교. 저장하지 않음 |
+| `backend/contents/manual_ids.py`, `manual_reader.py` | 동작 ID 기준표 읽기, 개정판을 이름과 제목으로 읽고 참조·쪽·목차 확인 |
 | `frontend/src/features/chatbot` | 챗봇 화면. 화면 문구는 영어·한국어·중국어이고, 답변과 출처는 서버가 보낸 그대로 표시. 근거가 없거나 되물을 때(`code`)는 회원 언어로 안내하고 고를 버튼을 표시. 대화는 저장하지 않고, 로그아웃·로그인 만료·계정 변경 때 사라짐 |
 | `frontend/src/services/api/chat.ts` | 질문 전송, 응답 확인. 빈 답변은 오류로 처리하고, 형식이 맞지 않는 출처와 동작 링크는 화면에 보내지 않음 |
 | `backend/contents/reformer_search.py` | 개발용 `/api/chat/`. 로컬 교재 파일의 키워드 검색 |
@@ -271,6 +273,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/neo4j_ingestion.py`, `neo4j_vector_search.py` | 합성 데이터로 Neo4j 적재와 벡터 검색 확인 |
 
 - 교재 원본과 추출한 파일은 `data/`에만 두고 GitHub에 올리지 않습니다.
+- `load_manuals`는 동작 ID와 동작 간 연결을 교재 순서로 정합니다. 순서가 바뀐 개정판은 아직 저장할 수 없고, 저장해도 되는 교재인지 [`compare_manuals`](../../backend/README.md#저장하기-전에-바뀐-것-확인)로 먼저 확인합니다. 이름을 찾지 못한 동작에는 번호를 매기지 않고 사람에게 알립니다.
 - 나누는 방식의 비교 결과: [chunking-abc.md](../rag/chunking-abc.md), 이전 실험 [chunking.md](../rag/chunking.md). 실행 방법: [backend/README.md](../../backend/README.md)
 
 ## 화면 공통
