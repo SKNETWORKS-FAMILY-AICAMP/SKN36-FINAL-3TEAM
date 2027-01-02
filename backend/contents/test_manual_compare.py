@@ -383,9 +383,6 @@ class CommandTests(CompareTestCase):
         self.assertIn("[변경] mat-003: 쪽수", output)
         self.assertIn("새로 임베딩할 글 0/13개. 임베딩 모델이나 버전이 바뀌었으면 13개 모두", output)
         self.assertIn("CHECK ONLY", output)
-        # 비교는 통과해도 순서로 ID를 매기는 적재 명령에는 아직 쓸 수 없다.
-        self.assertIn("[저장 금지]", output)
-        self.assertNotIn("[저장 금지]", self.run_command(add_contents(mat_pages()))[0])
 
     def test_manual_text_is_not_printed(self):
         load("mat")

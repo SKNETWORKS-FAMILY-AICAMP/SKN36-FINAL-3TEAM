@@ -58,26 +58,25 @@ def mark_verified(revision_id, embedding_model):
 
 
 @transaction.atomic
-def activate(revision_id, replace_content):
+def activate(revision_id, replace_content, remove_from_chat=False):
     """확인을 마친 판본으로 전환한다.
 
-    replace_content(revision)가 검색에 쓰는 교재 글과 임베딩을 바꾼다. 같은 트랜잭션이라 실패하면 모두 이전 판본으로 남는다.
+    replace_content(revision, current)가 검색에 쓰는 교재 글과 임베딩을 바꾼다. current는 지금까지 쓰던 판본이거나 None이다.
+    같은 트랜잭션이라 실패하면 모두 이전 판본으로 남는다.
+    승인받은 판본은 승인 전 판본으로 바꾸지 않는다. 챗봇에서 교재를 빼겠다고 밝힌 때만 외부 AI 승인 없이 바꾼다.
     """
     revision, others = lock(revision_id, Status.VERIFIED)
     current = next((item for item in others if item.status == Status.ACTIVE), None)
-    for name, label in (("member_approved_at", "회원 공개"), ("external_ai_approved_at", "외부 AI 사용")):
-        if current and getattr(current, name) and not getattr(revision, name):
-            raise RevisionError(f"사용 중인 판본은 {label} 승인을 받았지만 새 판본은 아직입니다.")
+    if current and current.external_ai_approved_at and not revision.external_ai_approved_at and not remove_from_chat:
+        raise RevisionError(
+            "사용 중인 판본은 외부 AI 사용 승인을 받았지만 새 판본은 아직입니다. 승인을 기록하거나, "
+            "챗봇에서 이 교재를 빼려면 --remove-from-chat을 붙이세요.")
+    if current and current.member_approved_at and not revision.member_approved_at:
+        raise RevisionError("사용 중인 판본은 회원 공개 승인을 받았지만 새 판본은 아직입니다.")
     if current:
         current.status = Status.RETIRED
         current.save(update_fields=["status"])
     revision.status, revision.activated_at = Status.ACTIVE, timezone.now()
     revision.save(update_fields=["status", "activated_at"])
-    replace_content(revision)
+    replace_content(revision, current)
     return revision
-
-
-def can_reuse_embeddings(manual, embedding_model):
-    """지금 저장된 임베딩을 이 모델로 만들었는지. 기록이 없으면 다시 쓰지 않는다."""
-    return bool(embedding_model) and ManualRevision.objects.filter(
-        manual=manual, status=Status.ACTIVE, embedding_model=embedding_model).exists()

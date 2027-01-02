@@ -4,6 +4,8 @@ from django.conf import settings
 from neo4j import Query
 
 from .catalog import QUERY_SECONDS, catalog_session, catalog_transaction
+from .manual_catalog import revision_key
+from .models import ManualRevision
 
 
 PUBLIC_FIELDS = "motion { .name, .apparatus, motionId: motion.motion_id }"
@@ -31,6 +33,11 @@ RETURN {PUBLIC_FIELDS} AS item,
             THEN {{ title: motion.textbookTitle, edition: motion.textbookEdition,
                     pageStart: motion.sourcePageStart, pageEnd: motion.sourcePageEnd }}
        END AS source
+"""
+LIST_PUBLIC_IDS = """
+MATCH (book:ManualRevision)-[:HAS_CHAPTER]->(:Chapter)-[:HAS_MOTION]->(motion:ManagedContent {published: true})
+WHERE book.textbook_id IN $keys
+RETURN collect(DISTINCT motion.motion_id) AS ids
 """
 
 
@@ -66,3 +73,14 @@ def get_published(motion_id):
     if source := row["source"]:
         detail["source"] = source
     return detail
+
+
+def list_public_ids():
+    """회원에게 보여도 되는 동작 ID 전체. 콘텐츠와 챗봇이 같은 기준을 쓴다.
+
+    사용 중이고 회원 공개를 승인한 판본에 있으면서, 관리자가 공개한 동작이다. Neo4j를 쓸 수 없으면 503을 낸다.
+    """
+    revisions = ManualRevision.objects.filter(status="active", member_approved_at__isnull=False).defer("documents")
+    with catalog_session() as session:
+        query = Query(LIST_PUBLIC_IDS, timeout=QUERY_SECONDS)
+        return set(session.run(query, keys=[revision_key(item) for item in revisions]).single()["ids"])

@@ -51,7 +51,7 @@ class ManualRevision(models.Model):
     content_sha256 = models.CharField(max_length=64)
     documents = models.JSONField()
     status = models.CharField(max_length=10, choices=Status, default=Status.DRAFT)
-    # 이 값이 지금 쓰는 모델과 같을 때만 저장된 임베딩을 다시 쓴다.
+    # 검색에 쓰는 임베딩을 만든 모델과 버전. ManualEmbedding.model과 같은 값이다.
     embedding_model = models.CharField(max_length=200, blank=True)
     # 회원 공개와 외부 AI 사용은 따로 승인한다. 빈칸이면 승인 전이다.
     member_approved_at = models.DateTimeField(null=True, blank=True)
@@ -76,6 +76,21 @@ class ManualRevision(models.Model):
             models.CheckConstraint(
                 condition=~Q(status__in=["active", "retired"]) | Q(activated_at__isnull=False),
                 name="manual_revision_activated"),
+        ]
+
+
+class ManualEmbedding(models.Model):
+    """교재 글의 임베딩을 모델과 버전별로 보관한다. 준비하다 멈춰도 이어서 하고, 이전 판본으로 바로 되돌릴 수 있다."""
+
+    model = models.CharField(max_length=200)
+    text_sha256 = models.CharField(max_length=64)
+    embedding = VectorField(dimensions=1024)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "contents_manual_embedding"
+        constraints = [
+            models.UniqueConstraint(fields=["model", "text_sha256"], name="manual_embedding_unique_text"),
         ]
 
 

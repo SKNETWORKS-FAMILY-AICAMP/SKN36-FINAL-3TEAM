@@ -5,11 +5,12 @@ from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
-from .manual_chunks import STRATEGIES, build_chunks, render
+from .manual_chunks import render
 from .manual_ids import Known
-from .manual_parser import APPROVAL_STATUS, MOVEMENT, ManualError, normalize, parse_manual
+from .manual_parser import APPROVAL_STATUS, MOVEMENT, ManualError, normalize
 from .manual_reader import UNASSIGNED, read_manual
-from .models import ManualDocument, SearchChunk
+from .manual_store import chunk_texts, load_documents
+from .models import ManualDocument, ManualRevision, SearchChunk
 
 SIMILAR_NAME = 0.75
 # 같은 동작의 예전 판본과 최신 판본은 95% 이상, 서로 다른 동작은 가장 비슷한 짝도 75% 이하로 같았다.
@@ -37,24 +38,40 @@ class Comparison:
         return not (self.new or self.missing or self.conflicts)
 
 
+def to_known(item, called, links):
+    return Known(item.id, item.title, item.chapter, (item.page_start, item.page_end), item.kind, called,
+                 {name: getattr(item, name) for name in CONTENT}, tuple(sorted(links)))
+
+
 def read_saved(manual):
-    """지금 DB에 있는 교재 내용."""
-    found = ManualDocument.objects.filter(manual=manual).prefetch_related("links")
+    """지금 쓰는 교재 내용. 사용 중인 판본이 없으면 load_manuals로 저장한 내용"""
+    revision = ManualRevision.objects.filter(manual=manual, status="active").first()
+    if revision:
+        return [to_known(item, item.called, item.links) for item in load_documents(revision.documents)]
     saved = []
-    for item in found:
+    for item in ManualDocument.objects.filter(manual=manual).prefetch_related("links"):
         second = item.full_text.splitlines()[1:2]
         called = second[0].removeprefix("Also called: ") if second and second[0].startswith("Also called: ") else ""
-        saved.append(Known(
-            item.id, item.title, item.chapter, (item.page_start, item.page_end), item.kind, called,
-            {name: getattr(item, name) for name in CONTENT},
-            tuple(sorted((link.to_document_id, link.link_type, link.source_text) for link in item.links.all()))))
+        saved.append(to_known(
+            item, called, [(link.to_document_id, link.link_type, link.source_text) for link in item.links.all()]))
     return saved
 
 
-def compare(manual, pages, approved, saved, sha256=""):
+def read_past(manual):
+    """이전 판본에만 있는 동작의 마지막 내용. 쓰던 번호를 다른 동작에 다시 쓰는지 확인한다."""
+    past = {}
+    for rows in ManualRevision.objects.filter(manual=manual, status="retired").order_by(
+            "activated_at").values_list("documents", flat=True):
+        past |= {item.id: to_known(item, item.called, item.links)
+                 for item in load_documents(rows) if item.kind == "exercise"}
+    return list(past.values())
+
+
+def compare(manual, pages, approved, saved, sha256="", past=()):
     """새 교재를 승인된 ID(approved)와 저장된 교재(saved)에 대조한다.
 
     저장된 교재가 있으면 내용까지 비교하고, 없으면 기준표의 챕터와 쪽수만 비교한다.
+    past는 지금은 쓰지 않는 이전 판본의 동작이다. 번호를 다른 동작에 다시 쓰는 것만 확인한다.
     """
     if not approved:
         raise ManualError("비교할 기준이 없습니다. 동작 ID 기준표를 넣어 주세요.")
@@ -63,14 +80,15 @@ def compare(manual, pages, approved, saved, sha256=""):
     known = [*approved, *guides]
     documents, problems = read_manual(manual, pages, known)
     found, before = {item.id for item in documents}, {item.id: item for item in saved}
+    ever = {item.id: item for item in past} | before
     exercises = [item for item in known if item.kind == "exercise"]
     result = Comparison(documents, conflicts=problems)
     result.new = [item for item in documents if item.id.startswith(UNASSIGNED)]
     result.missing = [item for item in exercises if item.id not in found and not item.retired]
     result.pairs = pair_moved(result.new, result.missing, before)
     result.next_number = 1 + max((item.number for item in exercises), default=0)
-    result.conflicts += find_list_conflicts(documents, known, saved)
-    result.conflicts += find_replaced(documents, known, before, sha256)
+    result.conflicts += find_list_conflicts(documents, known, ever.values())
+    result.conflicts += find_replaced(documents, known, ever, sha256)
 
     basis = before or {item.id: item for item in known}
     for item in documents:
@@ -210,18 +228,9 @@ def pair_moved(new, missing, before):
 
 def count_embeddings(manual, documents):
     """(저장되지 않은 글의 수, 전체 글의 수). 임베딩 모델이 바뀌면 저장된 글도 모두 다시 임베딩해야 한다."""
-    texts = {text for item in documents for strategy in STRATEGIES for _, text in build_chunks(item, strategy)}
+    texts = set(chunk_texts(documents))
     saved = set(SearchChunk.objects.filter(document__manual=manual).values_list("content", flat=True))
     return len(texts - saved), len(texts)
-
-
-def loads_same(manual, pages, documents):
-    """지금의 load_manuals로 저장해도 ID, 연결, 공통 안내가 이 비교 결과와 같은지"""
-    try:
-        parsed = parse_manual(manual, pages)
-    except ManualError:
-        return False
-    return {item.id: item for item in parsed} == {item.id: item for item in documents}
 
 
 def list_chapters(documents):

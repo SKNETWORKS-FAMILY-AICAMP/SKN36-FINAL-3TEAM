@@ -5,7 +5,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.db import Error
 
-from contents.manual_compare import compare, count_embeddings, find_pending, list_chapters, loads_same, read_saved
+from contents.manual_compare import compare, count_embeddings, find_pending, list_chapters, read_past, read_saved
 from contents.manual_ids import read_approved
 from contents.manual_parser import MANUALS, ManualError, file_sha256, read_pdf
 
@@ -43,7 +43,7 @@ class Command(BaseCommand):
         try:
             pages, sha256 = read_pdf(path), file_sha256(path)
             saved = read_saved(manual) if use_db else []
-            result = compare(manual, pages, approved, saved, sha256)
+            result = compare(manual, pages, approved, saved, sha256, read_past(manual) if use_db else ())
             embeddings = count_embeddings(manual, result.documents) if use_db else None
         except ManualError as error:
             self.stdout.write(self.style.ERROR(f"멈춤: {error}"))
@@ -87,8 +87,6 @@ class Command(BaseCommand):
               f"없어짐 {len(result.missing)}개, 충돌 {len(result.conflicts)}개")
         if embeddings:
             write("새로 임베딩할 글 {0}/{1}개. 임베딩 모델이나 버전이 바뀌었으면 {1}개 모두".format(*embeddings))
-        if not loads_same(manual, pages, result.documents):
-            write(self.style.ERROR("[저장 금지] 지금의 load_manuals로 저장하면 동작 ID나 연결이 이 결과와 달라집니다."))
         marked, pending = find_pending(pages, result.documents)
         if marked:
             write(self.style.WARNING(f"[승인 대기 표시] {', '.join(map(str, marked))}쪽"))

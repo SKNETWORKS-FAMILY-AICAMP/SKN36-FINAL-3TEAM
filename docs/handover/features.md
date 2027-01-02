@@ -212,7 +212,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | 코드 | 하는 일 |
 |---|---|
 | `backend/contents/catalog.py`, `admin_catalog.py` | Neo4j 연결, 관리자 등록·수정 |
-| `backend/contents/member_catalog.py`, `views.py` | 공개한 동작만 회원에게 제공 |
+| `backend/contents/member_catalog.py`, `views.py` | 공개한 동작만 회원에게 제공. `list_public_ids()`는 사용 중이고 회원 공개를 승인한 판본의 공개 동작 ID를 한 번에 조회. 콘텐츠와 챗봇이 같이 쓸 함수이고 아직 연결 전 |
 | `backend/contents/management/commands/prepare_content_catalog.py` | 동작 ID 중복을 막는 Neo4j 제약 |
 | `frontend/admin/pages/ContentPage.tsx` | 관리자 콘텐츠 화면. 수정할 때는 바뀐 항목만 보냄. 저장됐는지 모르면 실패와 구분해 알리고, 다시 저장할 때 서버의 값을 먼저 확인(읽지 못하면 보내지 않음) |
 | `frontend/src/pages/content`, `pages/SearchPage.tsx`, `pages/practice` | 회원 목록, 상세, 검색, 동작 선택 |
@@ -255,6 +255,8 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 
 ## 챗봇과 교재 검색
 
+**정한 기준**: 비공개 동작은 챗봇에서도 제외합니다. 공통 안내는 사용 중이고 승인받은 교재에 있으면 씁니다. Neo4j를 쓸 수 없으면 챗봇은 503을 보냅니다. 임베딩 모델이 교재와 다르면 키워드 검색만 씁니다. 네 가지 모두 챗봇 코드에는 아직 연결하지 않았습니다([remaining.md](remaining.md)).
+
 로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 회원이 고른 교재를 PostgreSQL(pgvector)에서 찾고 OpenAI API로 대화하듯 답합니다. 출처와 동작 링크는 서버가 붙입니다. 교재 준비와 청킹 비교는 [backend/README.md](../../backend/README.md#회원-ask-ai-검색과-답변)에 있습니다.
 
 | 코드 | 하는 일 |
@@ -263,8 +265,10 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/chat_prompts.py` | AI 지시문. 말투, 교재별 규칙, 안전 규칙 |
 | `backend/contents/manual_search.py` | 동작 이름 찾기, 벡터와 키워드 검색, 목록, 비슷한 동작 |
 | `backend/contents/manual_parser.py`, `backend/contents/manual_chunks.py` | 교재 PDF를 동작별로 나누고 청크 A/B/C를 만듦 |
-| `load_manuals`, `compare_chunking` 명령 | 교재 저장, 청킹 전략 비교 |
+| `load_manuals`, `compare_chunking` 명령 | 교재를 나눈 결과 확인(저장은 막음), 청킹 전략 비교 |
 | `backend/contents/manual_compare.py`, `compare_manuals` 명령 | 새 교재를 승인된 동작 ID, 저장된 교재와 비교. 저장하지 않음 |
+| `backend/contents/manual_load.py`, `manual_revision` 명령 | 교재 판본의 등록, 준비, 전환, 복구, 승인 기록. 관리자 화면을 만들 때도 이 함수를 사용 |
+| `backend/contents/manual_revisions.py`, `manual_store.py`, `manual_catalog.py` | 판본의 상태, PostgreSQL 저장, Neo4j 저장과 대조 |
 | `backend/contents/manual_ids.py`, `manual_reader.py` | 동작 ID 기준표 읽기, 개정판을 이름과 제목으로 읽고 참조·쪽·목차 확인 |
 | `frontend/src/features/chatbot` | 챗봇 화면. 화면 문구는 영어·한국어·중국어이고, 답변과 출처는 서버가 보낸 그대로 표시. 근거가 없거나 되물을 때(`code`)는 회원 언어로 안내하고 고를 버튼을 표시. 대화는 저장하지 않고, 로그아웃·로그인 만료·계정 변경 때 사라짐 |
 | `frontend/src/services/api/chat.ts` | 질문 전송, 응답 확인. 빈 답변은 오류로 처리하고, 형식이 맞지 않는 출처와 동작 링크는 화면에 보내지 않음 |
@@ -273,7 +277,8 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/neo4j_ingestion.py`, `neo4j_vector_search.py` | 합성 데이터로 Neo4j 적재와 벡터 검색 확인 |
 
 - 교재 원본과 추출한 파일은 `data/`에만 두고 GitHub에 올리지 않습니다.
-- `load_manuals`는 동작 ID와 동작 간 연결을 교재 순서로 정합니다. 순서가 바뀐 개정판은 아직 저장할 수 없고, 저장해도 되는 교재인지 [`compare_manuals`](../../backend/README.md#저장하기-전에-바뀐-것-확인)로 먼저 확인합니다. 이름을 찾지 못한 동작에는 번호를 매기지 않고 사람에게 알립니다.
+- 사용 중인 판본은 PostgreSQL의 `contents_manual_revision`(`status = active`)으로 정합니다. Neo4j에는 판본마다 `ManualRevision` 노드와 챕터가 있고, 챕터와 동작을 잇는 `HAS_MOTION`에 순서와 쪽수가 있습니다. 읽을 때는 `manual_catalog.revision_key()`로 사용 중인 판본의 것만 고릅니다.
+- 교재는 [`manual_revision`](../../backend/README.md#교재-판본-저장과-전환)으로만 저장합니다. 판본 확인과 외부 AI 승인을 거치지 않는 `load_manuals --apply`는 막았습니다. 저장하기 전에 [`compare_manuals`](../../backend/README.md#저장하기-전에-바뀐-것-확인)로 바뀐 것을 확인할 수 있습니다. 이름을 찾지 못한 동작에는 번호를 매기지 않고 사람에게 알립니다.
 - 나누는 방식의 비교 결과: [chunking-abc.md](../rag/chunking-abc.md), 이전 실험 [chunking.md](../rag/chunking.md). 실행 방법: [backend/README.md](../../backend/README.md)
 
 ## 화면 공통
