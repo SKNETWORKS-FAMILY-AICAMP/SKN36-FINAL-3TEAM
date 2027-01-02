@@ -25,7 +25,8 @@
 | 연습, 전사문, 평가 결과, 녹음 위치 | PostgreSQL | 이 문서 |
 | 녹음 파일 | S3 (✅) | [backend.md](backend.md) 7장 |
 | FAQ, 문의 | PostgreSQL | 별도 DB 설계 문서 (🟡) |
-| 교재, 동작 관계, 벡터 검색 | Neo4j (✅) | Neo4j 설계 문서 (🟡) |
+| 챗봇 교재와 벡터 검색 | PostgreSQL + pgvector (✅) | `backend/README.md` |
+| 교재, 동작 관계 (챗봇 제외) | Neo4j (✅) | Neo4j 설계 문서 (🟡) |
 | 평가 기준 원본과 버전 | Neo4j (🟡) | Neo4j 설계 문서 (🟡) |
 
 ```text
@@ -44,7 +45,8 @@ accounts_user                       회원, 관리자
 ```
 
 - Google 로그인, 세션 테이블은 도구가 자동으로 만듭니다.
-- 수강생 코드, 결제, pgvector는 만들지 않습니다. (✅)
+- 수강생 코드, 결제는 만들지 않습니다. (✅)
+- 챗봇 교재는 pgvector를 켠 PostgreSQL의 `contents_manual_document`(내용), `contents_search_chunk`(검색용 글과 임베딩), `contents_document_alias`(이름), `contents_exercise_muscle`(근육), `contents_exercise_link`(동작 관계)에 저장합니다. (✅ `backend/contents/models.py`)
 
 ## 2. 공통 규칙
 

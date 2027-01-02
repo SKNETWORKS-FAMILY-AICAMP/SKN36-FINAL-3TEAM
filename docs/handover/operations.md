@@ -133,7 +133,7 @@ sudo up-check
 | 회원이 로그인 뒤 약관 화면에서 503 | DB에 약관 문구가 없음 |
 | 관리자 로그인이 503 | `OTP_ENCRYPTION_KEYS`가 없거나 틀림 |
 | 관리자 콘텐츠와 회원 콘텐츠가 503 | Neo4j 설정이 없거나 연결되지 않음. AWS 개발 서버에서는 지금 정상적인 결과 |
-| 챗봇이 503 | 배포 서버의 Ask AI 검색 설정, Neo4j 연결, `OPENAI_API_KEY`와 OpenAI 사용 한도 확인 |
+| 챗봇이 503 | 배포 서버의 Ask AI 검색 설정, `load_manuals`로 교재를 넣었는지, `OPENAI_API_KEY`와 OpenAI 사용 한도 확인 |
 | Google 로그인이 안 됨 | [증상별 할 일](../../infra/aws/README.md#google-로그인이-안-될-때). UP 회원의 로그인에는 영향 없음 |
 | 탈퇴 코드 요청이 503 | 개발 서버에서 목록에 없는 주소이면 정상. 아니면 [이메일이 안 갈 때](../../infra/aws/README.md#이메일이-안-갈-때) |
 | 녹음 제출이 404 | 테스트 회원이나 테스트 DB가 아님 |

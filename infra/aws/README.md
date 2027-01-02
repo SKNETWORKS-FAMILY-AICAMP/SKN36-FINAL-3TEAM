@@ -252,7 +252,7 @@ sudo up-manage create_test_data
 sudo up-check
 ```
 
-1. `up-setup-db`: `up_admin`과 `pilates_migrate`의 비밀번호를 차례로 물어봅니다. 입력해도 화면에 보이지 않습니다. DB `pilates_dev`, 계정 두 개, 테스트 데이터 권한 `dev_test_data`를 만듭니다. 다시 실행해도 데이터는 바뀌지 않습니다. DB 스택을 만든 뒤 바로 실행합니다.
+1. `up-setup-db`: `up_admin`과 `pilates_migrate`의 비밀번호를 차례로 물어봅니다. 입력해도 화면에 보이지 않습니다. DB `pilates_dev`, 챗봇 검색용 확장 `vector`, 계정 두 개, 테스트 데이터 권한 `dev_test_data`를 만듭니다. 다시 실행해도 데이터는 바뀌지 않습니다. DB 스택을 만든 뒤 바로 실행합니다.
 2. `up-deploy dev --migrate`: 기존 마이그레이션으로 표를 만들고, 새 접속 주소를 읽도록 서버를 다시 켭니다.
 3. `create_test_data`: 가짜 회원 2명과 테스트용 약관을 만들고 비밀번호를 한 번만 보여 줍니다. Session Manager의 세션 로깅이 꺼져 있을 때 실행합니다.
 4. `up-check`: DB와 마이그레이션이 `OK`인지 봅니다. API는 [CloudFront](#cloudfront)를 만든 뒤에 확인됩니다.

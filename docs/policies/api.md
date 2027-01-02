@@ -927,39 +927,53 @@ Google 재로그인은 본인 확인으로 쓰지 않습니다. Google이 비밀
 
 `POST /api/v1/chat`
 
-요청은 `{"question":"..."}`이고, 앞뒤 공백을 뺀 100자까지 받습니다. 이어서 묻는 질문이면 아래 값을 함께 보낼 수 있습니다. 서버는 대화를 저장하지 않습니다.
+```json
+{
+  "question": "And the breathing?",
+  "manual": "mat",
+  "motionId": "mat-001",
+  "listedMotionIds": ["mat-001", "mat-002"],
+  "history": [{"question": "Example motion?", "answer": "The notes describe it."}]
+}
+```
 
-| 이름 | 뜻 |
-|---|---|
-| `motionId` | 회원이 고른 동작이나 바로 앞에서 답한 동작. 질문에 다른 동작 이름이 있으면 쓰지 않습니다. |
-| `previousQuestion` | `ASK_MOTION`으로 되묻기 전의 질문. 100자까지 |
+| 이름 | 필수 | 뜻 |
+|---|---|---|
+| `question` | 예 | 앞뒤 공백을 뺀 100자까지 |
+| `manual` | 예 | 찾을 교재. `mat` 또는 `reformer`. 고른 교재에서만 찾습니다. |
+| `motionId` | 아니요 | 회원이 고른 동작이나 바로 앞에서 답한 동작 |
+| `listedMotionIds` | 아니요 | 바로 앞에서 보여 준 동작 목록. 순서대로 70개까지 |
+| `history` | 아니요 | 최근 문답 3개까지. `question`은 300자, `answer`는 2000자까지 |
+
+서버는 대화를 저장하지 않습니다. 화면이 이어서 묻는 데 필요한 값만 함께 보냅니다.
 
 응답 200
 
 ```json
 {
   "answer": "The notes describe a check.",
-  "sources": ["Synthetic notes · p. 2"],
-  "motionLinks": [{"motionId": "reformer-001", "name": "Example motion"}]
+  "sources": ["Synthetic notes · p. 2–3"],
+  "motionLinks": [{"motionId": "mat-001", "name": "Example motion", "apparatus": "mat"}]
 }
 ```
 
 - 답변은 질문한 언어로 보냅니다. 화면은 답변과 출처를 번역하지 않고 그대로 보여 줍니다. (✅)
-- `motionLinks`는 연결할 동작이 있을 때만 보냅니다.
-- 검색 결과가 없거나 모델이 검색된 문단으로 질문에 답할 수 없다고 판정하면, 200에 `"code": "NO_EVIDENCE"`와 빈 `sources`를 반환하고 `motionLinks`는 보내지 않습니다. 화면은 `answer` 대신 회원 설정 언어의 안내를 표시합니다.
-- 질문만으로 답할 수 없으면 AI 모델을 부르지 않고 200에 아래 `code`를 보냅니다. 화면은 `answer` 대신 회원 설정 언어의 안내를 표시하고, `choices`의 동작을 고르게 합니다.
+- `sources`와 `motionLinks`는 답변에 쓴 교재 내용으로 서버가 만듭니다. 교재에 없는 내용을 물으면 `sources`가 비어 있고 `motionLinks`가 없습니다. 답변에 동작 이름이 나와도 모델이 근거로 고르지 않았으면 붙이지 않습니다.
+- 아래 `code`가 있으면 안내입니다. `CLARIFY`는 `answer`를 그대로 보여 주고, 나머지는 회원 설정 언어의 안내를 보여 줍니다.
 
 | `code` | 뜻 | 함께 보내는 값 |
 |---|---|---|
-| `ASK_MOTION` | 주제만 있고 동작이 없음 | 빈 `choices` |
-| `CHOOSE_MOTION` | 이름이 맞는 동작이 여러 개 | `choices` |
-| `DID_YOU_MEAN` | 철자가 비슷한 동작을 찾음 | `choices` |
-| `CHOOSE_TOPIC` | 동작만 있고 주제가 없음 | 그 동작 하나가 든 `choices` |
-| `MOTION_LIST` | 동작 목록을 물음 | `motionLinks`, 교재와 장 이름이 든 `sources`, 전체 수 `total` |
+| `NO_EVIDENCE` | 모델이 답하지 않았거나, 한 번 다시 만든 답변도 검사를 통과하지 못함 | 없음 |
+| `OFF_TOPIC` | 필라테스와 상관없는 질문이나 인사 | 없음 |
+| `MEDICAL` | 통증, 부상, 임신, 질병처럼 의료 판단이 필요한 질문. 답하지 않음 | 없음 |
+| `CLARIFY` | 뜻이 두 가지로 읽혀 되물음. `answer`는 질문한 언어의 질문 | 없음 |
+| `CHOOSE_MOTION` | 이름이 맞는 동작이 여러 개. 고르면 같은 질문을 `motionId`와 함께 다시 보냄 | `choices` |
+| `MOTION_LIST` | 조건에 맞는 동작 목록 | `motionLinks`, `sources`(교재 이름, 한 장의 동작뿐이면 장 이름도), 전체 수 `total` |
 
-- `choices`와 `MOTION_LIST`의 `motionLinks`에는 `motionId`, `name`, `apparatus`가 있습니다.
-- 통증, 부상, 임신처럼 몸 상태를 묻는 질문은 동작 이름이 있어도 `NO_EVIDENCE`로 답해 강사에게 확인하게 합니다.
-- 검색이나 모델에 연결하지 못하면 503 `TEMPORARILY_UNAVAILABLE`입니다.
+- `choices`의 형식은 `motionLinks`와 같습니다.
+- 동작이 5개보다 많으면 화면은 5개만 먼저 보여 주고 나머지는 버튼으로 펼칩니다.
+- 통증, 부상, 임신, 질병을 물으면 답하지 않고 의료 전문가와 상담하도록 안내합니다. 분명한 낱말은 모델을 부르기 전에 막고, 나머지는 모델이 질문을 읽고 가립니다.
+- 모델에 연결하지 못하거나 교재가 저장되지 않았으면 503 `TEMPORARILY_UNAVAILABLE`입니다.
 
 ### 지금 있는 개발 테스트용 API
 

@@ -184,6 +184,12 @@ NEO4J_USER = os.environ.get('NEO4J_USER', '')
 NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', '')
 NEO4J_DATABASE = os.environ.get('NEO4J_DATABASE', 'neo4j')
 MEMBER_CHAT_RETRIEVAL = os.environ.get('MEMBER_CHAT_RETRIEVAL', '').lower() == 'true'
+# 교재와 질문을 임베딩하는 Ollama 주소.
+EMBEDDING_URL = (os.environ.get('EMBEDDING_URL') or 'http://127.0.0.1:11434').rstrip('/')
+# 교재 검색에 쓸 청킹 전략. A=동작 전체, B=전체+안전·교정 카드, C=동작/티칭 (contents/manual_chunks.py)
+CHUNK_STRATEGY = (os.environ.get('CHUNK_STRATEGY') or 'B').strip().upper()
+if CHUNK_STRATEGY not in ('A', 'B', 'C'):
+    raise ImproperlyConfigured('CHUNK_STRATEGY must be A, B or C.')
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '').strip()
 OPENAI_CHAT_MODEL = os.environ.get('OPENAI_CHAT_MODEL') or 'gpt-6-luna'
 

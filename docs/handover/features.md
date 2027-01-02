@@ -247,12 +247,15 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 
 ## 챗봇과 교재 검색
 
-로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 설정을 켜면 승인된 Neo4j 청크를 검색하고 OpenAI API로 답변을 생성합니다. 서버가 교재 출처와 공개 동작 상세 링크를 제공합니다. 배포 서버에서 사용하려면 Neo4j와 OpenAI 키를 준비하고 실제 교재의 사용 범위를 확인해야 합니다.
+로그인과 필수 약관 동의가 필요한 `POST /api/v1/chat`은 회원이 고른 교재를 PostgreSQL(pgvector)에서 찾고 OpenAI API로 대화하듯 답합니다. 출처와 동작 링크는 서버가 붙입니다. 교재 준비와 청킹 비교는 [backend/README.md](../../backend/README.md#회원-ask-ai-검색과-답변)에 있습니다.
 
 | 코드 | 하는 일 |
 |---|---|
-| `backend/contents/member_chat.py`, `backend/contents/chat_retrieval.py` | 회원용 챗봇 API, 승인 자료 검색과 출처 |
-| `backend/contents/chat_question.py` | 질문에서 동작 이름(한글·비슷한 철자 포함), 주제, 목록 요청을 찾는 규칙. 답할 수 없으면 되물을 내용을 정함 |
+| `backend/contents/member_chat.py` | 회원용 챗봇 API. 질문 바꾸기, 되묻기, 답변, 출처 |
+| `backend/contents/chat_prompts.py` | AI 지시문. 말투, 교재별 규칙, 안전 규칙 |
+| `backend/contents/manual_search.py` | 동작 이름 찾기, 벡터와 키워드 검색, 목록, 비슷한 동작 |
+| `backend/contents/manual_parser.py`, `backend/contents/manual_chunks.py` | 교재 PDF를 동작별로 나누고 청크 A/B/C를 만듦 |
+| `load_manuals`, `compare_chunking` 명령 | 교재 저장, 청킹 전략 비교 |
 | `frontend/src/features/chatbot` | 챗봇 화면. 화면 문구는 영어·한국어·중국어이고, 답변과 출처는 서버가 보낸 그대로 표시. 근거가 없거나 되물을 때(`code`)는 회원 언어로 안내하고 고를 버튼을 표시. 대화는 저장하지 않고, 로그아웃·로그인 만료·계정 변경 때 사라짐 |
 | `frontend/src/services/api/chat.ts` | 질문 전송, 응답 확인. 빈 답변은 오류로 처리하고, 형식이 맞지 않는 출처와 동작 링크는 화면에 보내지 않음 |
 | `backend/contents/reformer_search.py` | 개발용 `/api/chat/`. 로컬 교재 파일의 키워드 검색 |
@@ -260,7 +263,7 @@ with recordings.hold(file, save_original=save_original) as upload, auth.lock_req
 | `backend/contents/neo4j_ingestion.py`, `neo4j_vector_search.py` | 합성 데이터로 Neo4j 적재와 벡터 검색 확인 |
 
 - 교재 원본과 추출한 파일은 `data/`에만 두고 GitHub에 올리지 않습니다.
-- 나누는 방식의 비교 결과: [chunking.md](../rag/chunking.md). 실행 방법: [backend/README.md](../../backend/README.md)
+- 나누는 방식의 비교 결과: [chunking-abc.md](../rag/chunking-abc.md), 이전 실험 [chunking.md](../rag/chunking.md). 실행 방법: [backend/README.md](../../backend/README.md)
 
 ## 화면 공통
 

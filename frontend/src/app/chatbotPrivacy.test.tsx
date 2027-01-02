@@ -22,6 +22,7 @@ function returnToTab() {
 
 function send() {
   fireEvent.click(launcher())
+  fireEvent.click(document.querySelector<HTMLButtonElement>('#ringring-chat-panel [role="group"] button')!)
   fireEvent.change(input(), { target: { value: question } })
   fireEvent.keyDown(input(), { key: 'Enter' })
 }

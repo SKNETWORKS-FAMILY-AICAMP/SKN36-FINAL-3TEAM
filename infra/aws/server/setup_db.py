@@ -91,6 +91,15 @@ def main():
                 connection.execute(SQL("REVOKE {} FROM CURRENT_USER").format(owner))
             print(f"Database {name}: created")
 
+        # 챗봇 검색에 쓰는 확장. RDS에서는 관리 계정만 만들 수 있어서 마이그레이션보다 먼저 만든다.
+        connection.execute(SQL("GRANT {} TO CURRENT_USER").format(owner))
+        try:
+            with connect(ADMIN_USER, admin_password, name) as app_database:
+                app_database.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        finally:
+            connection.execute(SQL("REVOKE {} FROM CURRENT_USER").format(owner))
+        print("Extension vector: ready")
+
     # 지금 있는 표와 앞으로 마이그레이션이 만들 표를 앱 계정이 읽고 쓸 수 있게 한다.
     # 마이그레이션 기록은 예외다. 고칠 수 있으면 적용하지 않은 변경을 적용한 것처럼 속일 수 있다.
     # 첫 마이그레이션이 만들 표를 먼저 만들어 두어, 앱 계정이 고칠 수 있는 순간이 없게 한다.

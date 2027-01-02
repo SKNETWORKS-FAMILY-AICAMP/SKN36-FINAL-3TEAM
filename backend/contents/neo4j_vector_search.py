@@ -13,6 +13,7 @@ from .neo4j_ingestion import ensure_schema, ingest_section
 
 
 MODEL = "bge-m3:latest"
+LOCAL_OLLAMA = "http://127.0.0.1:11434"
 DIMENSIONS = 1024
 INDEX = "demo82_section_bge_m3"
 QUESTION = "Which part of the foot should make contact with the reformer platform?"
@@ -62,13 +63,13 @@ class NoEmbeddingRedirect(HTTPRedirectHandler):
         return None
 
 
-def embed(texts):
+def embed(texts, timeout=120, base_url=LOCAL_OLLAMA):
     request = Request(
-        "http://127.0.0.1:11434/api/embed",
+        f"{base_url}/api/embed",
         data=json.dumps({"model": MODEL, "input": texts, "truncate": False}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with build_opener(ProxyHandler({}), NoEmbeddingRedirect()).open(request, timeout=120) as response:
+    with build_opener(ProxyHandler({}), NoEmbeddingRedirect()).open(request, timeout=timeout) as response:
         body = json.load(response)
     vectors = body.get("embeddings") if isinstance(body, dict) else None
     if not isinstance(vectors, list) or len(vectors) != len(texts):

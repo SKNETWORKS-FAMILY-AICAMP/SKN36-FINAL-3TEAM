@@ -1,6 +1,6 @@
 #!/bin/bash
 # 마이그레이션이 있는 배포, 중간 실패, 강제 종료, 되돌리기를 실제 PostgreSQL 16에서 실행해 본다. AWS에는 연결하지 않는다.
-# 쓰고 버리는 Ubuntu 24.04에서만 실행한다. postgresql 패키지가 있어야 한다. (.github/workflows/server.yml)
+# 쓰고 버리는 Ubuntu 24.04에서만 실행한다. postgresql과 pgvector 패키지가 있어야 한다. (.github/workflows/server.yml)
 #   sudo UP_THROWAWAY_SERVER=yes bash infra/aws/server/test_database.sh
 # shellcheck source=infra/aws/server/test_tools.sh
 . "$(dirname "$0")/test_tools.sh"
@@ -19,6 +19,8 @@ start_database() {  # 이름, 포트
   pg_ctlcluster 16 "$1" start
 }
 systemctl stop postgresql 2> /dev/null || true  # 5432 포트를 비운다.
+# RDS처럼 superuser가 아닌 관리 계정도 pgvector를 만들 수 있게 한다.
+echo "trusted = true" >> /usr/share/postgresql/16/extension/vector.control
 start_database updev 5432
 start_database upprod 5433
 sql() { runuser -u postgres -- psql -p "$1" -d "$2" -XAtqc "$3"; }
@@ -123,6 +125,7 @@ says "not the dev database"
 title "개발 DB와 계정 두 개를 만들고, 다시 실행해도 된다"
 set_parameters TEST_DATA_HOST=db.dev.test TEST_DATA_DB=pilates_dev ALLOWED_HOSTS=app.test ADMIN_HOSTS=admin.test SITES_READY=true
 for _ in 1 2; do up-setup-db <<< $'admin-ci-only\nmigrate-ci-only'; done
+same "$(sql 5432 pilates_dev "SELECT pg_get_userbyid(extowner) FROM pg_extension WHERE extname = 'vector'")" up_admin "vector extension"
 refused up-setup-db <<< $'admin-ci-only\nci-only'
 says "its own password"
 
